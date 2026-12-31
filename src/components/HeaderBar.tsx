@@ -8,7 +8,6 @@ import {
   HardDrive,
   LogIn,
   LogOut,
-  Palette,
   Plus,
   RefreshCw,
   RotateCw,
@@ -22,7 +21,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { GameAccessRole, GameState, GameSummary, StorageBackend } from '../../shared/types.ts';
 import { useAuth } from '../lib/auth.tsx';
 import { useI18n } from '../lib/i18n.tsx';
-import { THEMES, type ThemeId } from '../lib/themes.ts';
+import { type ThemeId } from '../lib/themes.ts';
+import { ThemePicker } from './ThemePicker.tsx';
 
 interface HeaderBarProps {
   game: GameState | null;
@@ -78,28 +78,23 @@ export function HeaderBar({
   const { user, logout } = useAuth();
   const { lang, setLang, t } = useI18n();
   const [copied, setCopied] = useState(false);
-  const [themeOpen, setThemeOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-  const themeMenuRef = useRef<HTMLDivElement>(null);
   const shareMenuRef = useRef<HTMLDivElement>(null);
 
   const isHost = role === 'host';
   const allSwitchable = [...hostedGames, ...savedGames, ...localGames];
 
   useEffect(() => {
-    function handleOutside(e: MouseEvent) {
-      if (themeMenuRef.current && !themeMenuRef.current.contains(e.target as Node)) {
-        setThemeOpen(false);
-      }
+    function handleOutside(e: PointerEvent) {
       if (shareMenuRef.current && !shareMenuRef.current.contains(e.target as Node)) {
         setShareOpen(false);
       }
     }
-    if (themeOpen || shareOpen) {
-      window.addEventListener('mousedown', handleOutside);
+    if (shareOpen) {
+      window.addEventListener('pointerdown', handleOutside);
     }
-    return () => window.removeEventListener('mousedown', handleOutside);
-  }, [themeOpen, shareOpen]);
+    return () => window.removeEventListener('pointerdown', handleOutside);
+  }, [shareOpen]);
 
   async function handleCopyInvite() {
     if (!game) return;
@@ -238,76 +233,11 @@ export function HeaderBar({
           </div>
 
           {/* Theme Switcher */}
-          <div className="relative" ref={themeMenuRef}>
-            <button
-              type="button"
-              onClick={() => setThemeOpen((prev) => !prev)}
-              className="theme-btn-secondary inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium cursor-pointer"
-              title={t.switchThemeTitle}
-              aria-label={t.switchThemeTitle}
-            >
-              <Palette className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-              <span className="hidden md:inline">{t.themes[theme].name}</span>
-            </button>
-
-            {themeOpen && (
-              <div className="theme-popover absolute right-0 top-full mt-2 w-[310px] sm:w-[370px] rounded-xl p-2 z-40">
-                <div
-                  className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider mb-1"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  {t.themeTitle(THEMES.length)}
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {THEMES.map((item) => {
-                    const isActive = item.id === theme;
-                    const label = t.themes[item.id];
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => {
-                          onChangeTheme(item.id);
-                          setThemeOpen(false);
-                        }}
-                        className="w-full flex items-center justify-between gap-1.5 rounded-lg px-2 py-2 text-left cursor-pointer"
-                        style={{
-                          background: isActive ? 'var(--accent-soft)' : 'transparent',
-                          border: isActive
-                            ? '1px solid var(--border-accent)'
-                            : '1px solid var(--border-subtle)',
-                        }}
-                      >
-                        <div className="min-w-0">
-                          <div
-                            className="text-xs font-bold leading-tight truncate"
-                            style={{ color: 'var(--text-primary)' }}
-                          >
-                            {label.name}
-                          </div>
-                          <div
-                            className="text-[10px] truncate mt-0.5"
-                            style={{ color: 'var(--text-muted)' }}
-                          >
-                            {label.tagline}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-0.5 shrink-0">
-                          {item.swatches.map((color, idx) => (
-                            <span
-                              key={idx}
-                              className="h-3 w-3 rounded-full border border-black/20"
-                              style={{ backgroundColor: color }}
-                            />
-                          ))}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
+          <ThemePicker
+            theme={theme}
+            onChangeTheme={onChangeTheme}
+            labelBreakpoint="md"
+          />
 
           {onToggleSfx && (
             <button

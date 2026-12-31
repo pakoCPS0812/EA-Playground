@@ -6,24 +6,24 @@ import {
   HardDrive,
   LogIn,
   LogOut,
-  Palette,
   Server,
   Shield,
   Trash2,
   Users,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { GameSummary, StorageBackend } from '../../shared/types.ts';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
 import { GAME_CATALOG, type GameSlug } from '../lib/gamesCatalog.ts';
 import { useI18n } from '../lib/i18n.tsx';
 import { deleteLocalGame, isLocalGameId, listLocalGames } from '../lib/localGames.ts';
-import { THEMES, type ThemeId } from '../lib/themes.ts';
+import { type ThemeId } from '../lib/themes.ts';
 import { formatDateTime, formatDuration } from '../lib/time.ts';
 import { AuthModal } from './AuthModal.tsx';
 import { FriendsModal } from './FriendsModal.tsx';
 import { AdminModal } from './AdminModal.tsx';
+import { ThemePicker } from './ThemePicker.tsx';
 
 interface GameHubProps {
   theme: ThemeId;
@@ -39,11 +39,9 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
   const [localGames, setLocalGames] = useState<GameSummary[]>([]);
   const [pendingFriendsCount, setPendingFriendsCount] = useState(0);
   const [backend, setBackend] = useState<StorageBackend>('memory');
-  const [themeOpen, setThemeOpen] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showFriendsModal, setShowFriendsModal] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
-  const themeMenuRef = useRef<HTMLDivElement>(null);
 
   const loadHubData = useCallback(async () => {
     setLocalGames(listLocalGames());
@@ -72,18 +70,6 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
   useEffect(() => {
     void loadHubData();
   }, [loadHubData]);
-
-  useEffect(() => {
-    function handleOutside(e: MouseEvent) {
-      if (themeMenuRef.current && !themeMenuRef.current.contains(e.target as Node)) {
-        setThemeOpen(false);
-      }
-    }
-    if (themeOpen) {
-      window.addEventListener('mousedown', handleOutside);
-    }
-    return () => window.removeEventListener('mousedown', handleOutside);
-  }, [themeOpen]);
 
   function handleSelectCatalogGame(slug: GameSlug) {
     onOpenGame(slug);
@@ -283,76 +269,11 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
             </div>
 
             {/* Theme Switcher */}
-            <div className="relative" ref={themeMenuRef}>
-              <button
-                type="button"
-                onClick={() => setThemeOpen((prev) => !prev)}
-                className="theme-btn-secondary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium cursor-pointer"
-                title={t.switchThemeTitle}
-                aria-label={t.switchThemeTitle}
-              >
-                <Palette className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-                <span className="hidden sm:inline">{t.themes[theme].name}</span>
-              </button>
-
-              {themeOpen && (
-                <div className="theme-popover absolute right-0 top-full mt-2 w-[310px] sm:w-[370px] rounded-xl p-2 z-40">
-                  <div
-                    className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider mb-1"
-                    style={{ color: 'var(--text-muted)' }}
-                  >
-                    {t.themeTitle(THEMES.length)}
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {THEMES.map((item) => {
-                      const isActive = item.id === theme;
-                      const label = t.themes[item.id];
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => {
-                            onChangeTheme(item.id);
-                            setThemeOpen(false);
-                          }}
-                          className="w-full flex items-center justify-between gap-1.5 rounded-lg px-2 py-2 text-left cursor-pointer"
-                          style={{
-                            background: isActive ? 'var(--accent-soft)' : 'transparent',
-                            border: isActive
-                              ? '1px solid var(--border-accent)'
-                              : '1px solid var(--border-subtle)',
-                          }}
-                        >
-                          <div className="min-w-0">
-                            <div
-                              className="text-xs font-bold leading-tight truncate"
-                              style={{ color: 'var(--text-primary)' }}
-                            >
-                              {label.name}
-                            </div>
-                            <div
-                              className="text-[10px] truncate mt-0.5"
-                              style={{ color: 'var(--text-muted)' }}
-                            >
-                              {label.tagline}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-0.5 shrink-0">
-                            {item.swatches.map((color, idx) => (
-                              <span
-                                key={idx}
-                                className="h-3 w-3 rounded-full border border-black/20"
-                                style={{ backgroundColor: color }}
-                              />
-                            ))}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
+            <ThemePicker
+              theme={theme}
+              onChangeTheme={onChangeTheme}
+              labelBreakpoint="sm"
+            />
 
             {user && (
               <button
