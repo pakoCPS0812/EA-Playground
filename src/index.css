@@ -1,11 +1,19 @@
 @import "tailwindcss";
 
 @layer base {
+  html {
+    background-color: var(--bg-canvas);
+  }
+
   html,
   body {
     touch-action: manipulation;
     -webkit-text-size-adjust: 100%;
     overscroll-behavior-x: none;
+  }
+
+  body {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   @media (pointer: coarse) {
@@ -557,6 +565,21 @@
 .theme-header {
   background: var(--surface-header);
   border-bottom: 1px solid var(--border-panel);
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+@supports (-webkit-touch-callout: none) {
+  .theme-header {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 8px);
+  }
+}
+
+@media all and (display-mode: standalone) {
+  .theme-header {
+    padding-top: calc(max(env(safe-area-inset-top, 0px), 24px) + 10px);
+  }
 }
 
 .theme-panel {
@@ -643,6 +666,8 @@
 
 .theme-backdrop {
   background: var(--surface-modal-backdrop);
+  padding-top: max(0.75rem, calc(env(safe-area-inset-top, 0px) + 0.5rem));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
 }
 
 .theme-danger-box {

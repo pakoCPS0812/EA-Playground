@@ -83,9 +83,24 @@ export function getInitialTheme(): ThemeId {
   return 'poker';
 }
 
+const THEME_COLORS: Record<ThemeId, string> = {
+  poker: '#072017',
+  relax: '#fcfaf4',
+  punk: '#090514',
+  classic: '#faf6eb',
+  neon: '#05050a',
+  sunset: '#1a0d16',
+  ocean: '#eef6fb',
+  mahjong: '#f3f7f2',
+};
+
 export function applyTheme(id: ThemeId): void {
   try {
     document.documentElement.dataset.theme = id;
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute('content', THEME_COLORS[id]);
+    }
     window.localStorage.setItem(THEME_STORAGE_KEY, id);
   } catch {
     document.documentElement.dataset.theme = id;
