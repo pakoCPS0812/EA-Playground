@@ -1,6 +1,10 @@
 import { Redis } from '@upstash/redis';
 import type {
+  AdminUserRecord,
+  AuthUser,
   CreateGameInput,
+  FriendProfile,
+  GameAccessRole,
   GameState,
   GameSummary,
   Player,
@@ -18,13 +22,58 @@ import {
   validateRoundEntries,
   validateRules,
 } from '../../shared/scoring.js';
+import {
+  SESSION_TTL_SECONDS,
+  generateOpaqueToken,
+  hashPassword,
+  isEnvAdmin,
+  isValidUsername,
+  normalizeUsername,
+  timingSafeEqualStr,
+  verifyPassword,
+} from './auth.js';
 
 const GAME_TTL_SECONDS = 60 * 60 * 24 * 90; // 90 days sliding TTL
-const RECENT_GAMES_KEY = 'bigtwo:games:recent';
-const MAX_RECENT_GAMES = 20;
+const MAX_GAMES_PER_LIST = 50;
+const AUTH_RATE_LIMIT_WINDOW_SECONDS = 60;
+const AUTH_RATE_LIMIT_MAX = 25;
 
-function gameKey(id: string): string {
-  return `bigtwo:game:${id}`;
+// Redis key builders
+const USERS_ALL_KEY = 'bigtwo:users:all';
+const gameKey = (id: string) => `bigtwo:game:${id}`;
+const userKey = (id: string) => `bigtwo:user:${id}`;
+const usernameKey = (normalized: string) => `bigtwo:username:${normalized}`;
+const sessionKey = (token: string) => `bigtwo:session:${token}`;
+const userSessionsKey = (userId: string) => `bigtwo:user:${userId}:sessions`;
+const userGamesKey = (userId: string) => `bigtwo:user:${userId}:games`;
+const userSavedKey = (userId: string) => `bigtwo:user:${userId}:saved`;
+const userFriendsKey = (userId: string) => `bigtwo:user:${userId}:friends`;
+const userFriendReqInKey = (userId: string) => `bigtwo:user:${userId}:friend_requests`;
+const userFriendReqOutKey = (userId: string) => `bigtwo:user:${userId}:friend_outgoing`;
+const rateLimitKey = (ip: string) => `bigtwo:ratelimit:auth:${ip}`;
+
+export interface StoredUser {
+  id: string;
+  username: string;
+  normalizedUsername: string;
+  displayName: string;
+  passwordHash: string;
+  isAdmin: boolean;
+  createdAt: string;
+}
+
+interface StoredSession {
+  userId: string;
+  createdAt: string;
+}
+
+function toAuthUser(user: StoredUser): AuthUser {
+  return {
+    id: user.id,
+    username: user.username,
+    displayName: user.displayName,
+    isAdmin: user.isAdmin || isEnvAdmin(user.normalizedUsername),
+  };
 }
 
 function generateId(prefix = ''): string {
@@ -33,16 +82,47 @@ function generateId(prefix = ''): string {
   return prefix ? `${prefix}_${time}${random}` : `${time}${random}`;
 }
 
-function toSummary(game: GameState): GameSummary {
+function normalizeGame(raw: GameState): GameState {
+  return {
+    ...raw,
+    hostUserId: raw.hostUserId ?? '',
+    hostName: raw.hostName ?? '',
+    status: raw.status ?? 'active',
+    startedAt: raw.startedAt ?? raw.createdAt,
+    endedAt: raw.endedAt ?? null,
+  };
+}
+
+function stripInviteToken(game: GameState): GameState {
+  const copy = { ...game };
+  delete copy.inviteToken;
+  return copy;
+}
+
+function toSummary(raw: GameState, role: GameAccessRole): GameSummary {
+  const game = normalizeGame(raw);
   return {
     id: game.id,
     title: game.title,
+    hostUserId: game.hostUserId,
+    hostName: game.hostName,
+    role,
+    status: game.status,
+    startedAt: game.startedAt,
+    endedAt: game.endedAt,
     playerNames: game.players.map((p) => p.name),
     totalPlayers: game.players.length,
     roundCount: game.rounds.length,
     rules: game.rules,
     updatedAt: game.updatedAt,
   };
+}
+
+function sortGamesActiveFirst(summaries: GameSummary[]): GameSummary[] {
+  return [...summaries].sort((a, b) => {
+    if (a.status !== b.status) return a.status === 'active' ? -1 : 1;
+    return a.updatedAt < b.updatedAt ? 1 : -1;
+  });
 }
 
 export class StoreError extends Error {
@@ -59,24 +139,121 @@ export interface SettleResult {
   affectedRounds: number;
 }
 
-export interface GameStore {
-  listRecentGames(): Promise<GameSummary[]>;
-  getGame(id: string): Promise<GameState | null>;
-  createGame(input: CreateGameInput): Promise<GameState>;
-  updateGame(id: string, patch: UpdateGameInput): Promise<GameState>;
-  addRound(id: string, entries: Record<string, number>): Promise<GameState>;
-  updateRound(id: string, roundId: string, entries: Record<string, number>): Promise<GameState>;
-  deleteRound(id: string, roundId?: string): Promise<GameState>;
-  settleGame(id: string, req: SettleRequest): Promise<SettleResult>;
-  resetRounds(id: string): Promise<GameState>;
-  deleteGame(id: string): Promise<boolean>;
+export interface GameAccessResult {
+  game: GameState;
+  role: GameAccessRole;
+  isSaved: boolean;
 }
 
-// Pure state mutation helpers shared by both Upstash and Memory stores.
-function buildInitialGame(input: CreateGameInput): GameState {
+export interface GameStore {
+  // Auth & Users
+  checkAuthRateLimit(ip: string): Promise<void>;
+  registerUser(input: {
+    username: string;
+    displayName?: string;
+    password: string;
+  }): Promise<{ user: AuthUser; sessionToken: string }>;
+  loginUser(input: {
+    username: string;
+    password: string;
+  }): Promise<{ user: AuthUser; sessionToken: string }>;
+  getSessionUser(sessionToken: string): Promise<AuthUser | null>;
+  deleteSession(sessionToken: string): Promise<void>;
+
+  // Admin
+  listAllUsers(): Promise<AdminUserRecord[]>;
+  adminResetPassword(targetUserId: string, newPassword: string): Promise<AdminUserRecord>;
+  adminSetUserRole(
+    actorUserId: string,
+    targetUserId: string,
+    isAdmin: boolean,
+  ): Promise<AdminUserRecord>;
+
+  // Friends
+  listFriendsData(userId: string): Promise<{
+    friends: FriendProfile[];
+    incoming: AuthUser[];
+    outgoing: AuthUser[];
+  }>;
+  sendFriendRequest(
+    fromUserId: string,
+    targetUsername: string,
+  ): Promise<{ autoAccepted: boolean; target: AuthUser }>;
+  respondFriendRequest(
+    userId: string,
+    requesterId: string,
+    accept: boolean,
+  ): Promise<void>;
+  removeFriendOrRequest(userId: string, otherUserId: string): Promise<void>;
+  areFriends(userA: string, userB: string): Promise<boolean>;
+  listFriendGames(
+    viewerUserId: string,
+    friendUserId: string,
+  ): Promise<{ friend: { id: string; username: string; displayName: string }; games: GameSummary[] }>;
+
+  // Games
+  listUserGames(userId: string): Promise<{ hosted: GameSummary[]; saved: GameSummary[] }>;
+  getGameWithAccess(
+    gameId: string,
+    userId: string | null,
+    inviteToken?: string | null,
+  ): Promise<GameAccessResult>;
+  createGame(input: CreateGameInput, hostUser: AuthUser): Promise<GameState>;
+  saveGameForUser(
+    userId: string,
+    gameId: string,
+    inviteToken?: string | null,
+  ): Promise<GameAccessResult>;
+  unsaveGameForUser(userId: string, gameId: string): Promise<void>;
+  updateGame(id: string, patch: UpdateGameInput, actorUserId: string): Promise<GameState>;
+  addRound(id: string, entries: Record<string, number>, actorUserId: string): Promise<GameState>;
+  updateRound(
+    id: string,
+    roundId: string,
+    entries: Record<string, number>,
+    actorUserId: string,
+  ): Promise<GameState>;
+  deleteRound(id: string, actorUserId: string, roundId?: string): Promise<GameState>;
+  settleGame(id: string, req: SettleRequest, actorUserId: string): Promise<SettleResult>;
+  resetRounds(id: string, actorUserId: string): Promise<GameState>;
+  deleteGame(id: string, actorUserId: string): Promise<boolean>;
+}
+
+// ── Shared pure helpers ──────────────────────────────────────────────────────
+function validateCredentialsInput(username: string, password: string): {
+  cleanUsername: string;
+  normalized: string;
+} {
+  const cleanUsername = typeof username === 'string' ? username.trim() : '';
+  if (!isValidUsername(cleanUsername)) {
+    throw new StoreError('Username must be 3–48 characters (letters, numbers, . _ @ + -).', 400);
+  }
+  if (typeof password !== 'string' || password.length < 6) {
+    throw new StoreError('Password must be at least 6 characters.', 400);
+  }
+  if (password.length > 128) {
+    throw new StoreError('Password is too long.', 400);
+  }
+  return { cleanUsername, normalized: normalizeUsername(cleanUsername) };
+}
+
+function assertHost(game: GameState, actorUserId: string): void {
+  if (!actorUserId || !game.hostUserId || game.hostUserId !== actorUserId) {
+    throw new StoreError('Only the host can edit this game.', 403);
+  }
+}
+
+function assertActiveForRounds(game: GameState): void {
+  if (game.status === 'ended') {
+    throw new StoreError('This session has ended. Reopen the table to edit rounds.', 400);
+  }
+}
+
+function buildInitialGame(input: CreateGameInput, hostUser: AuthUser): GameState {
   const rawNames = Array.isArray(input.playerNames) ? input.playerNames : [];
-  const cleanedNames = rawNames
-    .map((n, i) => (typeof n === 'string' && n.trim() ? n.trim().slice(0, 24) : `Player ${i + 1}`));
+  const cleanedNames = rawNames.map((n, i) =>
+    typeof n === 'string' && n.trim() ? n.trim().slice(0, 24) : `Player ${i + 1}`,
+  );
 
   if (cleanedNames.length < 4) {
     throw new StoreError('At least 4 players are required to start a 鋤大Dee game.', 400);
@@ -103,6 +280,12 @@ function buildInitialGame(input: CreateGameInput): GameState {
   return {
     id: generateId(),
     title,
+    hostUserId: hostUser.id,
+    hostName: hostUser.displayName,
+    inviteToken: generateOpaqueToken(12),
+    status: 'active',
+    startedAt: now,
+    endedAt: null,
     players,
     activePlayerIds: [players[0].id, players[1].id, players[2].id, players[3].id],
     rules: {
@@ -116,15 +299,30 @@ function buildInitialGame(input: CreateGameInput): GameState {
   };
 }
 
-function applyGamePatch(game: GameState, patch: UpdateGameInput): GameState {
-  let next: GameState = {
+function applyGamePatch(raw: GameState, patch: UpdateGameInput): GameState {
+  const game = normalizeGame(raw);
+  const now = new Date().toISOString();
+
+  const next: GameState = {
     ...game,
     players: [...game.players],
     activePlayerIds: [...game.activePlayerIds] as [string, string, string, string],
     rules: { ...game.rules },
     rounds: game.rounds,
-    updatedAt: new Date().toISOString(),
+    updatedAt: now,
   };
+
+  if (patch.endSession) {
+    next.status = 'ended';
+    next.endedAt = game.endedAt ?? now;
+  } else if (patch.reopenSession) {
+    next.status = 'active';
+    next.endedAt = null;
+  }
+
+  if (patch.rotateInvite) {
+    next.inviteToken = generateOpaqueToken(12);
+  }
 
   if (typeof patch.title === 'string') {
     const trimmed = patch.title.trim().slice(0, 60);
@@ -142,7 +340,9 @@ function applyGamePatch(game: GameState, patch: UpdateGameInput): GameState {
   }
 
   if (patch.addPlayer) {
-    const trimmed = typeof patch.addPlayer.name === 'string' ? patch.addPlayer.name.trim().slice(0, 24) : '';
+    assertActiveForRounds(next);
+    const trimmed =
+      typeof patch.addPlayer.name === 'string' ? patch.addPlayer.name.trim().slice(0, 24) : '';
     if (!trimmed) throw new StoreError('Player name cannot be empty.', 400);
     if (next.players.length >= 12) throw new StoreError('Maximum 12 players per game.', 400);
     next.players.push({
@@ -152,6 +352,7 @@ function applyGamePatch(game: GameState, patch: UpdateGameInput): GameState {
   }
 
   if (patch.swapPlayer) {
+    assertActiveForRounds(next);
     const { activePlayerId, benchPlayerId } = patch.swapPlayer;
     const seatIndex = next.activePlayerIds.indexOf(activePlayerId);
     if (seatIndex === -1) {
@@ -181,7 +382,9 @@ function applyGamePatch(game: GameState, patch: UpdateGameInput): GameState {
   return next;
 }
 
-function applyAddRound(game: GameState, entries: Record<string, number>): GameState {
+function applyAddRound(raw: GameState, entries: Record<string, number>): GameState {
+  const game = normalizeGame(raw);
+  assertActiveForRounds(game);
   const err = validateRoundEntries(entries, game.activePlayerIds);
   if (err) throw new StoreError(err, 400);
 
@@ -205,10 +408,12 @@ function applyAddRound(game: GameState, entries: Record<string, number>): GameSt
 }
 
 function applyUpdateRound(
-  game: GameState,
+  raw: GameState,
   roundId: string,
   entries: Record<string, number>,
 ): GameState {
+  const game = normalizeGame(raw);
+  assertActiveForRounds(game);
   const roundIndex = game.rounds.findIndex((r) => r.id === roundId);
   if (roundIndex === -1) throw new StoreError('Round not found.', 404);
 
@@ -242,7 +447,9 @@ function applyUpdateRound(
   };
 }
 
-function applyDeleteRound(game: GameState, roundId?: string): GameState {
+function applyDeleteRound(raw: GameState, roundId?: string): GameState {
+  const game = normalizeGame(raw);
+  assertActiveForRounds(game);
   if (game.rounds.length === 0) return game;
 
   let nextRounds: RoundEntry[];
@@ -267,7 +474,8 @@ function applyDeleteRound(game: GameState, roundId?: string): GameState {
   };
 }
 
-function applySettle(game: GameState, req: SettleRequest): SettleResult {
+function applySettle(raw: GameState, req: SettleRequest): SettleResult {
+  const game = normalizeGame(raw);
   if (req.mode === 'cells') {
     if (!Array.isArray(req.changes) || req.changes.length === 0) {
       throw new StoreError('No cells selected to settle.', 400);
@@ -301,7 +509,9 @@ function applySettle(game: GameState, req: SettleRequest): SettleResult {
         }
       }
 
-      return modified ? { ...round, entries: nextEntries, updatedAt: new Date().toISOString() } : round;
+      return modified
+        ? { ...round, entries: nextEntries, updatedAt: new Date().toISOString() }
+        : round;
     });
 
     return {
@@ -364,90 +574,492 @@ function applySettle(game: GameState, req: SettleRequest): SettleResult {
   throw new StoreError('Invalid settlement mode.', 400);
 }
 
-// In-Memory Fallback Store (persisted across Vite HMR via globalThis)
+function inviteTokenMatches(game: GameState, provided?: string | null): boolean {
+  if (!provided || !game.inviteToken) return false;
+  return timingSafeEqualStr(game.inviteToken, provided.trim());
+}
+
+// ── In-Memory Fallback Store ─────────────────────────────────────────────────
 interface MemoryBucket {
   games: Map<string, GameState>;
+  users: Map<string, StoredUser>;
+  usernames: Map<string, string>; // normalized -> userId
+  sessions: Map<string, StoredSession>;
+  userSessions: Map<string, Set<string>>;
+  userGames: Map<string, Set<string>>;
+  userSaved: Map<string, Set<string>>;
+  friends: Map<string, Set<string>>;
+  friendReqIn: Map<string, Set<string>>;
+  friendReqOut: Map<string, Set<string>>;
+  rateLimits: Map<string, { count: number; resetAt: number }>;
 }
 
 const globalForMemory = globalThis as typeof globalThis & {
-  __bigTwoMemoryStore?: MemoryBucket;
+  __bigTwoMemoryStoreV2?: MemoryBucket;
 };
 
 function getMemoryBucket(): MemoryBucket {
-  if (!globalForMemory.__bigTwoMemoryStore) {
-    globalForMemory.__bigTwoMemoryStore = { games: new Map() };
+  if (!globalForMemory.__bigTwoMemoryStoreV2) {
+    globalForMemory.__bigTwoMemoryStoreV2 = {
+      games: new Map(),
+      users: new Map(),
+      usernames: new Map(),
+      sessions: new Map(),
+      userSessions: new Map(),
+      userGames: new Map(),
+      userSaved: new Map(),
+      friends: new Map(),
+      friendReqIn: new Map(),
+      friendReqOut: new Map(),
+      rateLimits: new Map(),
+    };
   }
-  return globalForMemory.__bigTwoMemoryStore;
+  return globalForMemory.__bigTwoMemoryStoreV2;
+}
+
+function getOrCreateSet(map: Map<string, Set<string>>, key: string): Set<string> {
+  let set = map.get(key);
+  if (!set) {
+    set = new Set();
+    map.set(key, set);
+  }
+  return set;
 }
 
 class MemoryGameStore implements GameStore {
-  async listRecentGames(): Promise<GameSummary[]> {
+  async checkAuthRateLimit(ip: string): Promise<void> {
     const bucket = getMemoryBucket();
-    return Array.from(bucket.games.values())
-      .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
-      .slice(0, MAX_RECENT_GAMES)
-      .map(toSummary);
+    const now = Date.now();
+    const entry = bucket.rateLimits.get(ip);
+    if (!entry || entry.resetAt <= now) {
+      bucket.rateLimits.set(ip, {
+        count: 1,
+        resetAt: now + AUTH_RATE_LIMIT_WINDOW_SECONDS * 1000,
+      });
+      return;
+    }
+    entry.count += 1;
+    if (entry.count > AUTH_RATE_LIMIT_MAX) {
+      throw new StoreError('Too many attempts. Please wait a minute.', 429);
+    }
   }
 
-  async getGame(id: string): Promise<GameState | null> {
-    const game = getMemoryBucket().games.get(id);
-    return game ? structuredClone(game) : null;
+  private createMemorySession(userId: string): string {
+    const bucket = getMemoryBucket();
+    const token = generateOpaqueToken(32);
+    bucket.sessions.set(token, { userId, createdAt: new Date().toISOString() });
+    getOrCreateSet(bucket.userSessions, userId).add(token);
+    return token;
   }
 
-  private async save(game: GameState): Promise<GameState> {
-    getMemoryBucket().games.set(game.id, structuredClone(game));
-    return game;
+  async registerUser(input: {
+    username: string;
+    displayName?: string;
+    password: string;
+  }): Promise<{ user: AuthUser; sessionToken: string }> {
+    const { cleanUsername, normalized } = validateCredentialsInput(input.username, input.password);
+    const bucket = getMemoryBucket();
+
+    if (bucket.usernames.has(normalized)) {
+      throw new StoreError('Username is already taken.', 409);
+    }
+
+    const displayName =
+      typeof input.displayName === 'string' && input.displayName.trim()
+        ? input.displayName.trim().slice(0, 24)
+        : cleanUsername.slice(0, 24);
+
+    const isFirstUser = bucket.users.size === 0;
+    const user: StoredUser = {
+      id: generateId('u'),
+      username: cleanUsername,
+      normalizedUsername: normalized,
+      displayName,
+      passwordHash: await hashPassword(input.password),
+      isAdmin: isFirstUser || isEnvAdmin(normalized),
+      createdAt: new Date().toISOString(),
+    };
+
+    bucket.users.set(user.id, user);
+    bucket.usernames.set(normalized, user.id);
+    const sessionToken = this.createMemorySession(user.id);
+    return { user: toAuthUser(user), sessionToken };
   }
 
-  async createGame(input: CreateGameInput): Promise<GameState> {
-    const game = buildInitialGame(input);
-    return this.save(game);
+  async loginUser(input: {
+    username: string;
+    password: string;
+  }): Promise<{ user: AuthUser; sessionToken: string }> {
+    const bucket = getMemoryBucket();
+    const normalized = normalizeUsername(input.username ?? '');
+    const userId = bucket.usernames.get(normalized);
+    if (!userId) {
+      throw new StoreError('Invalid username or password.', 401);
+    }
+    const user = bucket.users.get(userId);
+    if (!user) {
+      throw new StoreError('Invalid username or password.', 401);
+    }
+    const valid = await verifyPassword(input.password ?? '', user.passwordHash);
+    if (!valid) {
+      throw new StoreError('Invalid username or password.', 401);
+    }
+    const sessionToken = this.createMemorySession(user.id);
+    return { user: toAuthUser(user), sessionToken };
   }
 
-  async updateGame(id: string, patch: UpdateGameInput): Promise<GameState> {
-    const existing = await this.getGame(id);
+  async getSessionUser(sessionToken: string): Promise<AuthUser | null> {
+    const bucket = getMemoryBucket();
+    const session = bucket.sessions.get(sessionToken);
+    if (!session) return null;
+    const user = bucket.users.get(session.userId);
+    return user ? toAuthUser(user) : null;
+  }
+
+  async deleteSession(sessionToken: string): Promise<void> {
+    const bucket = getMemoryBucket();
+    const session = bucket.sessions.get(sessionToken);
+    if (session) {
+      bucket.userSessions.get(session.userId)?.delete(sessionToken);
+    }
+    bucket.sessions.delete(sessionToken);
+  }
+
+  async listAllUsers(): Promise<AdminUserRecord[]> {
+    const bucket = getMemoryBucket();
+    return Array.from(bucket.users.values())
+      .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
+      .map((u) => ({
+        ...toAuthUser(u),
+        createdAt: u.createdAt,
+        hostedGamesCount: bucket.userGames.get(u.id)?.size ?? 0,
+      }));
+  }
+
+  async adminResetPassword(targetUserId: string, newPassword: string): Promise<AdminUserRecord> {
+    if (typeof newPassword !== 'string' || newPassword.length < 6) {
+      throw new StoreError('New password must be at least 6 characters.', 400);
+    }
+    const bucket = getMemoryBucket();
+    const user = bucket.users.get(targetUserId);
+    if (!user) throw new StoreError('User not found.', 404);
+
+    user.passwordHash = await hashPassword(newPassword);
+    // Revoke all existing sessions for this user
+    const tokens = bucket.userSessions.get(targetUserId);
+    if (tokens) {
+      for (const token of tokens) {
+        bucket.sessions.delete(token);
+      }
+      tokens.clear();
+    }
+
+    return {
+      ...toAuthUser(user),
+      createdAt: user.createdAt,
+      hostedGamesCount: bucket.userGames.get(user.id)?.size ?? 0,
+    };
+  }
+
+  async adminSetUserRole(
+    actorUserId: string,
+    targetUserId: string,
+    isAdmin: boolean,
+  ): Promise<AdminUserRecord> {
+    if (actorUserId === targetUserId && !isAdmin) {
+      throw new StoreError('You cannot remove your own admin access.', 400);
+    }
+    const bucket = getMemoryBucket();
+    const user = bucket.users.get(targetUserId);
+    if (!user) throw new StoreError('User not found.', 404);
+    user.isAdmin = Boolean(isAdmin);
+    return {
+      ...toAuthUser(user),
+      createdAt: user.createdAt,
+      hostedGamesCount: bucket.userGames.get(user.id)?.size ?? 0,
+    };
+  }
+
+  async areFriends(userA: string, userB: string): Promise<boolean> {
+    if (!userA || !userB || userA === userB) return false;
+    return getMemoryBucket().friends.get(userA)?.has(userB) ?? false;
+  }
+
+  async listFriendsData(userId: string): Promise<{
+    friends: FriendProfile[];
+    incoming: AuthUser[];
+    outgoing: AuthUser[];
+  }> {
+    const bucket = getMemoryBucket();
+    const friendIds = Array.from(bucket.friends.get(userId) ?? []);
+    const incomingIds = Array.from(bucket.friendReqIn.get(userId) ?? []);
+    const outgoingIds = Array.from(bucket.friendReqOut.get(userId) ?? []);
+
+    const friends: FriendProfile[] = [];
+    for (const fid of friendIds) {
+      const fu = bucket.users.get(fid);
+      if (!fu) continue;
+      const gIds = Array.from(bucket.userGames.get(fid) ?? []);
+      let activeCount = 0;
+      let totalCount = 0;
+      for (const gid of gIds) {
+        const g = bucket.games.get(gid);
+        if (!g) continue;
+        totalCount += 1;
+        if ((g.status ?? 'active') === 'active') activeCount += 1;
+      }
+      friends.push({
+        id: fu.id,
+        username: fu.username,
+        displayName: fu.displayName,
+        activeGameCount: activeCount,
+        totalGameCount: totalCount,
+      });
+    }
+
+    const incoming = incomingIds
+      .map((id) => bucket.users.get(id))
+      .filter((u): u is StoredUser => Boolean(u))
+      .map(toAuthUser);
+
+    const outgoing = outgoingIds
+      .map((id) => bucket.users.get(id))
+      .filter((u): u is StoredUser => Boolean(u))
+      .map(toAuthUser);
+
+    return { friends, incoming, outgoing };
+  }
+
+  async sendFriendRequest(
+    fromUserId: string,
+    targetUsername: string,
+  ): Promise<{ autoAccepted: boolean; target: AuthUser }> {
+    const bucket = getMemoryBucket();
+    const normalized = normalizeUsername(targetUsername ?? '');
+    const targetId = bucket.usernames.get(normalized);
+    if (!targetId) throw new StoreError('User not found.', 404);
+    if (targetId === fromUserId) throw new StoreError('You cannot add yourself.', 400);
+
+    const target = bucket.users.get(targetId)!;
+    if (bucket.friends.get(fromUserId)?.has(targetId)) {
+      throw new StoreError('Already friends.', 400);
+    }
+
+    // If target already requested us, auto-accept both directions
+    if (bucket.friendReqIn.get(fromUserId)?.has(targetId)) {
+      await this.respondFriendRequest(fromUserId, targetId, true);
+      return { autoAccepted: true, target: toAuthUser(target) };
+    }
+
+    getOrCreateSet(bucket.friendReqOut, fromUserId).add(targetId);
+    getOrCreateSet(bucket.friendReqIn, targetId).add(fromUserId);
+    return { autoAccepted: false, target: toAuthUser(target) };
+  }
+
+  async respondFriendRequest(
+    userId: string,
+    requesterId: string,
+    accept: boolean,
+  ): Promise<void> {
+    const bucket = getMemoryBucket();
+    const hasRequest = bucket.friendReqIn.get(userId)?.has(requesterId) ?? false;
+    if (!hasRequest) throw new StoreError('Friend request not found.', 404);
+
+    bucket.friendReqIn.get(userId)?.delete(requesterId);
+    bucket.friendReqOut.get(requesterId)?.delete(userId);
+
+    if (accept) {
+      getOrCreateSet(bucket.friends, userId).add(requesterId);
+      getOrCreateSet(bucket.friends, requesterId).add(userId);
+    }
+  }
+
+  async removeFriendOrRequest(userId: string, otherUserId: string): Promise<void> {
+    const bucket = getMemoryBucket();
+    bucket.friends.get(userId)?.delete(otherUserId);
+    bucket.friends.get(otherUserId)?.delete(userId);
+    bucket.friendReqIn.get(userId)?.delete(otherUserId);
+    bucket.friendReqOut.get(userId)?.delete(otherUserId);
+    bucket.friendReqIn.get(otherUserId)?.delete(userId);
+    bucket.friendReqOut.get(otherUserId)?.delete(userId);
+  }
+
+  async listFriendGames(viewerUserId: string, friendUserId: string) {
+    const bucket = getMemoryBucket();
+    const isFriend = await this.areFriends(viewerUserId, friendUserId);
+    if (!isFriend) throw new StoreError('You are not friends with this user.', 403);
+
+    const friendUser = bucket.users.get(friendUserId);
+    if (!friendUser) throw new StoreError('Friend not found.', 404);
+
+    const gIds = Array.from(bucket.userGames.get(friendUserId) ?? []);
+    const summaries: GameSummary[] = [];
+    for (const gid of gIds) {
+      const g = bucket.games.get(gid);
+      if (g) summaries.push(toSummary(g, 'viewer'));
+    }
+
+    return {
+      friend: {
+        id: friendUser.id,
+        username: friendUser.username,
+        displayName: friendUser.displayName,
+      },
+      games: sortGamesActiveFirst(summaries).slice(0, MAX_GAMES_PER_LIST),
+    };
+  }
+
+  private async getRawGame(id: string): Promise<GameState | null> {
+    const g = getMemoryBucket().games.get(id);
+    return g ? normalizeGame(structuredClone(g)) : null;
+  }
+
+  private async saveGame(game: GameState): Promise<GameState> {
+    const bucket = getMemoryBucket();
+    const normalized = normalizeGame(game);
+    bucket.games.set(normalized.id, structuredClone(normalized));
+    if (normalized.hostUserId) {
+      getOrCreateSet(bucket.userGames, normalized.hostUserId).add(normalized.id);
+    }
+    return normalized;
+  }
+
+  async listUserGames(userId: string): Promise<{ hosted: GameSummary[]; saved: GameSummary[] }> {
+    const bucket = getMemoryBucket();
+    const hostedIds = Array.from(bucket.userGames.get(userId) ?? []);
+    const savedIds = Array.from(bucket.userSaved.get(userId) ?? []);
+
+    const hosted = sortGamesActiveFirst(
+      hostedIds
+        .map((id) => bucket.games.get(id))
+        .filter((g): g is GameState => Boolean(g))
+        .map((g) => toSummary(g, 'host')),
+    ).slice(0, MAX_GAMES_PER_LIST);
+
+    const saved = sortGamesActiveFirst(
+      savedIds
+        .map((id) => bucket.games.get(id))
+        .filter((g): g is GameState => Boolean(g) && g!.hostUserId !== userId)
+        .map((g) => toSummary(g, 'viewer')),
+    ).slice(0, MAX_GAMES_PER_LIST);
+
+    return { hosted, saved };
+  }
+
+  async getGameWithAccess(
+    gameId: string,
+    userId: string | null,
+    inviteToken?: string | null,
+  ): Promise<GameAccessResult> {
+    const game = await this.getRawGame(gameId);
+    if (!game) throw new StoreError('Game not found.', 404);
+
+    if (userId && game.hostUserId === userId) {
+      return { game, role: 'host', isSaved: false };
+    }
+
+    const bucket = getMemoryBucket();
+    const isSaved = userId ? (bucket.userSaved.get(userId)?.has(gameId) ?? false) : false;
+    const isFriend = userId ? await this.areFriends(userId, game.hostUserId) : false;
+    const validInvite = inviteTokenMatches(game, inviteToken);
+
+    if (validInvite || isSaved || isFriend) {
+      return { game: stripInviteToken(game), role: 'viewer', isSaved };
+    }
+
+    throw new StoreError(
+      'Private table. Sign in or use an invite link.',
+      userId ? 403 : 401,
+    );
+  }
+
+  async createGame(input: CreateGameInput, hostUser: AuthUser): Promise<GameState> {
+    const game = buildInitialGame(input, hostUser);
+    return this.saveGame(game);
+  }
+
+  async saveGameForUser(
+    userId: string,
+    gameId: string,
+    inviteToken?: string | null,
+  ): Promise<GameAccessResult> {
+    const access = await this.getGameWithAccess(gameId, userId, inviteToken);
+    if (access.role === 'host') {
+      return access;
+    }
+    getOrCreateSet(getMemoryBucket().userSaved, userId).add(gameId);
+    return { ...access, isSaved: true };
+  }
+
+  async unsaveGameForUser(userId: string, gameId: string): Promise<void> {
+    getMemoryBucket().userSaved.get(userId)?.delete(gameId);
+  }
+
+  async updateGame(id: string, patch: UpdateGameInput, actorUserId: string): Promise<GameState> {
+    const existing = await this.getRawGame(id);
     if (!existing) throw new StoreError('Game not found.', 404);
-    return this.save(applyGamePatch(existing, patch));
+    assertHost(existing, actorUserId);
+    return this.saveGame(applyGamePatch(existing, patch));
   }
 
-  async addRound(id: string, entries: Record<string, number>): Promise<GameState> {
-    const existing = await this.getGame(id);
+  async addRound(
+    id: string,
+    entries: Record<string, number>,
+    actorUserId: string,
+  ): Promise<GameState> {
+    const existing = await this.getRawGame(id);
     if (!existing) throw new StoreError('Game not found.', 404);
-    return this.save(applyAddRound(existing, entries));
+    assertHost(existing, actorUserId);
+    return this.saveGame(applyAddRound(existing, entries));
   }
 
-  async updateRound(id: string, roundId: string, entries: Record<string, number>): Promise<GameState> {
-    const existing = await this.getGame(id);
+  async updateRound(
+    id: string,
+    roundId: string,
+    entries: Record<string, number>,
+    actorUserId: string,
+  ): Promise<GameState> {
+    const existing = await this.getRawGame(id);
     if (!existing) throw new StoreError('Game not found.', 404);
-    return this.save(applyUpdateRound(existing, roundId, entries));
+    assertHost(existing, actorUserId);
+    return this.saveGame(applyUpdateRound(existing, roundId, entries));
   }
 
-  async deleteRound(id: string, roundId?: string): Promise<GameState> {
-    const existing = await this.getGame(id);
+  async deleteRound(id: string, actorUserId: string, roundId?: string): Promise<GameState> {
+    const existing = await this.getRawGame(id);
     if (!existing) throw new StoreError('Game not found.', 404);
-    return this.save(applyDeleteRound(existing, roundId));
+    assertHost(existing, actorUserId);
+    return this.saveGame(applyDeleteRound(existing, roundId));
   }
 
-  async settleGame(id: string, req: SettleRequest): Promise<SettleResult> {
-    const existing = await this.getGame(id);
+  async settleGame(id: string, req: SettleRequest, actorUserId: string): Promise<SettleResult> {
+    const existing = await this.getRawGame(id);
     if (!existing) throw new StoreError('Game not found.', 404);
+    assertHost(existing, actorUserId);
     const result = applySettle(existing, req);
-    await this.save(result.game);
+    await this.saveGame(result.game);
     return result;
   }
 
-  async resetRounds(id: string): Promise<GameState> {
-    const existing = await this.getGame(id);
+  async resetRounds(id: string, actorUserId: string): Promise<GameState> {
+    const existing = await this.getRawGame(id);
     if (!existing) throw new StoreError('Game not found.', 404);
-    return this.save({ ...existing, rounds: [], updatedAt: new Date().toISOString() });
+    assertHost(existing, actorUserId);
+    assertActiveForRounds(existing);
+    return this.saveGame({ ...existing, rounds: [], updatedAt: new Date().toISOString() });
   }
 
-  async deleteGame(id: string): Promise<boolean> {
-    return getMemoryBucket().games.delete(id);
+  async deleteGame(id: string, actorUserId: string): Promise<boolean> {
+    const existing = await this.getRawGame(id);
+    if (!existing) return false;
+    assertHost(existing, actorUserId);
+    const bucket = getMemoryBucket();
+    bucket.userGames.get(existing.hostUserId)?.delete(id);
+    return bucket.games.delete(id);
   }
 }
 
-// Upstash Redis Store (lazily initialized only when env vars exist)
+// ── Upstash Redis Store ──────────────────────────────────────────────────────
 let cachedRedis: Redis | null = null;
 let cachedRedisKey: string | null = null;
 
@@ -474,82 +1086,467 @@ class UpstashGameStore implements GameStore {
     this.redis = redis;
   }
 
-  async listRecentGames(): Promise<GameSummary[]> {
-    const ids = await this.redis.zrange<string[]>(RECENT_GAMES_KEY, 0, MAX_RECENT_GAMES - 1, {
-      rev: true,
-    });
+  async checkAuthRateLimit(ip: string): Promise<void> {
+    const key = rateLimitKey(ip);
+    const count = await this.redis.incr(key);
+    if (count === 1) {
+      await this.redis.expire(key, AUTH_RATE_LIMIT_WINDOW_SECONDS);
+    }
+    if (count > AUTH_RATE_LIMIT_MAX) {
+      throw new StoreError('Too many attempts. Please wait a minute.', 429);
+    }
+  }
+
+  private async createRedisSession(userId: string): Promise<string> {
+    const token = generateOpaqueToken(32);
+    const session: StoredSession = { userId, createdAt: new Date().toISOString() };
+    await this.redis.set(sessionKey(token), session, { ex: SESSION_TTL_SECONDS });
+    await this.redis.sadd(userSessionsKey(userId), token);
+    return token;
+  }
+
+  async registerUser(input: {
+    username: string;
+    displayName?: string;
+    password: string;
+  }): Promise<{ user: AuthUser; sessionToken: string }> {
+    const { cleanUsername, normalized } = validateCredentialsInput(input.username, input.password);
+
+    const existingId = await this.redis.get<string>(usernameKey(normalized));
+    if (existingId) {
+      throw new StoreError('Username is already taken.', 409);
+    }
+
+    const displayName =
+      typeof input.displayName === 'string' && input.displayName.trim()
+        ? input.displayName.trim().slice(0, 24)
+        : cleanUsername.slice(0, 24);
+
+    const existingUsersCount = await this.redis.zcard(USERS_ALL_KEY);
+    const isFirstUser = existingUsersCount === 0;
+
+    const user: StoredUser = {
+      id: generateId('u'),
+      username: cleanUsername,
+      normalizedUsername: normalized,
+      displayName,
+      passwordHash: await hashPassword(input.password),
+      isAdmin: isFirstUser || isEnvAdmin(normalized),
+      createdAt: new Date().toISOString(),
+    };
+
+    await this.redis.set(userKey(user.id), user);
+    await this.redis.set(usernameKey(normalized), user.id);
+    await this.redis.zadd(USERS_ALL_KEY, { score: Date.now(), member: user.id });
+
+    const sessionToken = await this.createRedisSession(user.id);
+    return { user: toAuthUser(user), sessionToken };
+  }
+
+  async loginUser(input: {
+    username: string;
+    password: string;
+  }): Promise<{ user: AuthUser; sessionToken: string }> {
+    const normalized = normalizeUsername(input.username ?? '');
+    const userId = await this.redis.get<string>(usernameKey(normalized));
+    if (!userId) {
+      throw new StoreError('Invalid username or password.', 401);
+    }
+    const user = await this.redis.get<StoredUser>(userKey(userId));
+    if (!user) {
+      throw new StoreError('Invalid username or password.', 401);
+    }
+    const valid = await verifyPassword(input.password ?? '', user.passwordHash);
+    if (!valid) {
+      throw new StoreError('Invalid username or password.', 401);
+    }
+    const sessionToken = await this.createRedisSession(user.id);
+    return { user: toAuthUser(user), sessionToken };
+  }
+
+  async getSessionUser(sessionToken: string): Promise<AuthUser | null> {
+    const session = await this.redis.get<StoredSession>(sessionKey(sessionToken));
+    if (!session?.userId) return null;
+    const user = await this.redis.get<StoredUser>(userKey(session.userId));
+    return user ? toAuthUser(user) : null;
+  }
+
+  async deleteSession(sessionToken: string): Promise<void> {
+    const session = await this.redis.get<StoredSession>(sessionKey(sessionToken));
+    if (session?.userId) {
+      await this.redis.srem(userSessionsKey(session.userId), sessionToken);
+    }
+    await this.redis.del(sessionKey(sessionToken));
+  }
+
+  async listAllUsers(): Promise<AdminUserRecord[]> {
+    const ids = await this.redis.zrange<string[]>(USERS_ALL_KEY, 0, -1);
     if (!ids || ids.length === 0) return [];
 
-    const keys = ids.map((id) => gameKey(id));
-    const records = await this.redis.mget<(GameState | null)[]>(...keys);
-    const summaries: GameSummary[] = [];
-
-    for (const record of records) {
-      if (record) summaries.push(toSummary(record));
+    const users = await this.redis.mget<(StoredUser | null)[]>(...ids.map((id) => userKey(id)));
+    const results: AdminUserRecord[] = [];
+    for (const u of users) {
+      if (!u) continue;
+      const hostedGamesCount = await this.redis.zcard(userGamesKey(u.id));
+      results.push({
+        ...toAuthUser(u),
+        createdAt: u.createdAt,
+        hostedGamesCount,
+      });
     }
-    return summaries;
+    return results;
   }
 
-  async getGame(id: string): Promise<GameState | null> {
+  async adminResetPassword(targetUserId: string, newPassword: string): Promise<AdminUserRecord> {
+    if (typeof newPassword !== 'string' || newPassword.length < 6) {
+      throw new StoreError('New password must be at least 6 characters.', 400);
+    }
+    const user = await this.redis.get<StoredUser>(userKey(targetUserId));
+    if (!user) throw new StoreError('User not found.', 404);
+
+    user.passwordHash = await hashPassword(newPassword);
+    await this.redis.set(userKey(targetUserId), user);
+
+    // Revoke all existing sessions for this user
+    const tokens = await this.redis.smembers<string[]>(userSessionsKey(targetUserId));
+    if (tokens && tokens.length > 0) {
+      await this.redis.del(...tokens.map((t) => sessionKey(t)));
+    }
+    await this.redis.del(userSessionsKey(targetUserId));
+
+    const hostedGamesCount = await this.redis.zcard(userGamesKey(user.id));
+    return {
+      ...toAuthUser(user),
+      createdAt: user.createdAt,
+      hostedGamesCount,
+    };
+  }
+
+  async adminSetUserRole(
+    actorUserId: string,
+    targetUserId: string,
+    isAdmin: boolean,
+  ): Promise<AdminUserRecord> {
+    if (actorUserId === targetUserId && !isAdmin) {
+      throw new StoreError('You cannot remove your own admin access.', 400);
+    }
+    const user = await this.redis.get<StoredUser>(userKey(targetUserId));
+    if (!user) throw new StoreError('User not found.', 404);
+    user.isAdmin = Boolean(isAdmin);
+    await this.redis.set(userKey(targetUserId), user);
+    const hostedGamesCount = await this.redis.zcard(userGamesKey(user.id));
+    return {
+      ...toAuthUser(user),
+      createdAt: user.createdAt,
+      hostedGamesCount,
+    };
+  }
+
+  async areFriends(userA: string, userB: string): Promise<boolean> {
+    if (!userA || !userB || userA === userB) return false;
+    const result = await this.redis.sismember(userFriendsKey(userA), userB);
+    return result === 1;
+  }
+
+  private async fetchUsersByIds(ids: string[]): Promise<AuthUser[]> {
+    if (!ids || ids.length === 0) return [];
+    const records = await this.redis.mget<(StoredUser | null)[]>(...ids.map((id) => userKey(id)));
+    return records.filter((u): u is StoredUser => Boolean(u)).map(toAuthUser);
+  }
+
+  async listFriendsData(userId: string): Promise<{
+    friends: FriendProfile[];
+    incoming: AuthUser[];
+    outgoing: AuthUser[];
+  }> {
+    const [friendIds, incomingIds, outgoingIds] = await Promise.all([
+      this.redis.smembers<string[]>(userFriendsKey(userId)),
+      this.redis.smembers<string[]>(userFriendReqInKey(userId)),
+      this.redis.smembers<string[]>(userFriendReqOutKey(userId)),
+    ]);
+
+    const friendUsers = await this.fetchUsersByIds(friendIds ?? []);
+    const friends: FriendProfile[] = [];
+    for (const fu of friendUsers) {
+      const gIds = await this.redis.zrange<string[]>(userGamesKey(fu.id), 0, MAX_GAMES_PER_LIST - 1, {
+        rev: true,
+      });
+      let activeCount = 0;
+      let totalCount = 0;
+      if (gIds && gIds.length > 0) {
+        const games = await this.redis.mget<(GameState | null)[]>(...gIds.map((id) => gameKey(id)));
+        for (const g of games) {
+          if (!g) continue;
+          totalCount += 1;
+          if ((g.status ?? 'active') === 'active') activeCount += 1;
+        }
+      }
+      friends.push({
+        id: fu.id,
+        username: fu.username,
+        displayName: fu.displayName,
+        activeGameCount: activeCount,
+        totalGameCount: totalCount,
+      });
+    }
+
+    const [incoming, outgoing] = await Promise.all([
+      this.fetchUsersByIds(incomingIds ?? []),
+      this.fetchUsersByIds(outgoingIds ?? []),
+    ]);
+
+    return { friends, incoming, outgoing };
+  }
+
+  async sendFriendRequest(
+    fromUserId: string,
+    targetUsername: string,
+  ): Promise<{ autoAccepted: boolean; target: AuthUser }> {
+    const normalized = normalizeUsername(targetUsername ?? '');
+    const targetId = await this.redis.get<string>(usernameKey(normalized));
+    if (!targetId) throw new StoreError('User not found.', 404);
+    if (targetId === fromUserId) throw new StoreError('You cannot add yourself.', 400);
+
+    const target = await this.redis.get<StoredUser>(userKey(targetId));
+    if (!target) throw new StoreError('User not found.', 404);
+
+    const alreadyFriend = await this.areFriends(fromUserId, targetId);
+    if (alreadyFriend) throw new StoreError('Already friends.', 400);
+
+    const reversePending = await this.redis.sismember(userFriendReqInKey(fromUserId), targetId);
+    if (reversePending === 1) {
+      await this.respondFriendRequest(fromUserId, targetId, true);
+      return { autoAccepted: true, target: toAuthUser(target) };
+    }
+
+    await Promise.all([
+      this.redis.sadd(userFriendReqOutKey(fromUserId), targetId),
+      this.redis.sadd(userFriendReqInKey(targetId), fromUserId),
+    ]);
+    return { autoAccepted: false, target: toAuthUser(target) };
+  }
+
+  async respondFriendRequest(
+    userId: string,
+    requesterId: string,
+    accept: boolean,
+  ): Promise<void> {
+    const hasRequest = await this.redis.sismember(userFriendReqInKey(userId), requesterId);
+    if (hasRequest !== 1) throw new StoreError('Friend request not found.', 404);
+
+    await Promise.all([
+      this.redis.srem(userFriendReqInKey(userId), requesterId),
+      this.redis.srem(userFriendReqOutKey(requesterId), userId),
+    ]);
+
+    if (accept) {
+      await Promise.all([
+        this.redis.sadd(userFriendsKey(userId), requesterId),
+        this.redis.sadd(userFriendsKey(requesterId), userId),
+      ]);
+    }
+  }
+
+  async removeFriendOrRequest(userId: string, otherUserId: string): Promise<void> {
+    await Promise.all([
+      this.redis.srem(userFriendsKey(userId), otherUserId),
+      this.redis.srem(userFriendsKey(otherUserId), userId),
+      this.redis.srem(userFriendReqInKey(userId), otherUserId),
+      this.redis.srem(userFriendReqOutKey(userId), otherUserId),
+      this.redis.srem(userFriendReqInKey(otherUserId), userId),
+      this.redis.srem(userFriendReqOutKey(otherUserId), userId),
+    ]);
+  }
+
+  async listFriendGames(viewerUserId: string, friendUserId: string) {
+    const isFriend = await this.areFriends(viewerUserId, friendUserId);
+    if (!isFriend) throw new StoreError('You are not friends with this user.', 403);
+
+    const friendUser = await this.redis.get<StoredUser>(userKey(friendUserId));
+    if (!friendUser) throw new StoreError('Friend not found.', 404);
+
+    const gIds = await this.redis.zrange<string[]>(
+      userGamesKey(friendUserId),
+      0,
+      MAX_GAMES_PER_LIST - 1,
+      { rev: true },
+    );
+
+    const summaries: GameSummary[] = [];
+    if (gIds && gIds.length > 0) {
+      const records = await this.redis.mget<(GameState | null)[]>(...gIds.map((id) => gameKey(id)));
+      for (const rec of records) {
+        if (rec) summaries.push(toSummary(rec, 'viewer'));
+      }
+    }
+
+    return {
+      friend: {
+        id: friendUser.id,
+        username: friendUser.username,
+        displayName: friendUser.displayName,
+      },
+      games: sortGamesActiveFirst(summaries),
+    };
+  }
+
+  private async getRawGame(id: string): Promise<GameState | null> {
     const data = await this.redis.get<GameState>(gameKey(id));
-    return data ?? null;
+    return data ? normalizeGame(data) : null;
   }
 
-  private async save(game: GameState): Promise<GameState> {
-    await this.redis.set(gameKey(game.id), game, { ex: GAME_TTL_SECONDS });
-    await this.redis.zadd(RECENT_GAMES_KEY, {
-      score: Date.now(),
-      member: game.id,
-    });
-    return game;
+  private async saveGame(game: GameState): Promise<GameState> {
+    const normalized = normalizeGame(game);
+    await this.redis.set(gameKey(normalized.id), normalized, { ex: GAME_TTL_SECONDS });
+    if (normalized.hostUserId) {
+      await this.redis.zadd(userGamesKey(normalized.hostUserId), {
+        score: Date.now(),
+        member: normalized.id,
+      });
+    }
+    return normalized;
   }
 
-  async createGame(input: CreateGameInput): Promise<GameState> {
-    const game = buildInitialGame(input);
-    return this.save(game);
+  async listUserGames(userId: string): Promise<{ hosted: GameSummary[]; saved: GameSummary[] }> {
+    const [hostedIds, savedIds] = await Promise.all([
+      this.redis.zrange<string[]>(userGamesKey(userId), 0, MAX_GAMES_PER_LIST - 1, { rev: true }),
+      this.redis.zrange<string[]>(userSavedKey(userId), 0, MAX_GAMES_PER_LIST - 1, { rev: true }),
+    ]);
+
+    const hostedRecords =
+      hostedIds && hostedIds.length > 0
+        ? await this.redis.mget<(GameState | null)[]>(...hostedIds.map((id) => gameKey(id)))
+        : [];
+
+    const savedRecords =
+      savedIds && savedIds.length > 0
+        ? await this.redis.mget<(GameState | null)[]>(...savedIds.map((id) => gameKey(id)))
+        : [];
+
+    const hosted = sortGamesActiveFirst(
+      hostedRecords
+        .filter((g): g is GameState => Boolean(g))
+        .map((g) => toSummary(g, 'host')),
+    );
+
+    const saved = sortGamesActiveFirst(
+      savedRecords
+        .filter((g): g is GameState => Boolean(g) && g!.hostUserId !== userId)
+        .map((g) => toSummary(g, 'viewer')),
+    );
+
+    return { hosted, saved };
   }
 
-  async updateGame(id: string, patch: UpdateGameInput): Promise<GameState> {
-    const existing = await this.getGame(id);
+  async getGameWithAccess(
+    gameId: string,
+    userId: string | null,
+    inviteToken?: string | null,
+  ): Promise<GameAccessResult> {
+    const game = await this.getRawGame(gameId);
+    if (!game) throw new StoreError('Game not found.', 404);
+
+    if (userId && game.hostUserId === userId) {
+      return { game, role: 'host', isSaved: false };
+    }
+
+    const savedScore = userId ? await this.redis.zscore(userSavedKey(userId), gameId) : null;
+    const isSaved = savedScore !== null && savedScore !== undefined;
+    const isFriend = userId ? await this.areFriends(userId, game.hostUserId) : false;
+    const validInvite = inviteTokenMatches(game, inviteToken);
+
+    if (validInvite || isSaved || isFriend) {
+      return { game: stripInviteToken(game), role: 'viewer', isSaved };
+    }
+
+    throw new StoreError(
+      'Private table. Sign in or use an invite link.',
+      userId ? 403 : 401,
+    );
+  }
+
+  async createGame(input: CreateGameInput, hostUser: AuthUser): Promise<GameState> {
+    const game = buildInitialGame(input, hostUser);
+    return this.saveGame(game);
+  }
+
+  async saveGameForUser(
+    userId: string,
+    gameId: string,
+    inviteToken?: string | null,
+  ): Promise<GameAccessResult> {
+    const access = await this.getGameWithAccess(gameId, userId, inviteToken);
+    if (access.role === 'host') {
+      return access;
+    }
+    await this.redis.zadd(userSavedKey(userId), { score: Date.now(), member: gameId });
+    return { ...access, isSaved: true };
+  }
+
+  async unsaveGameForUser(userId: string, gameId: string): Promise<void> {
+    await this.redis.zrem(userSavedKey(userId), gameId);
+  }
+
+  async updateGame(id: string, patch: UpdateGameInput, actorUserId: string): Promise<GameState> {
+    const existing = await this.getRawGame(id);
     if (!existing) throw new StoreError('Game not found.', 404);
-    return this.save(applyGamePatch(existing, patch));
+    assertHost(existing, actorUserId);
+    return this.saveGame(applyGamePatch(existing, patch));
   }
 
-  async addRound(id: string, entries: Record<string, number>): Promise<GameState> {
-    const existing = await this.getGame(id);
+  async addRound(
+    id: string,
+    entries: Record<string, number>,
+    actorUserId: string,
+  ): Promise<GameState> {
+    const existing = await this.getRawGame(id);
     if (!existing) throw new StoreError('Game not found.', 404);
-    return this.save(applyAddRound(existing, entries));
+    assertHost(existing, actorUserId);
+    return this.saveGame(applyAddRound(existing, entries));
   }
 
-  async updateRound(id: string, roundId: string, entries: Record<string, number>): Promise<GameState> {
-    const existing = await this.getGame(id);
+  async updateRound(
+    id: string,
+    roundId: string,
+    entries: Record<string, number>,
+    actorUserId: string,
+  ): Promise<GameState> {
+    const existing = await this.getRawGame(id);
     if (!existing) throw new StoreError('Game not found.', 404);
-    return this.save(applyUpdateRound(existing, roundId, entries));
+    assertHost(existing, actorUserId);
+    return this.saveGame(applyUpdateRound(existing, roundId, entries));
   }
 
-  async deleteRound(id: string, roundId?: string): Promise<GameState> {
-    const existing = await this.getGame(id);
+  async deleteRound(id: string, actorUserId: string, roundId?: string): Promise<GameState> {
+    const existing = await this.getRawGame(id);
     if (!existing) throw new StoreError('Game not found.', 404);
-    return this.save(applyDeleteRound(existing, roundId));
+    assertHost(existing, actorUserId);
+    return this.saveGame(applyDeleteRound(existing, roundId));
   }
 
-  async settleGame(id: string, req: SettleRequest): Promise<SettleResult> {
-    const existing = await this.getGame(id);
+  async settleGame(id: string, req: SettleRequest, actorUserId: string): Promise<SettleResult> {
+    const existing = await this.getRawGame(id);
     if (!existing) throw new StoreError('Game not found.', 404);
+    assertHost(existing, actorUserId);
     const result = applySettle(existing, req);
-    await this.save(result.game);
+    await this.saveGame(result.game);
     return result;
   }
 
-  async resetRounds(id: string): Promise<GameState> {
-    const existing = await this.getGame(id);
+  async resetRounds(id: string, actorUserId: string): Promise<GameState> {
+    const existing = await this.getRawGame(id);
     if (!existing) throw new StoreError('Game not found.', 404);
-    return this.save({ ...existing, rounds: [], updatedAt: new Date().toISOString() });
+    assertHost(existing, actorUserId);
+    assertActiveForRounds(existing);
+    return this.saveGame({ ...existing, rounds: [], updatedAt: new Date().toISOString() });
   }
 
-  async deleteGame(id: string): Promise<boolean> {
+  async deleteGame(id: string, actorUserId: string): Promise<boolean> {
+    const existing = await this.getRawGame(id);
+    if (!existing) return false;
+    assertHost(existing, actorUserId);
     const deleted = await this.redis.del(gameKey(id));
-    await this.redis.zrem(RECENT_GAMES_KEY, id);
+    await this.redis.zrem(userGamesKey(existing.hostUserId), id);
     return deleted > 0;
   }
 }
@@ -557,11 +1554,25 @@ class UpstashGameStore implements GameStore {
 export function getStore(): { store: GameStore; backend: StorageBackend } {
   const creds = getUpstashCredentials();
   if (creds) {
-    return { store: new UpstashGameStore(getRedisClient(creds.url, creds.token)), backend: 'upstash' };
+    return {
+      store: new UpstashGameStore(getRedisClient(creds.url, creds.token)),
+      backend: 'upstash',
+    };
   }
   return { store: new MemoryGameStore(), backend: 'memory' };
 }
 
 export function clearMemoryStoreForTests(): void {
-  getMemoryBucket().games.clear();
+  const bucket = getMemoryBucket();
+  bucket.games.clear();
+  bucket.users.clear();
+  bucket.usernames.clear();
+  bucket.sessions.clear();
+  bucket.userSessions.clear();
+  bucket.userGames.clear();
+  bucket.userSaved.clear();
+  bucket.friends.clear();
+  bucket.friendReqIn.clear();
+  bucket.friendReqOut.clear();
+  bucket.rateLimits.clear();
 }

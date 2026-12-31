@@ -25,6 +25,8 @@ import { useI18n } from '../lib/i18n.tsx';
 interface BenchPanelProps {
   game: GameState;
   summaries: Record<string, PlayerSummary>;
+  readOnly: boolean;
+  roundsLocked: boolean;
   minimized: boolean;
   isBusy: boolean;
   onToggleMinimize: () => void;
@@ -38,6 +40,8 @@ interface BenchPanelProps {
 export function BenchPanel({
   game,
   summaries,
+  readOnly,
+  roundsLocked,
   minimized,
   isBusy,
   onToggleMinimize,
@@ -48,6 +52,8 @@ export function BenchPanel({
   onSettleAllPlayer,
 }: BenchPanelProps) {
   const { t } = useI18n();
+  const canEditScores = !readOnly;
+  const canEditRoster = !readOnly && !roundsLocked;
   const [newPlayerName, setNewPlayerName] = useState('');
   const [swapPickerFor, setSwapPickerFor] = useState<string | null>(null);
   const [expandedHistoryFor, setExpandedHistoryFor] = useState<string | null>(null);
@@ -154,19 +160,28 @@ export function BenchPanel({
               <div key={player.id} className="theme-subcard rounded-xl p-3 space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => onOpenPlayerSettle(player.id)}
-                      className="group inline-flex items-center gap-1 text-sm font-semibold truncate max-w-full text-left cursor-pointer"
-                      style={{ color: 'var(--text-primary)' }}
-                      title={t.playerNameTooltip(player.name)}
-                    >
-                      <span className="truncate">{player.name}</span>
-                      <HandCoins
-                        className="w-3 h-3 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
-                        style={{ color: 'var(--accent)' }}
-                      />
-                    </button>
+                    {canEditScores ? (
+                      <button
+                        type="button"
+                        onClick={() => onOpenPlayerSettle(player.id)}
+                        className="group inline-flex items-center gap-1 text-sm font-semibold truncate max-w-full text-left cursor-pointer"
+                        style={{ color: 'var(--text-primary)' }}
+                        title={t.playerNameTooltip(player.name)}
+                      >
+                        <span className="truncate">{player.name}</span>
+                        <HandCoins
+                          className="w-3 h-3 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                          style={{ color: 'var(--accent)' }}
+                        />
+                      </button>
+                    ) : (
+                      <div
+                        className="text-sm font-semibold truncate max-w-full"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        {player.name}
+                      </div>
+                    )}
                     <div
                       className="flex items-center gap-2 text-[11px] mt-0.5 tabular-nums"
                       style={{ color: 'var(--text-muted)' }}
@@ -200,17 +215,19 @@ export function BenchPanel({
                 </div>
 
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => setSwapPickerFor(isSwapOpen ? null : player.id)}
-                    className="theme-btn-secondary inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer disabled:opacity-40"
-                  >
-                    <ArrowLeftRight className="w-3 h-3" style={{ color: 'var(--accent)' }} />
-                    {t.swapIn}
-                  </button>
+                  {canEditRoster && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => setSwapPickerFor(isSwapOpen ? null : player.id)}
+                      className="theme-btn-secondary inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer disabled:opacity-40"
+                    >
+                      <ArrowLeftRight className="w-3 h-3" style={{ color: 'var(--accent)' }} />
+                      {t.swapIn}
+                    </button>
+                  )}
 
-                  {(summary?.unpaidTotal ?? 0) > 0 && (
+                  {canEditScores && (summary?.unpaidTotal ?? 0) > 0 && (
                     <button
                       type="button"
                       disabled={isBusy}
@@ -329,14 +346,16 @@ export function BenchPanel({
                                     → {remaining}
                                   </span>
                                 )}
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => void onToggleCellSettle(round.id, player.id, !settled)}
-                                  className="theme-btn-secondary text-[10px] rounded px-1.5 py-0.5 cursor-pointer"
-                                >
-                                  {settled ? t.undoAction : t.settleAction}
-                                </button>
+                                {canEditScores && (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => void onToggleCellSettle(round.id, player.id, !settled)}
+                                    className="theme-btn-secondary text-[10px] rounded px-1.5 py-0.5 cursor-pointer"
+                                  >
+                                    {settled ? t.undoAction : t.settleAction}
+                                  </button>
+                                )}
                               </>
                             )}
                           </div>
@@ -351,29 +370,31 @@ export function BenchPanel({
         </div>
       )}
 
-      <form
-        onSubmit={handleAdd}
-        className="pt-2 flex items-center gap-2"
-        style={{ borderTop: '1px solid var(--border-subtle)' }}
-      >
-        <input
-          type="text"
-          value={newPlayerName}
-          onChange={(e) => setNewPlayerName(e.target.value)}
-          maxLength={24}
-          placeholder={t.addPlayerPlaceholder}
-          disabled={isBusy || game.players.length >= 12}
-          className="theme-input flex-1 min-w-0 rounded-lg px-2.5 py-1.5 text-xs"
-        />
-        <button
-          type="submit"
-          disabled={isBusy || !newPlayerName.trim() || game.players.length >= 12}
-          className="theme-btn-secondary inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:opacity-40 cursor-pointer"
+      {canEditRoster && (
+        <form
+          onSubmit={handleAdd}
+          className="pt-2 flex items-center gap-2"
+          style={{ borderTop: '1px solid var(--border-subtle)' }}
         >
-          <Plus className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-          {t.addBtn}
-        </button>
-      </form>
+          <input
+            type="text"
+            value={newPlayerName}
+            onChange={(e) => setNewPlayerName(e.target.value)}
+            maxLength={24}
+            placeholder={t.addPlayerPlaceholder}
+            disabled={isBusy || game.players.length >= 12}
+            className="theme-input flex-1 min-w-0 rounded-lg px-2.5 py-1.5 text-xs"
+          />
+          <button
+            type="submit"
+            disabled={isBusy || !newPlayerName.trim() || game.players.length >= 12}
+            className="theme-btn-secondary inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:opacity-40 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+            {t.addBtn}
+          </button>
+        </form>
+      )}
     </aside>
   );
 }

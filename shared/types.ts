@@ -1,4 +1,18 @@
 export type StorageBackend = 'upstash' | 'memory';
+export type GameAccessRole = 'host' | 'viewer';
+export type GameStatus = 'active' | 'ended';
+
+export interface AuthUser {
+  id: string;
+  username: string;
+  displayName: string;
+  isAdmin: boolean;
+}
+
+export interface AdminUserRecord extends AuthUser {
+  createdAt: string;
+  hostedGamesCount: number;
+}
 
 export interface Player {
   id: string;
@@ -32,6 +46,13 @@ export interface RoundEntry {
 export interface GameState {
   id: string;
   title: string;
+  hostUserId: string;
+  hostName: string;
+  /** Only populated when returned to the host. */
+  inviteToken?: string;
+  status: GameStatus;
+  startedAt: string;
+  endedAt: string | null;
   players: Player[];
   activePlayerIds: [string, string, string, string];
   rules: MultiplierRules;
@@ -43,6 +64,12 @@ export interface GameState {
 export interface GameSummary {
   id: string;
   title: string;
+  hostUserId: string;
+  hostName: string;
+  role: GameAccessRole;
+  status: GameStatus;
+  startedAt: string;
+  endedAt: string | null;
   playerNames: string[];
   totalPlayers: number;
   roundCount: number;
@@ -78,6 +105,9 @@ export interface UpdateGameInput {
   swapPlayer?: { activePlayerId: string; benchPlayerId: string };
   addPlayer?: { name: string };
   rules?: MultiplierRules;
+  endSession?: boolean;
+  reopenSession?: boolean;
+  rotateInvite?: boolean;
 }
 
 export interface RoundCardsPayload {
@@ -110,16 +140,66 @@ export interface HealthResponse {
   timestamp: string;
 }
 
+export interface AuthResponse {
+  user: AuthUser | null;
+  storageBackend: StorageBackend;
+}
+
 export interface GamesListResponse {
-  games: GameSummary[];
+  hosted: GameSummary[];
+  saved: GameSummary[];
   storageBackend: StorageBackend;
 }
 
 export interface GameResponse {
   game: GameState;
+  role: GameAccessRole;
+  isSaved: boolean;
   storageBackend: StorageBackend;
   meta?: {
     settledNow?: number;
     affectedRounds?: number;
   };
 }
+
+export interface FriendProfile {
+  id: string;
+  username: string;
+  displayName: string;
+  activeGameCount: number;
+  totalGameCount: number;
+}
+
+export interface FriendsListResponse {
+  friends: FriendProfile[];
+  incoming: AuthUser[];
+  outgoing: AuthUser[];
+  storageBackend: StorageBackend;
+}
+
+export interface FriendGamesResponse {
+  friend: {
+    id: string;
+    username: string;
+    displayName: string;
+  };
+  games: GameSummary[];
+  storageBackend: StorageBackend;
+}
+
+export interface AdminUsersResponse {
+  users: AdminUserRecord[];
+  storageBackend: StorageBackend;
+}
+
+export type AdminUserActionRequest =
+  | {
+      action: 'resetPassword';
+      userId: string;
+      newPassword: string;
+    }
+  | {
+      action: 'setRole';
+      userId: string;
+      isAdmin: boolean;
+    };

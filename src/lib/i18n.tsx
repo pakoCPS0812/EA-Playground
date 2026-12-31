@@ -128,6 +128,83 @@ export interface Translations {
   starting: string;
   startGame: string;
   removePlayerAria: (n: number) => string;
+  // Auth
+  signIn: string;
+  signUp: string;
+  signOut: string;
+  usernameLabel: string;
+  usernamePlaceholder: string;
+  displayNameLabel: string;
+  displayNamePlaceholder: string;
+  passwordLabel: string;
+  passwordPlaceholder: string;
+  authPromptSubtitle: string;
+  authHaveAccount: string;
+  authNeedAccount: string;
+  authSubmitting: string;
+  // Ownership, Saved, Invite
+  hostedTablesTitle: string;
+  savedTablesTitle: string;
+  noHostedTables: string;
+  roleHostBadge: string;
+  roleViewerBadge: string;
+  hostLabel: (name: string) => string;
+  saveTableBtn: string;
+  savedTableBtn: string;
+  noticeSaved: string;
+  noticeUnsaved: string;
+  copyInviteLink: string;
+  rotateInviteLink: string;
+  inviteRotatedNotice: string;
+  privateTableTitle: string;
+  privateTableHint: string;
+  // Session Status & Time
+  statusLive: string;
+  statusEnded: string;
+  endSessionBtn: string;
+  confirmEndSession: string;
+  reopenSessionBtn: string;
+  startedAtLabel: string;
+  endedAtLabel: string;
+  durationLabel: string;
+  sessionEndedBanner: string;
+  sessionEndedHint: string;
+  noticeSessionEnded: string;
+  noticeSessionReopened: string;
+  // Friends
+  friendsBtn: string;
+  friendsTitle: string;
+  addFriendPlaceholder: string;
+  addFriendBtn: string;
+  friendReqSentNotice: string;
+  friendAutoAcceptedNotice: string;
+  incomingRequestsTitle: string;
+  outgoingRequestsTitle: string;
+  acceptBtn: string;
+  declineBtn: string;
+  removeFriendBtn: string;
+  noFriendsYet: string;
+  liveGamesCount: (n: number) => string;
+  totalGamesCount: (n: number) => string;
+  friendCurrentGames: string;
+  friendPastRecords: string;
+  noFriendGames: string;
+  backToFriends: string;
+  // Admin
+  adminBtn: string;
+  adminTitle: string;
+  adminSearchPlaceholder: string;
+  adminBadge: string;
+  adminResetPwBtn: string;
+  adminNewPwPlaceholder: string;
+  adminGeneratePw: string;
+  adminCopyPw: string;
+  adminPwResetSuccess: (username: string) => string;
+  adminPromoteBtn: string;
+  adminDemoteBtn: string;
+  adminHostedCount: (n: number) => string;
+  adminJoinedAt: (date: string) => string;
+  adminNoUsers: string;
 }
 
 const ZH: Translations = {
@@ -293,6 +370,83 @@ const ZH: Translations = {
   starting: '開緊枱…',
   startGame: '開枱',
   removePlayerAria: (n) => `移除玩家 ${n}`,
+  // Auth
+  signIn: '登入',
+  signUp: '註冊',
+  signOut: '登出',
+  usernameLabel: '用戶名 / Email',
+  usernamePlaceholder: '例如：user 或 user@example.com',
+  displayNameLabel: '顯示名稱（選填）',
+  displayNamePlaceholder: '例如：user',
+  passwordLabel: '密碼',
+  passwordPlaceholder: '最少 6 個字元',
+  authPromptSubtitle: '登入後先可以開枱、收藏牌局同睇好友記錄。',
+  authHaveAccount: '已經有戶口？去登入',
+  authNeedAccount: '未有戶口？免費註冊',
+  authSubmitting: '處理緊…',
+  // Ownership, Saved, Invite
+  hostedTablesTitle: '我開嘅枱',
+  savedTablesTitle: '已收藏嘅枱',
+  noHostedTables: '暫時未開過枱，撳上面入去開第一枱啦。',
+  roleHostBadge: '枱主',
+  roleViewerBadge: '唯讀',
+  hostLabel: (name) => `枱主：${name}`,
+  saveTableBtn: '收藏呢張枱',
+  savedTableBtn: '已收藏',
+  noticeSaved: '已收藏到你嘅大廳',
+  noticeUnsaved: '已取消收藏',
+  copyInviteLink: '複製邀請連結',
+  rotateInviteLink: '更新邀請連結（舊連結失效）',
+  inviteRotatedNotice: '已更新邀請連結，舊連結已經失效',
+  privateTableTitle: '私人牌局',
+  privateTableHint: '需要登入為枱主、好友，或者使用有效嘅邀請連結先可以查看。',
+  // Session Status & Time
+  statusLive: '開緊枱',
+  statusEnded: '已完枱',
+  endSessionBtn: '完枱',
+  confirmEndSession: '確定完枱？',
+  reopenSessionBtn: '重開牌局',
+  startedAtLabel: '開枱',
+  endedAtLabel: '完枱',
+  durationLabel: '歷時',
+  sessionEndedBanner: '此枱已經完枱',
+  sessionEndedHint: '鋪數已鎖定，枱主仍然可以繼續找數或重開牌局。',
+  noticeSessionEnded: '已完枱，時間已記錄',
+  noticeSessionReopened: '已重開牌局',
+  // Friends
+  friendsBtn: '好友',
+  friendsTitle: '好友名單',
+  addFriendPlaceholder: '輸入好友用戶名…',
+  addFriendBtn: '加好友',
+  friendReqSentNotice: '已發出好友邀請',
+  friendAutoAcceptedNotice: '已互相成為好友！',
+  incomingRequestsTitle: '收到的邀請',
+  outgoingRequestsTitle: '已發出的邀請',
+  acceptBtn: '接受',
+  declineBtn: '拒絕',
+  removeFriendBtn: '移除',
+  noFriendsYet: '暫時未有好友，輸入用戶名加朋友啦。',
+  liveGamesCount: (n) => `${n} 枱開緊`,
+  totalGamesCount: (n) => `${n} 條記錄`,
+  friendCurrentGames: '開緊嘅枱',
+  friendPastRecords: '歷史記錄',
+  noFriendGames: '呢位好友暫時未有任何牌局記錄。',
+  backToFriends: '返回好友',
+  // Admin
+  adminBtn: '管理員',
+  adminTitle: '用戶管理',
+  adminSearchPlaceholder: '搜尋用戶名或名稱…',
+  adminBadge: '管理員',
+  adminResetPwBtn: '重設密碼',
+  adminNewPwPlaceholder: '輸入新密碼（最少 6 位）',
+  adminGeneratePw: '隨機產生',
+  adminCopyPw: '複製密碼',
+  adminPwResetSuccess: (username) => `已重設 ${username} 嘅密碼（舊登入已登出）`,
+  adminPromoteBtn: '設為管理員',
+  adminDemoteBtn: '取消管理員',
+  adminHostedCount: (n) => `${n} 枱`,
+  adminJoinedAt: (date) => `註冊於 ${date}`,
+  adminNoUsers: '搵唔到符合條件嘅用戶。',
 };
 
 const EN: Translations = {
@@ -459,6 +613,83 @@ const EN: Translations = {
   starting: 'Dealing...',
   startGame: 'Start Game',
   removePlayerAria: (n) => `Remove player ${n}`,
+  // Auth
+  signIn: 'Sign In',
+  signUp: 'Sign Up',
+  signOut: 'Sign Out',
+  usernameLabel: 'Username / Email',
+  usernamePlaceholder: 'e.g. user or user@example.com',
+  displayNameLabel: 'Display Name (optional)',
+  displayNamePlaceholder: 'e.g. user',
+  passwordLabel: 'Password',
+  passwordPlaceholder: 'At least 6 characters',
+  authPromptSubtitle: 'Sign in to host tables, save shared games, and view friends.',
+  authHaveAccount: 'Already have an account? Sign in',
+  authNeedAccount: 'New here? Create an account',
+  authSubmitting: 'Working...',
+  // Ownership, Saved, Invite
+  hostedTablesTitle: 'My Hosted Tables',
+  savedTablesTitle: 'Saved Tables',
+  noHostedTables: 'No hosted tables yet. Click above to start your first table.',
+  roleHostBadge: 'Host',
+  roleViewerBadge: 'Read-only',
+  hostLabel: (name) => `Host: ${name}`,
+  saveTableBtn: 'Save Table',
+  savedTableBtn: 'Saved',
+  noticeSaved: 'Saved to your Hub',
+  noticeUnsaved: 'Removed from saved tables',
+  copyInviteLink: 'Copy Invite Link',
+  rotateInviteLink: 'Rotate Invite Link (invalidate old)',
+  inviteRotatedNotice: 'Invite link rotated. Old links no longer work.',
+  privateTableTitle: 'Private Table',
+  privateTableHint: 'Sign in as the host or a friend, or open a valid invite URL to view this table.',
+  // Session Status & Time
+  statusLive: 'Live',
+  statusEnded: 'Ended',
+  endSessionBtn: 'End Session',
+  confirmEndSession: 'End this session?',
+  reopenSessionBtn: 'Reopen',
+  startedAtLabel: 'Started',
+  endedAtLabel: 'Ended',
+  durationLabel: 'Duration',
+  sessionEndedBanner: 'Session Ended',
+  sessionEndedHint: 'Rounds are locked. Host can still settle balances or reopen the table.',
+  noticeSessionEnded: 'Session ended and timestamp recorded',
+  noticeSessionReopened: 'Session reopened',
+  // Friends
+  friendsBtn: 'Friends',
+  friendsTitle: 'Friends',
+  addFriendPlaceholder: 'Enter friend username...',
+  addFriendBtn: 'Add',
+  friendReqSentNotice: 'Friend request sent',
+  friendAutoAcceptedNotice: 'You are now friends!',
+  incomingRequestsTitle: 'Incoming Requests',
+  outgoingRequestsTitle: 'Sent Requests',
+  acceptBtn: 'Accept',
+  declineBtn: 'Decline',
+  removeFriendBtn: 'Remove',
+  noFriendsYet: 'No friends yet. Add someone by username above.',
+  liveGamesCount: (n) => `${n} live`,
+  totalGamesCount: (n) => `${n} total`,
+  friendCurrentGames: 'Current Games',
+  friendPastRecords: 'Past Records',
+  noFriendGames: 'This friend has no games yet.',
+  backToFriends: 'Back to Friends',
+  // Admin
+  adminBtn: 'Admin',
+  adminTitle: 'User Management',
+  adminSearchPlaceholder: 'Search username or name...',
+  adminBadge: 'Admin',
+  adminResetPwBtn: 'Reset Password',
+  adminNewPwPlaceholder: 'New password (min 6 chars)',
+  adminGeneratePw: 'Generate',
+  adminCopyPw: 'Copy',
+  adminPwResetSuccess: (username) => `Password reset for ${username} (old sessions revoked)`,
+  adminPromoteBtn: 'Make Admin',
+  adminDemoteBtn: 'Remove Admin',
+  adminHostedCount: (n) => `${n} tables`,
+  adminJoinedAt: (date) => `Joined ${date}`,
+  adminNoUsers: 'No matching users found.',
 };
 
 const TRANSLATIONS: Record<Lang, Translations> = { zh: ZH, en: EN };

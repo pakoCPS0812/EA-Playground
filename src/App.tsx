@@ -6,15 +6,16 @@ import { applyTheme, getInitialTheme, type ThemeId } from './lib/themes.ts';
 
 type RouteState =
   | { page: 'hub' }
-  | { page: 'big-two'; gameId: string | null };
+  | { page: 'big-two'; gameId: string | null; inviteToken: string | null };
 
 function parseRoute(): RouteState {
   try {
     const pathname = window.location.pathname;
     const params = new URLSearchParams(window.location.search);
     const gameId = params.get('game');
+    const inviteToken = params.get('invite');
     if (pathname.startsWith('/big-two') || gameId) {
-      return { page: 'big-two', gameId };
+      return { page: 'big-two', gameId, inviteToken };
     }
   } catch {
     // Default to hub on parse errors.
@@ -46,7 +47,7 @@ export function App() {
     } catch {
       // Ignore history API restrictions.
     }
-    setRoute({ page: 'big-two', gameId: gameId ?? null });
+    setRoute({ page: 'big-two', gameId: gameId ?? null, inviteToken: null });
   }, []);
 
   const backToHub = useCallback(() => {
@@ -63,6 +64,7 @@ export function App() {
       <BigTwoPage
         theme={theme}
         initialGameId={route.gameId}
+        initialInviteToken={route.inviteToken}
         onChangeTheme={setTheme}
         onBackToHub={backToHub}
       />

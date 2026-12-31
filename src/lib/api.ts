@@ -1,5 +1,9 @@
 import type {
+  AdminUsersResponse,
+  AuthResponse,
   CreateGameInput,
+  FriendGamesResponse,
+  FriendsListResponse,
   GameResponse,
   GamesListResponse,
   HealthResponse,
@@ -7,8 +11,17 @@ import type {
   UpdateGameInput,
 } from '../../shared/types.ts';
 
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
+    credentials: 'same-origin',
     ...init,
     headers: {
       'Content-Type': 'application/json',
@@ -18,7 +31,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
 
   const data = (await res.json().catch(() => null)) as ({ error?: string } & T) | null;
   if (!res.ok) {
-    throw new Error(data?.error ?? `Request failed (${res.status})`);
+    throw new ApiError(data?.error ?? `Request failed (${res.status})`, res.status);
   }
   return data as T;
 }
@@ -28,18 +41,113 @@ export const api = {
     return requestJson<HealthResponse>('/api/health');
   },
 
+  // Auth
+  authMe(): Promise<AuthResponse> {
+    return requestJson<AuthResponse>('/api/auth/me');
+  },
+
+  authLogin(username: string, password: string): Promise<AuthResponse> {
+    return requestJson<AuthResponse>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    });
+  },
+
+  authRegister(input: {
+    username: string;
+    displayName?: string;
+    password: string;
+  }): Promise<AuthResponse> {
+    return requestJson<AuthResponse>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  authLogout(): Promise<{ ok: true }> {
+    return requestJson<{ ok: true }>('/api/auth/logout', { method: 'POST' });
+  },
+
+  // Friends
+  listFriends(): Promise<FriendsListResponse> {
+    return requestJson<FriendsListResponse>('/api/friends');
+  },
+
+  getFriendGames(userId: string): Promise<FriendGamesResponse> {
+    return requestJson<FriendGamesResponse>(`/api/friends?userId=${encodeURIComponent(userId)}`);
+  },
+
+  sendFriendRequest(
+    username: string,
+  ): Promise<FriendsListResponse & { autoAccepted: boolean }> {
+    return requestJson<FriendsListResponse & { autoAccepted: boolean }>('/api/friends', {
+      method: 'POST',
+      body: JSON.stringify({ username }),
+    });
+  },
+
+  respondFriendRequest(
+    requesterId: string,
+    action: 'accept' | 'decline',
+  ): Promise<FriendsListResponse> {
+    return requestJson<FriendsListResponse>('/api/friends', {
+      method: 'PATCH',
+      body: JSON.stringify({ requesterId, action }),
+    });
+  },
+
+  removeFriend(userId: string): Promise<FriendsListResponse> {
+    return requestJson<FriendsListResponse>(`/api/friends?userId=${encodeURIComponent(userId)}`, {
+      method: 'DELETE',
+    });
+  },
+
+  // Admin
+  adminListUsers(): Promise<AdminUsersResponse> {
+    return requestJson<AdminUsersResponse>('/api/admin/users');
+  },
+
+  adminResetPassword(userId: string, newPassword: string): Promise<AdminUsersResponse> {
+    return requestJson<AdminUsersResponse>('/api/admin/users', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'resetPassword', userId, newPassword }),
+    });
+  },
+
+  adminSetRole(userId: string, isAdmin: boolean): Promise<AdminUsersResponse> {
+    return requestJson<AdminUsersResponse>('/api/admin/users', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'setRole', userId, isAdmin }),
+    });
+  },
+
+  // Games
   listGames(): Promise<GamesListResponse> {
     return requestJson<GamesListResponse>('/api/games');
   },
 
-  getGame(id: string): Promise<GameResponse> {
-    return requestJson<GameResponse>(`/api/games/${encodeURIComponent(id)}`);
+  getGame(id: string, inviteToken?: string | null): Promise<GameResponse> {
+    const query = inviteToken ? `?invite=${encodeURIComponent(inviteToken)}` : '';
+    return requestJson<GameResponse>(`/api/games/${encodeURIComponent(id)}${query}`);
   },
 
   createGame(input: CreateGameInput): Promise<GameResponse> {
     return requestJson<GameResponse>('/api/games', {
       method: 'POST',
       body: JSON.stringify(input),
+    });
+  },
+
+  saveGame(id: string, inviteToken?: string | null): Promise<GameResponse> {
+    return requestJson<GameResponse>(`/api/games/${encodeURIComponent(id)}/save`, {
+      method: 'POST',
+      body: JSON.stringify({ inviteToken: inviteToken ?? null }),
+    });
+  },
+
+  unsaveGame(id: string): Promise<{ ok: true; isSaved: false }> {
+    return requestJson<{ ok: true; isSaved: false }>(`/api/games/${encodeURIComponent(id)}/save`, {
+      method: 'DELETE',
     });
   },
 

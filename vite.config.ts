@@ -10,10 +10,14 @@ interface ApiRouteMatch {
 
 const API_ROUTES: ApiRouteMatch[] = [
   { pattern: /^\/api\/health$/, modulePath: '/api/health.ts' },
+  { pattern: /^\/api\/auth\/[^/]+$/, modulePath: '/api/auth/[action].ts' },
+  { pattern: /^\/api\/friends$/, modulePath: '/api/friends/index.ts' },
+  { pattern: /^\/api\/admin\/users$/, modulePath: '/api/admin/users.ts' },
   { pattern: /^\/api\/games$/, modulePath: '/api/games/index.ts' },
   { pattern: /^\/api\/games\/[^/]+$/, modulePath: '/api/games/[id].ts' },
   { pattern: /^\/api\/games\/[^/]+\/rounds$/, modulePath: '/api/games/[id]/rounds.ts' },
   { pattern: /^\/api\/games\/[^/]+\/settle$/, modulePath: '/api/games/[id]/settle.ts' },
+  { pattern: /^\/api\/games\/[^/]+\/save$/, modulePath: '/api/games/[id]/save.ts' },
 ];
 
 async function readRequestBody(req: IncomingMessage): Promise<Buffer> {
@@ -46,6 +50,9 @@ function vercelApiDevPlugin(mode: string): Plugin {
       }
       if (!process.env.KV_REST_API_TOKEN && env.KV_REST_API_TOKEN) {
         process.env.KV_REST_API_TOKEN = env.KV_REST_API_TOKEN;
+      }
+      if (!process.env.ADMIN_USERNAMES && env.ADMIN_USERNAMES) {
+        process.env.ADMIN_USERNAMES = env.ADMIN_USERNAMES;
       }
 
       server.middlewares.use(async (req, res, next) => {
@@ -95,9 +102,15 @@ function vercelApiDevPlugin(mode: string): Plugin {
 
           const webRes = await handler(webReq);
           res.statusCode = webRes.status;
+          const setCookies =
+            typeof webRes.headers.getSetCookie === 'function' ? webRes.headers.getSetCookie() : [];
           webRes.headers.forEach((value, key) => {
+            if (key.toLowerCase() === 'set-cookie') return;
             res.setHeader(key, value);
           });
+          if (setCookies.length > 0) {
+            res.setHeader('Set-Cookie', setCookies);
+          }
           const arrayBuffer = await webRes.arrayBuffer();
           res.end(Buffer.from(arrayBuffer));
         } catch (err) {

@@ -1,4 +1,5 @@
 import type { UpdateGameInput } from '../../shared/types.js';
+import { parseSessionToken } from '../_lib/auth.js';
 import {
   errorResponse,
   extractGameId,
@@ -16,21 +17,35 @@ export async function GET(request: Request): Promise<Response> {
       return { backend, response: errorResponse('Missing game ID.', 400) };
     }
 
-    const game = await store.getGame(id);
-    if (!game) {
-      return { backend, response: errorResponse('Game not found.', 404) };
-    }
+    const url = new URL(request.url);
+    const inviteToken = url.searchParams.get('invite');
+    const token = parseSessionToken(request);
+    const user = token ? await store.getSessionUser(token) : null;
 
-    return {
-      backend,
-      response: jsonResponse({ game, storageBackend: backend }),
-    };
+    try {
+      const access = await store.getGameWithAccess(id, user?.id ?? null, inviteToken);
+      return {
+        backend,
+        response: jsonResponse({ ...access, storageBackend: backend }),
+      };
+    } catch (err) {
+      if (err instanceof StoreError) {
+        return { backend, response: errorResponse(err.message, err.status) };
+      }
+      throw err;
+    }
   });
 }
 
 export async function PATCH(request: Request): Promise<Response> {
   return withApiMetrics('games.update', async () => {
     const { store, backend } = getStore();
+    const token = parseSessionToken(request);
+    const user = token ? await store.getSessionUser(token) : null;
+    if (!user) {
+      return { backend, response: errorResponse('Please sign in first.', 401) };
+    }
+
     const id = extractGameId(request);
     if (!id) {
       return { backend, response: errorResponse('Missing game ID.', 400) };
@@ -42,10 +57,10 @@ export async function PATCH(request: Request): Promise<Response> {
     }
 
     try {
-      const game = await store.updateGame(id, body);
+      const game = await store.updateGame(id, body, user.id);
       return {
         backend,
-        response: jsonResponse({ game, storageBackend: backend }),
+        response: jsonResponse({ game, role: 'host', isSaved: false, storageBackend: backend }),
       };
     } catch (err) {
       if (err instanceof StoreError) {
@@ -59,6 +74,12 @@ export async function PATCH(request: Request): Promise<Response> {
 export async function DELETE(request: Request): Promise<Response> {
   return withApiMetrics('games.delete', async () => {
     const { store, backend } = getStore();
+    const token = parseSessionToken(request);
+    const user = token ? await store.getSessionUser(token) : null;
+    if (!user) {
+      return { backend, response: errorResponse('Please sign in first.', 401) };
+    }
+
     const id = extractGameId(request);
     if (!id) {
       return { backend, response: errorResponse('Missing game ID.', 400) };
@@ -69,14 +90,14 @@ export async function DELETE(request: Request): Promise<Response> {
 
     try {
       if (mode === 'reset') {
-        const game = await store.resetRounds(id);
+        const game = await store.resetRounds(id, user.id);
         return {
           backend,
-          response: jsonResponse({ game, storageBackend: backend }),
+          response: jsonResponse({ game, role: 'host', isSaved: false, storageBackend: backend }),
         };
       }
 
-      const deleted = await store.deleteGame(id);
+      const deleted = await store.deleteGame(id, user.id);
       if (!deleted) {
         return { backend, response: errorResponse('Game not found.', 404) };
       }

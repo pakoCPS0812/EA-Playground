@@ -1,10 +1,26 @@
-import { ArrowRight, Database, Palette, Server, Users } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  Bookmark,
+  Clock,
+  Database,
+  LogIn,
+  LogOut,
+  Palette,
+  Server,
+  Shield,
+  Users,
+} from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GameSummary, StorageBackend } from '../../shared/types.ts';
 import { api } from '../lib/api.ts';
+import { useAuth } from '../lib/auth.tsx';
 import { GAME_CATALOG, type GameSlug } from '../lib/gamesCatalog.ts';
 import { useI18n } from '../lib/i18n.tsx';
 import { THEMES, type ThemeId } from '../lib/themes.ts';
+import { formatDateTime, formatDuration } from '../lib/time.ts';
+import { AuthModal } from './AuthModal.tsx';
+import { FriendsModal } from './FriendsModal.tsx';
+import { AdminModal } from './AdminModal.tsx';
 
 interface GameHubProps {
   theme: ThemeId;
@@ -13,29 +29,45 @@ interface GameHubProps {
 }
 
 export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
+  const { user, logout } = useAuth();
   const { lang, setLang, t } = useI18n();
-  const [recentGames, setRecentGames] = useState<GameSummary[]>([]);
+  const [hostedGames, setHostedGames] = useState<GameSummary[]>([]);
+  const [savedGames, setSavedGames] = useState<GameSummary[]>([]);
+  const [pendingFriendsCount, setPendingFriendsCount] = useState(0);
   const [backend, setBackend] = useState<StorageBackend>('memory');
   const [themeOpen, setThemeOpen] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [pendingOpenSlug, setPendingOpenSlug] = useState<GameSlug | null>(null);
+  const [showFriendsModal, setShowFriendsModal] = useState(false);
+  const [showAdminModal, setShowAdminModal] = useState(false);
   const themeMenuRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      try {
-        const res = await api.listGames();
-        if (!active) return;
-        setRecentGames(res.games);
-        setBackend(res.storageBackend);
-      } catch {
-        // Hub remains usable even if listing recent games fails.
-      }
+  const loadHubData = useCallback(async () => {
+    try {
+      const res = await api.listGames();
+      setHostedGames(res.hosted);
+      setSavedGames(res.saved);
+      setBackend(res.storageBackend);
+    } catch {
+      // Keep hub usable if fetch fails.
     }
-    void load();
-    return () => {
-      active = false;
-    };
-  }, []);
+    if (user) {
+      try {
+        const friendsRes = await api.listFriends();
+        setPendingFriendsCount(friendsRes.incoming.length);
+      } catch {
+        setPendingFriendsCount(0);
+      }
+    } else {
+      setHostedGames([]);
+      setSavedGames([]);
+      setPendingFriendsCount(0);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    void loadHubData();
+  }, [loadHubData]);
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -48,6 +80,91 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
     }
     return () => window.removeEventListener('mousedown', handleOutside);
   }, [themeOpen]);
+
+  function handleSelectCatalogGame(slug: GameSlug) {
+    if (!user) {
+      setPendingOpenSlug(slug);
+      setShowAuthModal(true);
+      return;
+    }
+    onOpenGame(slug);
+  }
+
+  function renderGameSummaryCard(item: GameSummary, isSavedSection = false) {
+    const isEnded = item.status === 'ended';
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => onOpenGame('big-two', item.id)}
+        className="theme-panel p-4 flex items-center justify-between gap-3 text-left cursor-pointer transition-transform hover:-translate-y-0.5"
+      >
+        <div className="min-w-0 space-y-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span
+              className="text-sm font-bold truncate"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              {item.title}
+            </span>
+            <span
+              className="rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0"
+              style={
+                isEnded
+                  ? {
+                      background: 'var(--surface-control)',
+                      color: 'var(--text-muted)',
+                      border: '1px solid var(--border-subtle)',
+                    }
+                  : {
+                      background: 'var(--accent-soft)',
+                      color: 'var(--accent)',
+                      border: '1px solid var(--border-accent)',
+                    }
+              }
+            >
+              {isEnded ? t.statusEnded : t.statusLive}
+            </span>
+          </div>
+
+          <div
+            className="text-xs flex items-center gap-1.5 flex-wrap tabular-nums"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            {isSavedSection && item.hostName && (
+              <>
+                <span>{t.hostLabel(item.hostName)}</span>
+                <span>·</span>
+              </>
+            )}
+            <Users className="w-3 h-3 shrink-0" />
+            <span>{item.totalPlayers}</span>
+            <span>·</span>
+            <span>{t.roundsPlayed(item.roundCount)}</span>
+          </div>
+
+          <div
+            className="text-[11px] flex items-center gap-1.5 flex-wrap tabular-nums"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            <Clock className="w-3 h-3 shrink-0" />
+            <span>{formatDateTime(item.startedAt, lang)}</span>
+            {isEnded && item.endedAt && (
+              <>
+                <span>→ {formatDateTime(item.endedAt, lang)}</span>
+                <span>· {formatDuration(item.startedAt, item.endedAt, lang)}</span>
+              </>
+            )}
+          </div>
+        </div>
+
+        <span className="theme-btn-secondary shrink-0 inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold">
+          {t.resumeTable}
+          <ArrowRight className="w-3 h-3" style={{ color: 'var(--accent)' }} />
+        </span>
+      </button>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -70,12 +187,6 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
                 >
                   {t.hubTitle}
                 </h1>
-                <span className="hidden sm:inline-flex items-center gap-1 text-[11px] tracking-widest opacity-85 select-none">
-                  <span className="suit-dark">♠</span>
-                  <span className="suit-red">♥</span>
-                  <span className="suit-dark">♣</span>
-                  <span className="suit-red">♦</span>
-                </span>
                 <span
                   className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
                   style={{
@@ -95,7 +206,7 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             {/* Language Switcher */}
             <div
               className="inline-flex items-center rounded-lg overflow-hidden"
@@ -109,7 +220,7 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
               <button
                 type="button"
                 onClick={() => setLang('zh')}
-                className="px-2 py-1.5 text-xs font-bold transition-colors cursor-pointer"
+                className="px-2 py-1.5 text-xs font-bold cursor-pointer"
                 style={
                   lang === 'zh'
                     ? { background: 'var(--cta-bg)', color: 'var(--cta-text)' }
@@ -121,7 +232,7 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
               <button
                 type="button"
                 onClick={() => setLang('en')}
-                className="px-2 py-1.5 text-xs font-bold transition-colors cursor-pointer"
+                className="px-2 py-1.5 text-xs font-bold cursor-pointer"
                 style={
                   lang === 'en'
                     ? { background: 'var(--cta-bg)', color: 'var(--cta-text)' }
@@ -137,7 +248,7 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
               <button
                 type="button"
                 onClick={() => setThemeOpen((prev) => !prev)}
-                className="theme-btn-secondary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+                className="theme-btn-secondary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium cursor-pointer"
                 title={t.switchThemeTitle}
                 aria-label={t.switchThemeTitle}
               >
@@ -165,7 +276,7 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
                             onChangeTheme(item.id);
                             setThemeOpen(false);
                           }}
-                          className="w-full flex items-center justify-between gap-1.5 rounded-lg px-2 py-2 text-left transition-colors cursor-pointer"
+                          className="w-full flex items-center justify-between gap-1.5 rounded-lg px-2 py-2 text-left cursor-pointer"
                           style={{
                             background: isActive ? 'var(--accent-soft)' : 'transparent',
                             border: isActive
@@ -203,11 +314,62 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
                 </div>
               )}
             </div>
+
+            {user && (
+              <button
+                type="button"
+                onClick={() => setShowFriendsModal(true)}
+                className="theme-btn-secondary relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
+              >
+                <Users className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+                <span>{t.friendsBtn}</span>
+                {pendingFriendsCount > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold h-4 min-w-4 px-1 inline-flex items-center justify-center leading-none">
+                    {pendingFriendsCount}
+                  </span>
+                )}
+              </button>
+            )}
+
+            {user?.isAdmin && (
+              <button
+                type="button"
+                onClick={() => setShowAdminModal(true)}
+                className="theme-btn-secondary inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
+                title={t.adminBtn}
+              >
+                <Shield className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+                <span className="hidden sm:inline">{t.adminBtn}</span>
+              </button>
+            )}
+
+            {user ? (
+              <button
+                type="button"
+                onClick={() => void logout()}
+                className="theme-btn-secondary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
+              >
+                <span className="max-w-[90px] truncate">{user.displayName}</span>
+                <LogOut className="w-3.5 h-3.5 opacity-75" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingOpenSlug(null);
+                  setShowAuthModal(true);
+                }}
+                className="theme-btn-primary inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                {t.signIn}
+              </button>
+            )}
           </div>
         </div>
       </header>
 
-      <main className="flex-1 mx-auto w-full max-w-6xl px-4 py-8 sm:py-12 space-y-10">
+      <main className="flex-1 mx-auto w-full max-w-6xl px-4 py-8 sm:py-10 space-y-10">
         {/* Hero */}
         <section className="space-y-2 max-w-2xl">
           <div className="inline-flex items-center gap-1.5 text-xs tracking-widest opacity-80 select-none">
@@ -238,11 +400,11 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
                   key={entry.slug}
                   role="button"
                   tabIndex={0}
-                  onClick={() => onOpenGame(entry.slug)}
+                  onClick={() => handleSelectCatalogGame(entry.slug)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      onOpenGame(entry.slug);
+                      handleSelectCatalogGame(entry.slug);
                     }
                   }}
                   className="theme-panel p-5 flex flex-col justify-between gap-5 cursor-pointer transition-transform hover:-translate-y-0.5"
@@ -331,24 +493,17 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
               >
                 <div className="space-y-4">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="h-14 w-11 rounded-lg flex flex-col items-center justify-center leading-none border border-dashed opacity-70"
+                    <div
+                      className="h-14 w-11 rounded-lg flex flex-col items-center justify-center leading-none border border-dashed opacity-70"
                       style={{
                         borderColor: 'var(--border-panel)',
                         background: 'var(--surface-control)',
                       }}
                     >
-                      <span
-                        className={`text-base font-bold ${
-                          entry.isRed ? 'suit-red' : 'suit-dark'
-                        }`}
-                      >
+                      <span className={`text-base font-bold ${entry.isRed ? 'suit-red' : 'suit-dark'}`}>
                         {entry.cardRank}
                       </span>
-                      <span
-                        className={`text-xs -mt-0.5 ${
-                          entry.isRed ? 'suit-red' : 'suit-dark'
-                        }`}
-                      >
+                      <span className={`text-xs -mt-0.5 ${entry.isRed ? 'suit-red' : 'suit-dark'}`}>
                         {entry.cardSuit}
                       </span>
                     </div>
@@ -400,54 +555,98 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
           })}
         </section>
 
-        {/* Recent Tables */}
-        {recentGames.length > 0 && (
-          <section className="space-y-3">
-            <h3
-              className="font-display text-sm font-bold uppercase tracking-wider"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              {t.recentTablesTitle}
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {recentGames.slice(0, 6).map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onOpenGame('big-two', item.id)}
-                  className="theme-panel p-4 flex items-center justify-between gap-3 text-left cursor-pointer transition-transform hover:-translate-y-0.5"
+        {/* User's Hosted & Saved Tables */}
+        {user ? (
+          <div className="space-y-8">
+            <section className="space-y-3">
+              <h3
+                className="font-display text-sm font-bold uppercase tracking-wider"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                {t.hostedTablesTitle} ({hostedGames.length})
+              </h3>
+              {hostedGames.length === 0 ? (
+                <div
+                  className="rounded-xl px-4 py-6 text-center text-xs"
+                  style={{
+                    border: '1px dashed var(--border-panel)',
+                    color: 'var(--text-muted)',
+                  }}
                 >
-                  <div className="min-w-0">
-                    <div
-                      className="text-sm font-bold truncate"
-                      style={{ color: 'var(--text-primary)' }}
-                    >
-                      {item.title}
-                    </div>
-                    <div
-                      className="text-xs mt-0.5 flex items-center gap-1.5 truncate"
-                      style={{ color: 'var(--text-muted)' }}
-                    >
-                      <Users className="w-3 h-3 shrink-0" />
-                      <span>{item.totalPlayers}</span>
-                      <span>·</span>
-                      <span>{t.roundsPlayed(item.roundCount)}</span>
-                      <span>·</span>
-                      <span className="truncate">{t.formatRules(item.rules)}</span>
-                    </div>
-                  </div>
-                  <span
-                    className="theme-btn-secondary shrink-0 inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold"
-                  >
-                    {t.resumeTable}
-                    <ArrowRight className="w-3 h-3" style={{ color: 'var(--accent)' }} />
-                  </span>
-                </button>
-              ))}
-            </div>
+                  {t.noHostedTables}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {hostedGames.map((item) => renderGameSummaryCard(item, false))}
+                </div>
+              )}
+            </section>
+
+            {savedGames.length > 0 && (
+              <section className="space-y-3">
+                <h3
+                  className="font-display text-sm font-bold uppercase tracking-wider flex items-center gap-1.5"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  <Bookmark className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+                  {t.savedTablesTitle} ({savedGames.length})
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {savedGames.map((item) => renderGameSummaryCard(item, true))}
+                </div>
+              </section>
+            )}
+          </div>
+        ) : (
+          <section
+            className="theme-subcard rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3"
+            style={{ borderStyle: 'dashed', borderColor: 'var(--border-panel)' }}
+          >
+            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+              {t.authPromptSubtitle}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setPendingOpenSlug(null);
+                setShowAuthModal(true);
+              }}
+              className="theme-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold cursor-pointer"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              {t.signIn} / {t.signUp}
+            </button>
           </section>
         )}
       </main>
+
+      {showAuthModal && (
+        <AuthModal
+          onSuccess={() => {
+            if (pendingOpenSlug) {
+              const target = pendingOpenSlug;
+              setPendingOpenSlug(null);
+              onOpenGame(target);
+            }
+          }}
+          onClose={() => {
+            setPendingOpenSlug(null);
+            setShowAuthModal(false);
+          }}
+        />
+      )}
+
+      {showFriendsModal && (
+        <FriendsModal
+          onOpenGame={(gameId) => onOpenGame('big-two', gameId)}
+          onPendingCountChange={setPendingFriendsCount}
+          onClose={() => setShowFriendsModal(false)}
+        />
+      )}
+
+      {showAdminModal && (
+        <AdminModal onClose={() => setShowAdminModal(false)} />
+      )}
     </div>
   );
 }
