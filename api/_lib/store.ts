@@ -9,7 +9,7 @@ import type {
   SettleRequest,
   StorageBackend,
   UpdateGameInput,
-} from '../../shared/types.ts';
+} from '../../shared/types.js';
 import {
   DEFAULT_RULES,
   applyAmountSettlement,
@@ -17,7 +17,7 @@ import {
   getCellEffective,
   validateRoundEntries,
   validateRules,
-} from '../../shared/scoring.ts';
+} from '../../shared/scoring.js';
 
 const GAME_TTL_SECONDS = 60 * 60 * 24 * 90; // 90 days sliding TTL
 const RECENT_GAMES_KEY = 'bigtwo:games:recent';

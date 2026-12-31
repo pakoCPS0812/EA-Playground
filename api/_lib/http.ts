@@ -1,5 +1,5 @@
 import { metric } from '@vercel/functions';
-import type { StorageBackend } from '../../shared/types.ts';
+import type { StorageBackend } from '../../shared/types.js';
 
 export function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {

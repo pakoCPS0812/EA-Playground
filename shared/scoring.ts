@@ -3,7 +3,7 @@ import type {
   PlayerSummary,
   RoundCell,
   RoundEntry,
-} from './types.ts';
+} from './types.js';
 
 export const DEFAULT_RULES: MultiplierRules = {
   enabled: true,

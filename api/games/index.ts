@@ -1,6 +1,6 @@
-import type { CreateGameInput } from '../../shared/types.ts';
-import { errorResponse, jsonResponse, parseJsonBody, withApiMetrics } from '../_lib/http.ts';
-import { StoreError, getStore } from '../_lib/store.ts';
+import type { CreateGameInput } from '../../shared/types.js';
+import { errorResponse, jsonResponse, parseJsonBody, withApiMetrics } from '../_lib/http.js';
+import { StoreError, getStore } from '../_lib/store.js';
 
 export async function GET(): Promise<Response> {
   return withApiMetrics('games.list', async () => {

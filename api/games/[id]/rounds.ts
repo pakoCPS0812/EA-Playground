@@ -1,12 +1,12 @@
-import type { RoundCardsPayload, UpdateRoundPayload } from '../../../shared/types.ts';
+import type { RoundCardsPayload, UpdateRoundPayload } from '../../../shared/types.js';
 import {
   errorResponse,
   extractGameId,
   jsonResponse,
   parseJsonBody,
   withApiMetrics,
-} from '../../_lib/http.ts';
-import { StoreError, getStore } from '../../_lib/store.ts';
+} from '../../_lib/http.js';
+import { StoreError, getStore } from '../../_lib/store.js';
 
 export async function POST(request: Request): Promise<Response> {
   return withApiMetrics('rounds.add', async () => {
