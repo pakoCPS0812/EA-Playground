@@ -1,4 +1,4 @@
-import { Flame, Plus, Trash2, Users, X } from 'lucide-react';
+import { Flame, HardDrive, Plus, Trash2, Users, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { CreateGameInput, MultiplierRules } from '../../shared/types.ts';
 import { DEFAULT_RULES, validateRules } from '../../shared/scoring.ts';
@@ -7,12 +7,19 @@ import { useI18n } from '../lib/i18n.tsx';
 
 interface NewGameModalProps {
   mode: 'card' | 'modal';
+  isLocalMode?: boolean;
   isSubmitting: boolean;
   onCreate: (input: CreateGameInput) => Promise<void>;
   onCancel?: () => void;
 }
 
-export function NewGameModal({ mode, isSubmitting, onCreate, onCancel }: NewGameModalProps) {
+export function NewGameModal({
+  mode,
+  isLocalMode = false,
+  isSubmitting,
+  onCreate,
+  onCancel,
+}: NewGameModalProps) {
   const { t } = useI18n();
   const [title, setTitle] = useState(t.defaultGameTitle);
   const [playerNames, setPlayerNames] = useState<string[]>([
@@ -116,6 +123,20 @@ export function NewGameModal({ mode, isSubmitting, onCreate, onCancel }: NewGame
       </div>
 
       <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
+        {isLocalMode && (
+          <div
+            className="rounded-xl px-4 py-2.5 text-xs flex items-start gap-2"
+            style={{
+              background: 'var(--accent-soft)',
+              border: '1px solid var(--border-accent)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            <HardDrive className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--accent)' }} />
+            <span>{t.localModeBanner}</span>
+          </div>
+        )}
+
         {error && (
           <div className="theme-danger-box rounded-xl px-4 py-2.5 text-sm">
             {error}

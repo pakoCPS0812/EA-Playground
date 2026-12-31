@@ -5,6 +5,7 @@ import {
   Check,
   Copy,
   Database,
+  HardDrive,
   LogIn,
   LogOut,
   Palette,
@@ -14,6 +15,8 @@ import {
   Server,
   Shield,
   Users,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { GameAccessRole, GameState, GameSummary, StorageBackend } from '../../shared/types.ts';
@@ -27,12 +30,16 @@ interface HeaderBarProps {
   isSaved: boolean;
   hostedGames: GameSummary[];
   savedGames: GameSummary[];
+  localGames: GameSummary[];
+  isLocalGame: boolean;
   backend: StorageBackend;
   theme: ThemeId;
+  sfxMuted?: boolean;
   pendingFriendsCount: number;
   isLoading: boolean;
   onBackToHub?: () => void;
   onChangeTheme: (theme: ThemeId) => void;
+  onToggleSfx?: () => void;
   onSelectGame: (id: string) => void;
   onNewGame: () => void;
   onRefresh: () => void;
@@ -49,12 +56,16 @@ export function HeaderBar({
   isSaved,
   hostedGames,
   savedGames,
+  localGames,
+  isLocalGame,
   backend,
   theme,
+  sfxMuted = false,
   pendingFriendsCount,
   isLoading,
   onBackToHub,
   onChangeTheme,
+  onToggleSfx,
   onSelectGame,
   onNewGame,
   onRefresh,
@@ -73,7 +84,7 @@ export function HeaderBar({
   const shareMenuRef = useRef<HTMLDivElement>(null);
 
   const isHost = role === 'host';
-  const allSwitchable = [...hostedGames, ...savedGames];
+  const allSwitchable = [...hostedGames, ...savedGames, ...localGames];
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -148,12 +159,18 @@ export function HeaderBar({
                   border: '1px solid var(--border-panel)',
                 }}
               >
-                {backend === 'upstash' ? (
+                {isLocalGame ? (
+                  <HardDrive className="w-3 h-3" style={{ color: 'var(--accent)' }} />
+                ) : backend === 'upstash' ? (
                   <Database className="w-3 h-3" style={{ color: 'var(--accent)' }} />
                 ) : (
                   <Server className="w-3 h-3" style={{ color: 'var(--accent)' }} />
                 )}
-                {backend === 'upstash' ? t.storageUpstash : t.storageMemory}
+                {isLocalGame
+                  ? t.storageLocal
+                  : backend === 'upstash'
+                    ? t.storageUpstash
+                    : t.storageMemory}
               </span>
               {game && (
                 <span
@@ -292,7 +309,23 @@ export function HeaderBar({
             )}
           </div>
 
-          {user && allSwitchable.length > 0 && (
+          {onToggleSfx && (
+            <button
+              type="button"
+              onClick={onToggleSfx}
+              className="theme-btn-secondary inline-flex items-center justify-center rounded-lg px-2 py-1.5 cursor-pointer"
+              title={sfxMuted ? t.sfxOffTitle : t.sfxOnTitle}
+              aria-label={sfxMuted ? t.sfxOffTitle : t.sfxOnTitle}
+            >
+              {sfxMuted ? (
+                <VolumeX className="w-3.5 h-3.5 opacity-60" style={{ color: 'var(--text-secondary)' }} />
+              ) : (
+                <Volume2 className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+              )}
+            </button>
+          )}
+
+          {allSwitchable.length > 0 && (
             <select
               aria-label={t.switchGameAria}
               value={game && allSwitchable.some((g) => g.id === game.id) ? game.id : ''}
@@ -319,10 +352,19 @@ export function HeaderBar({
                   ))}
                 </optgroup>
               )}
+              {localGames.length > 0 && (
+                <optgroup label={t.localTablesTitle}>
+                  {localGames.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {t.gameOption(item.title, item.roundCount, item.totalPlayers)}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </select>
           )}
 
-          {game && isHost && (
+          {game && isHost && !isLocalGame && (
             <div className="relative" ref={shareMenuRef}>
               <button
                 type="button"
@@ -460,16 +502,14 @@ export function HeaderBar({
             </button>
           )}
 
-          {user && (
-            <button
-              type="button"
-              onClick={onNewGame}
-              className="theme-btn-primary inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{t.newGame}</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={onNewGame}
+            className="theme-btn-primary inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">{t.newGame}</span>
+          </button>
         </div>
       </div>
     </header>

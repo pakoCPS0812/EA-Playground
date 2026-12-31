@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { GameState } from '../../shared/types.ts';
 import { getCardMultiplier, getCellEffective } from '../../shared/scoring.ts';
 import { getSeatSuit } from '../lib/suits.ts';
+import { primeNukeAudio } from '../lib/nukeEffects.ts';
 import { useI18n } from '../lib/i18n.tsx';
 
 const CARD_OPTIONS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] as const;
@@ -50,6 +51,7 @@ export function AddRoundModal({
 
   async function handleConfirm() {
     if (!allSelected || isSubmitting) return;
+    primeNukeAudio();
     const payload: Record<string, number> = {};
     for (const player of activePlayers) {
       payload[player.id] = selected[player.id];

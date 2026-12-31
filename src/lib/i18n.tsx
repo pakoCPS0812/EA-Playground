@@ -21,6 +21,16 @@ export interface Translations {
   catalog: Record<GameSlug, { name: string; subtitle: string; tags: string[] }>;
   storageUpstash: string;
   storageMemory: string;
+  storageLocal: string;
+  localTablesTitle: string;
+  localTableBadge: string;
+  localModeBanner: string;
+  localModeBannerCta: string;
+  localTableNotFoundTitle: string;
+  localTableNotFoundHint: string;
+  guestHubHint: string;
+  deleteLocalTableAria: string;
+  startNewLocalTable: string;
   headerMeta: (title: string, rulesLabel: string, players: number, rounds: number) => string;
   switchGameAria: string;
   gameOption: (title: string, rounds: number, players: number) => string;
@@ -205,12 +215,21 @@ export interface Translations {
   adminHostedCount: (n: number) => string;
   adminJoinedAt: (date: string) => string;
   adminNoUsers: string;
+  // Nuke Explosion FX
+  nukeTitle2x: string;
+  nukeTitle3x: string;
+  nukeBadge2x: string;
+  nukeBadge3x: string;
+  nukeDamage: (cards: number, mult: number, pts: number) => string;
+  nukeDismissHint: string;
+  sfxOnTitle: string;
+  sfxOffTitle: string;
 }
 
 const ZH: Translations = {
   docTitle: '鋤大Dee',
   appTitle: '鋤大Dee',
-  hubTitle: '啤牌記分大廳',
+  hubTitle: 'EA Playgound',
   hubSubtitle: '揀一款遊戲開枱記分，之後可以陸續加更多遊戲。',
   backToHub: '大廳',
   backToHubTitle: '返回遊戲大廳',
@@ -238,6 +257,16 @@ const ZH: Translations = {
   },
   storageUpstash: 'Upstash Redis',
   storageMemory: '本地暫存',
+  storageLocal: '只存本地',
+  localTablesTitle: '本地牌枱（只存此裝置）',
+  localTableBadge: '本地',
+  localModeBanner: '本地模式：此牌枱只會儲存在呢部裝置，唔會同步雲端或分享連結。',
+  localModeBannerCta: '登入開雲端枱',
+  localTableNotFoundTitle: '搵唔到呢個本地牌枱',
+  localTableNotFoundHint: '本地牌枱只儲存在原本開枱嘅瀏覽器裝置，請返回大廳或重新開本地枱。',
+  guestHubHint: '未登入亦可直接開本地枱（只存於此裝置）；登入後可雲端同步、分享連結及加好友。',
+  deleteLocalTableAria: '刪除本地牌枱',
+  startNewLocalTable: '開新本地枱',
   headerMeta: (title, rulesLabel, players, rounds) =>
     `${title} · ${rulesLabel} · ${players}人 (${rounds}鋪)`,
   switchGameAria: '轉枱',
@@ -447,6 +476,15 @@ const ZH: Translations = {
   adminHostedCount: (n) => `${n} 枱`,
   adminJoinedAt: (date) => `註冊於 ${date}`,
   adminNoUsers: '搵唔到符合條件嘅用戶。',
+  // Nuke Explosion FX
+  nukeTitle2x: '💥 雙炒核爆 2×！',
+  nukeTitle3x: '☢️ 三炒超新星核爆 3×！！',
+  nukeBadge2x: '雙炒 2×',
+  nukeBadge3x: '三炒 3×',
+  nukeDamage: (cards, mult, pts) => `${cards} 隻 × ${mult} = ${pts} 分`,
+  nukeDismissHint: '撳任何位置跳過',
+  sfxOnTitle: '核爆音效：開（撳一下靜音）',
+  sfxOffTitle: '核爆音效：靜音（撳一下開啟）',
 };
 
 const EN: Translations = {
@@ -480,6 +518,16 @@ const EN: Translations = {
   },
   storageUpstash: 'Upstash Redis',
   storageMemory: 'Local Memory',
+  storageLocal: 'Local Only',
+  localTablesTitle: 'Local Tables (This Device)',
+  localTableBadge: 'Local',
+  localModeBanner: 'Local mode: Stored on this device only — no cloud sync or share link.',
+  localModeBannerCta: 'Sign in for cloud tables',
+  localTableNotFoundTitle: 'Local Table Not Found',
+  localTableNotFoundHint: 'Local tables are stored only in the browser where they were created. Start a new local table or return to the Hub.',
+  guestHubHint: 'You can host local-only tables on this device without signing in. Sign in for cloud sync, shareable invite links, and friends.',
+  deleteLocalTableAria: 'Delete local table',
+  startNewLocalTable: 'Start Local Table',
   headerMeta: (title, rulesLabel, players, rounds) =>
     `${title} · ${rulesLabel} · ${players} players (${rounds} rounds)`,
   switchGameAria: 'Switch game',
@@ -690,6 +738,15 @@ const EN: Translations = {
   adminHostedCount: (n) => `${n} tables`,
   adminJoinedAt: (date) => `Joined ${date}`,
   adminNoUsers: 'No matching users found.',
+  // Nuke Explosion FX
+  nukeTitle2x: '💥 DOUBLE NUKE 2×!',
+  nukeTitle3x: '☢️ TRIPLE MEGA-NUKE 3×!!',
+  nukeBadge2x: '2× DOUBLE',
+  nukeBadge3x: '3× TRIPLE',
+  nukeDamage: (cards, mult, pts) => `${cards} cards × ${mult} = ${pts} pts`,
+  nukeDismissHint: 'Tap anywhere to skip',
+  sfxOnTitle: 'Nuke SFX: On (click to mute)',
+  sfxOffTitle: 'Nuke SFX: Muted (click to unmute)',
 };
 
 const TRANSLATIONS: Record<Lang, Translations> = { zh: ZH, en: EN };

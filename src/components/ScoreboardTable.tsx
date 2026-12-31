@@ -31,6 +31,7 @@ interface ScoreboardTableProps {
   readOnly: boolean;
   roundsLocked: boolean;
   isBusy: boolean;
+  recentNuke?: { roundId: string; playerMultipliers: Record<string, 2 | 3> } | null;
   onOpenAddRound: () => void;
   onOpenPlayerSettle: (playerId: string) => void;
   onSwapPlayer: (activePlayerId: string, benchPlayerId: string) => Promise<void>;
@@ -44,6 +45,7 @@ export function ScoreboardTable({
   readOnly,
   roundsLocked,
   isBusy,
+  recentNuke,
   onOpenAddRound,
   onOpenPlayerSettle,
   onSwapPlayer,
@@ -371,6 +373,10 @@ export function ScoreboardTable({
                       const remaining = getCellRemaining(cell, game.rules);
                       const fullySettled = isCellFullySettled(cell, game.rules);
                       const partiallySettled = isCellPartiallySettled(cell, game.rules);
+                      const nukeHit =
+                        recentNuke?.roundId === round.id
+                          ? recentNuke.playerMultipliers[player.id]
+                          : undefined;
 
                       return (
                         <td key={player.id} className="px-2 py-2.5 text-center tabular-nums">
@@ -386,7 +392,15 @@ export function ScoreboardTable({
                               <span>0</span>
                             </span>
                           ) : (
-                            <div className="inline-flex flex-col items-center justify-center min-w-[56px]">
+                            <div
+                              className={`inline-flex flex-col items-center justify-center min-w-[56px] px-1.5 py-0.5 ${
+                                nukeHit === 3
+                                  ? 'nuke-cell-hit-3x'
+                                  : nukeHit === 2
+                                    ? 'nuke-cell-hit-2x'
+                                    : ''
+                              }`}
+                            >
                               <div className="flex items-center gap-1">
                                 <span
                                   className={`text-base font-bold leading-tight ${

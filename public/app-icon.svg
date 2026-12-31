@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="cardBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="58%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F8F3E8"/>
+    </linearGradient>
+    <linearGradient id="goldFrame" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E7C972"/>
+      <stop offset="50%" stop-color="#C99A2E"/>
+      <stop offset="100%" stop-color="#DFBC5D"/>
+    </linearGradient>
+    <linearGradient id="mahjongGreen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#138758"/>
+      <stop offset="100%" stop-color="#074B30"/>
+    </linearGradient>
+    <linearGradient id="mahjongFace" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFDF8"/>
+      <stop offset="100%" stop-color="#F5EDE0"/>
+    </linearGradient>
+    <radialGradient id="chipBody" cx="42%" cy="34%" r="68%">
+      <stop offset="0%" stop-color="#16835D"/>
+      <stop offset="68%" stop-color="#0B4F37"/>
+      <stop offset="100%" stop-color="#063323"/>
+    </radialGradient>
+    <radialGradient id="chipCenter" cx="44%" cy="36%" r="66%">
+      <stop offset="0%" stop-color="#0D593E"/>
+      <stop offset="100%" stop-color="#052C1E"/>
+    </radialGradient>
+    <clipPath id="chipClip">
+      <circle cx="0" cy="0" r="73"/>
+    </clipPath>
+    
+  </defs>
+
+  <g>
+    <!-- Base Layer: Luxury Playing-Card Face -->
+    <rect x="0" y="0" width="512" height="512" fill="url(#cardBg)"/>
+    <rect x="24" y="24" width="464" height="464" rx="68" ry="68" fill="none" stroke="url(#goldFrame)" stroke-width="5"/>
+    <rect x="36" y="36" width="440" height="440" rx="58" ry="58" fill="none" stroke="#D4AF37" stroke-opacity="0.3" stroke-width="1.5"/>
+
+    <!-- Corner Pips: Pure SVG Paths -->
+    <!-- Top-left Spade -->
+    <g transform="translate(76, 80)">
+      <path d="M0 -22 C-4 -14 -19 -2 -19 9 C-19 16 -13 20 -7 20 C-3.5 20 -1.5 18.5 -0.8 16.5 L-1.6 21.5 L-6.5 23.5 L6.5 23.5 L1.6 21.5 L0.8 16.5 C1.5 18.5 3.5 20 7 20 C13 20 19 16 19 9 C19 -2 4 -14 0 -22 Z" fill="#141414"/>
+    </g>
+    <!-- Top-right Heart -->
+    <g transform="translate(436, 80)">
+      <path d="M0 21 C-2 19 -19 8.5 -19 -5 C-19 -13.5 -12.5 -19 -5.5 -19 C-2 -19 -0.5 -16.8 0 -14.2 C0.5 -16.8 2 -19 5.5 -19 C12.5 -19 19 -13.5 19 -5 C19 8.5 2 19 0 21 Z" fill="#C81E2B"/>
+    </g>
+
+    <!-- Bottom/Hero Layer: Unchanged Sunflower + Crescent Logo -->
+    <g transform="translate(256, 224) scale(0.28) translate(-1024, -1024)">
+      <g><g><path d="M977.65 780.85C958.6 642.1 958.6 528.78 982.08 417.93C1010.03 340.47 1037.97 340.47 1065.92 417.93C1089.4 528.78 1089.4 642.1 1070.35 780.85L977.65 780.85Z" fill="#141414" stroke="#ffffff" stroke-width="19.5" stroke-linejoin="round" stroke-miterlimit="4"/><path d="M1055.05 778.45C1079.8 640.6 1114.83 532.82 1171.38 434.65C1221.92 369.6 1248.52 378.25 1251.17 460.6C1239.25 573.25 1204.22 681.03 1143.25 807.1L1055.05 778.45Z" fill="#141414" stroke="#ffffff" stroke-width="19.5" stroke-linejoin="round" stroke-miterlimit="4"/><path d="M1129.38 800.05C1195.53 676.6 1262.12 584.95 1346.28 509.05C1414.43 462.8 1437.05 479.22 1414.15 558.32C1367.95 661.82 1301.43 753.48 1204.45 854.58L1129.38 800.05Z" fill="#141414" stroke="#ffffff" stroke-width="19.5" stroke-linejoin="round" stroke-miterlimit="4"/><path d="M1193.42 843.55C1294.53 746.57 1386.17 680.05 1489.67 633.85C1568.78 610.95 1585.2 633.58 1538.95 701.72C1463.05 785.87 1371.4 852.47 1247.95 918.62L1193.42 843.55Z" fill="#141414" stroke="#ffffff" stroke-width="19.5" stroke-linejoin="round" stroke-miterlimit="4"/><path d="M1240.9 904.75C1366.97 843.78 1474.75 808.75 1587.4 796.82C1669.75 799.47 1678.4 826.07 1613.35 876.62C1515.18 933.17 1407.4 968.2 1269.55 992.95L1240.9 904.75Z" fill="#141414" stroke="#ffffff" stroke-width="19.5" stroke-linejoin="round" stroke-miterlimit="4"/><path d="M1267.15 977.65C1405.9 958.6 1519.22 958.6 1630.07 982.08C1707.53 1010.03 1707.53 1037.97 1630.07 1065.92C1519.22 1089.4 1405.9 1089.4 1267.15 1070.35L1267.15 977.65Z" fill="#141414" stroke="#ffffff" stroke-width="19.5" stroke-linejoin="round" stroke-miterlimit="4"/><path d="M1269.55 1055.05C1407.4 1079.8 1515.18 1114.83 1613.35 1171.38C1678.4 1221.92 1669.75 1248.52 1587.4 1251.17C1474.75 1239.25 1366.97 1204.22 1240.9 1143.25L1269.55 1055.05Z" fill="#141414" stroke="#ffffff" stroke-width="19.5" stroke-linejoin="round" stroke-miterlimit="4"/><path d="M1247.95 1129.38C1371.4 1195.53 1463.05 1262.12 1538.95 1346.28C1585.2 1414.43 1568.78 1437.05 1489.67 1414.15C1386.17 1367.95 1294.53 1301.43 1193.42 1204.45L1247.95 1129.38Z" fill="#141414" stroke="#ffffff" stroke-width="19.5" stroke-linejoin="round" stroke-miterlimit="4"/><path d="M1204.45 1193.42C1301.43 1294.53 1367.95 1386.17 1414.15 1489.67C1437.05 1568.78 1414.43 1585.2 1346.28 1538.95C1262.12 1463.05 1195.53 1371.4 1129.38 1247.95L1204.45 1193.42Z" fill="#141414" stroke="#ffffff" stroke-width="19.5" stroke-linejoin="round" stroke-miterlimit="4"/><path d="M1143.25 1240.9C1204.22 1366.97 1239.25 1474.75 1251.17 1587.4C1248.52 1669.75 1221.92 1678.4 1171.38 1613.35C1114.83 1515.18 1079.8 1407.4 1055.05 1269.55L1143.25 1240.9Z" fill="#141414" stroke="#ffffff" stroke-width="19.5" stroke-linejoin="round" stroke-miterlimit="4"/><path d="M1070.35 1267.15C1089.4 1405.9 1089.4 1519.22 1065.92 1630.07C1037.97 1707.53 1010.03 1707.53 982.08 1630.07C958.6 1519.22 958.6 1405.9 977.65 1267.15L1070.35 1267.15Z" fill="#141414" stroke="#ffffff" stroke-width="19.5" stroke-linejoin="round" stroke-miterlimit="4"/><path d="M992.95 1269.55C968.2 1407.4 933.17 1515.18 876.62 1613.35C826.07 1678.4 799.47 1669.75 796.82 1587.4C808.75 1474.75 843.78 1366.97 904.75 1240.9L992.95 1269.55Z" fill="#141414" stroke="#ffffff" stroke-width="19.5" stroke-linejoin="round" stroke-miterlimit="4"/><path d="M918.62 1247.95C852.47 1371.4 785.87 1463.05 701.72 1538.95C633.58 1585.2 610.95 1568.78 633.85 1489.67C680.05 1386.17 746.57 1294.53 843.55 1193.42L918.62 1247.95Z" fill="#141414" stroke="#ffffff" stroke-width="19.5" stroke-linejoin="round" stroke-miterlimit="4"/><path d="M854.58 1204.45C753.48 1301.43 661.82 1367.95 558.32 1414.15C479.22 1437.05 462.8 1414.43 509.05 1346.28C584.95 1262.12 676.6 1195.53 800.05 1129.38L854.58 1204.45Z" fill="#141414" stroke="#ffffff" stroke-width="19.5" stroke-linejoin="round" stroke-miterlimit="4"/><path d="M807.1 1143.25C681.03 1204.22 573.25 1239.25 460.6 1251.17C378.25 1248.52 369.6 1221.92 434.65 1171.38C532.82 1114.83 640.6 1079.8 778.45 1055.05L807.1 1143.25Z" fill="#141414" stroke="#ffffff" stroke-width="19.5" stroke-linejoin="round" stroke-miterlimit="4"/><path d="M780.85 1070.35C642.1 1089.4 528.78 1089.4 417.93 1065.92C340.47 1037.97 340.47 1010.03 417.93 982.08C528.78 958.6 642.1 958.6 780.85 977.65L780.85 1070.35Z" fill="#141414" stroke="#ffffff" stroke-width="19.5" stroke-linejoin="round" stroke-miterlimit="4"/><path d="M778.45 992.95C640.6 968.2 532.82 933.17 434.65 876.62C369.6 826.07 378.25 799.47 460.6 796.82C573.25 808.75 681.03 843.78 807.1 904.75L778.45 992.95Z" fill="#141414" stroke="#ffffff" stroke-width="19.5" stroke-linejoin="round" stroke-miterlimit="4"/><path d="M800.05 918.62C676.6 852.47 584.95 785.87 509.05 701.72C462.8 633.58 479.22 610.95 558.32 633.85C661.82 680.05 753.48 746.57 854.58 843.55L800.05 918.62Z" fill="#141414" stroke="#ffffff" stroke-width="19.5" stroke-linejoin="round" stroke-miterlimit="4"/><path d="M843.55 854.58C746.57 753.48 680.05 661.82 633.85 558.32C610.95 479.22 633.58 462.8 701.72 509.05C785.87 584.95 852.47 676.6 918.62 800.05L843.55 854.58Z" fill="#141414" stroke="#ffffff" stroke-width="19.5" stroke-linejoin="round" stroke-miterlimit="4"/><path d="M904.75 807.1C843.78 681.03 808.75 573.25 796.82 460.6C799.47 378.25 826.07 369.6 876.62 434.65C933.17 532.82 968.2 640.6 992.95 778.45L904.75 807.1Z" fill="#141414" stroke="#ffffff" stroke-width="19.5" stroke-linejoin="round" stroke-miterlimit="4"/></g><path d="M1324 1024C1324 1189.69 1189.69 1324 1024 1324C858.31 1324 724 1189.69 724 1024C724 858.31 858.31 724 1024 724C1189.69 724 1324 858.31 1324 1024Z" fill="#141414" stroke="#ffffff" stroke-width="19.5" stroke-linejoin="round" stroke-miterlimit="4"/><path d="M1252.75 1024C1252.75 1150.34 1150.34 1252.75 1024 1252.75C897.66 1252.75 795.25 1150.34 795.25 1024C795.25 897.66 897.66 795.25 1024 795.25C1150.34 795.25 1252.75 897.66 1252.75 1024Z" fill="#ffffff"/><path d="M1276.08 943.82C1276.08 1046.3 1193.01 1129.38 1090.54 1129.38C988.07 1129.38 905 1046.3 905 943.82C905 841.34 988.07 758.26 1090.54 758.26C1193.01 758.26 1276.08 841.34 1276.08 943.82Z" fill="#141414"/></g>
+    </g>
+
+    <!-- Top Layer (Bottom of Icon): 3D Hong Kong Mahjong Tile (紅中) -->
+    <g transform="translate(194, 384) rotate(-10)">
+      <!-- Soft pure-vector shadow -->
+      <rect x="-66" y="-66" width="124" height="154" rx="22" ry="22" fill="#0A1F16" opacity="0.16"/>
+      <!-- White separation halo over lower petals -->
+      <rect x="-68" y="-73" width="129" height="157" rx="23" ry="23" fill="#FFFFFF"/>
+      <!-- Emerald green mahjong backing -->
+      <rect x="-65" y="-61" width="112" height="142" rx="16" ry="16" fill="url(#mahjongGreen)"/>
+      <!-- Cream middle bezel -->
+      <rect x="-60" y="-66" width="112" height="142" rx="16" ry="16" fill="#E3D7C1"/>
+      <!-- Ivory tile face -->
+      <rect x="-56" y="-71" width="112" height="142" rx="16" ry="16" fill="url(#mahjongFace)" stroke="#D4C7AD" stroke-width="2"/>
+      <!-- Subtle inner bevel line -->
+      <rect x="-49" y="-64" width="98" height="128" rx="11" ry="11" fill="none" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="1.5"/>
+      <!-- Pure Vector Crimson Red 中 -->
+      <g fill="#C81E2B">
+        <!-- Vertical center spine -->
+        <rect x="-6.5" y="-44" width="13" height="88" rx="5.5"/>
+        <!-- Outer box with rounded inner cutouts (evenodd) -->
+        <path fill-rule="evenodd" d="
+          M-28 -24
+          Q0 -28 28 -24
+          Q36 -23 36 -14
+          L35 12
+          Q35 20 26 20
+          L-26 20
+          Q-35 20 -35 12
+          L-36 -14
+          Q-36 -23 -28 -24 Z
+          M-22 -12
+          L-21 8
+          L-6.5 8
+          L-6.5 -13 Z
+          M6.5 -13
+          L6.5 8
+          L21 8
+          L22 -12 Z
+        "/>
+      </g>
+    </g>
+
+    <!-- Top Layer (Bottom of Icon): 3D Casino Poker Chip -->
+    <g transform="translate(324, 394)">
+      <!-- Soft pure-vector shadow -->
+      <circle cx="2" cy="8" r="74" fill="#071B13" opacity="0.22"/>
+      <!-- Crisp white separation halo -->
+      <circle cx="0" cy="0" r="77" fill="#FFFFFF"/>
+      <!-- 3D dark emerald lower rim -->
+      <circle cx="0" cy="5" r="72" fill="#052A1D"/>
+      <!-- Main chip body + clipped ivory stripes -->
+      <circle cx="0" cy="0" r="72" fill="url(#chipBody)"/>
+      <g clip-path="url(#chipClip)">
+        <rect x="-11" y="-76" width="22" height="19" rx="3" fill="#FAF6EB" transform="rotate(0)"/>
+        <rect x="-11" y="-76" width="22" height="19" rx="3" fill="#FAF6EB" transform="rotate(60)"/>
+        <rect x="-11" y="-76" width="22" height="19" rx="3" fill="#FAF6EB" transform="rotate(120)"/>
+        <rect x="-11" y="-76" width="22" height="19" rx="3" fill="#FAF6EB" transform="rotate(180)"/>
+        <rect x="-11" y="-76" width="22" height="19" rx="3" fill="#FAF6EB" transform="rotate(240)"/>
+        <rect x="-11" y="-76" width="22" height="19" rx="3" fill="#FAF6EB" transform="rotate(300)"/>
+      </g>
+      <!-- Subtle crisp dark emerald outer rim -->
+      <circle cx="0" cy="0" r="72" fill="none" stroke="#063323" stroke-width="1.5"/>
+      <!-- Gold ring cleanly inside the outer ivory edge stripes -->
+      <circle cx="0" cy="0" r="57" fill="none" stroke="#E5C15E" stroke-width="2.2"/>
+      <!-- Inner dashed gold ring -->
+      <circle cx="0" cy="0" r="49" fill="none" stroke="#E5C15E" stroke-width="3.6" stroke-dasharray="9 6.5"/>
+      <!-- Recessed dark emerald center -->
+      <circle cx="0" cy="0" r="41" fill="url(#chipCenter)" stroke="#D9B14C" stroke-width="1.6"/>
+      <!-- Gold center Diamond (♦) pip -->
+      <path d="M0 -21 C4 -9.5 9.5 -4 19 0 C9.5 4 4 9.5 0 21 C-4 9.5 -9.5 4 -19 0 C-9.5 -4 -4 -9.5 0 -21 Z" fill="#F4D37B"/>
+    </g>
+  </g>
+  
+</svg>

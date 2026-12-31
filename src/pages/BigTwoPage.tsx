@@ -1,5 +1,5 @@
-import { Clock, Flag, Lock, LogIn, RotateCcw, Undo2 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Clock, Flag, HardDrive, Lock, LogIn, RotateCcw, Undo2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   CreateGameInput,
   GameAccessRole,
@@ -11,6 +11,25 @@ import type {
 import { computePlayerSummary } from '../../shared/scoring.ts';
 import { ApiError, api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
+import {
+  addLocalRound,
+  createLocalGame,
+  deleteLocalRound,
+  getLocalGame,
+  isLocalGameId,
+  listLocalGames,
+  resetLocalRounds,
+  settleLocalGame,
+  updateLocalGame,
+  updateLocalRound,
+} from '../lib/localGames.ts';
+import {
+  extractNukedVictims,
+  getSfxMuted,
+  playNukeSound,
+  setSfxMuted as persistSfxMuted,
+  type NukedVictim,
+} from '../lib/nukeEffects.ts';
 import { getSeatSuit } from '../lib/suits.ts';
 import { type ThemeId } from '../lib/themes.ts';
 import { useI18n } from '../lib/i18n.tsx';
@@ -24,6 +43,7 @@ import { BenchPanel } from '../components/BenchPanel.tsx';
 import { AuthModal } from '../components/AuthModal.tsx';
 import { FriendsModal } from '../components/FriendsModal.tsx';
 import { AdminModal } from '../components/AdminModal.tsx';
+import { NukeExplosionOverlay } from '../components/NukeExplosionOverlay.tsx';
 
 function setBigTwoUrl(id: string | null, inviteToken?: string | null): void {
   try {
@@ -72,6 +92,7 @@ export function BigTwoPage({
   const [backend, setBackend] = useState<StorageBackend>('memory');
   const [hostedGames, setHostedGames] = useState<GameSummary[]>([]);
   const [savedGames, setSavedGames] = useState<GameSummary[]>([]);
+  const [localGames, setLocalGames] = useState<GameSummary[]>([]);
   const [pendingFriendsCount, setPendingFriendsCount] = useState(0);
 
   const [game, setGame] = useState<GameState | null>(null);
@@ -81,6 +102,7 @@ export function BigTwoPage({
     initialInviteToken ?? null,
   );
   const [accessDenied, setAccessDenied] = useState<string | null>(null);
+  const [localNotFound, setLocalNotFound] = useState(false);
 
   const [isInitializing, setIsInitializing] = useState(true);
   const [isBusy, setIsBusy] = useState(false);
@@ -95,9 +117,61 @@ export function BigTwoPage({
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [sfxMuted, setSfxMuted] = useState<boolean>(() => getSfxMuted());
+  const [nukeEvent, setNukeEvent] = useState<{ id: number; victims: NukedVictim[] } | null>(null);
+  const [recentNuke, setRecentNuke] = useState<{
+    roundId: string;
+    playerMultipliers: Record<string, 2 | 3>;
+  } | null>(null);
+  const recentNukeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (recentNukeTimerRef.current !== null) {
+        window.clearTimeout(recentNukeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const toggleSfx = useCallback(() => {
+    setSfxMuted((prev) => {
+      const next = !prev;
+      persistSfxMuted(next);
+      return next;
+    });
+  }, []);
+
+  const triggerNukeIfNeeded = useCallback(
+    (currentGame: GameState, updatedGame: GameState, entries: Record<string, number>) => {
+      const victims = extractNukedVictims(currentGame, entries);
+      if (victims.length === 0) return;
+
+      const maxTier: 2 | 3 = victims.some((v) => v.multiplier === 3) ? 3 : 2;
+      playNukeSound(maxTier);
+      setNukeEvent({ id: Date.now(), victims });
+
+      const newestRound = updatedGame.rounds[updatedGame.rounds.length - 1];
+      if (newestRound) {
+        const playerMultipliers: Record<string, 2 | 3> = {};
+        for (const victim of victims) {
+          playerMultipliers[victim.playerId] = victim.multiplier;
+        }
+        setRecentNuke({ roundId: newestRound.id, playerMultipliers });
+        if (recentNukeTimerRef.current !== null) {
+          window.clearTimeout(recentNukeTimerRef.current);
+        }
+        recentNukeTimerRef.current = window.setTimeout(() => {
+          setRecentNuke(null);
+          recentNukeTimerRef.current = null;
+        }, 4200);
+      }
+    },
+    [],
+  );
 
   const isHost = role === 'host';
   const isEnded = game?.status === 'ended';
+  const isLocalGame = isLocalGameId(game?.id);
 
   const toggleBenchMinimized = useCallback(() => {
     setBenchMinimized((prev) => {
@@ -119,6 +193,8 @@ export function BigTwoPage({
   }, []);
 
   const refreshLists = useCallback(async () => {
+    const local = listLocalGames();
+    setLocalGames(local);
     try {
       const res = await api.listGames();
       setHostedGames(res.hosted);
@@ -134,17 +210,37 @@ export function BigTwoPage({
       } else {
         setPendingFriendsCount(0);
       }
-      return res;
+      return { ...res, local };
     } catch {
-      return { hosted: [], saved: [], storageBackend: 'memory' as StorageBackend };
+      return { hosted: [], saved: [], local, storageBackend: 'memory' as StorageBackend };
     }
   }, [user]);
 
   const loadGameById = useCallback(
     async (id: string, inviteToken?: string | null) => {
-      setIsBusy(true);
       setError(null);
       setAccessDenied(null);
+      setLocalNotFound(false);
+
+      if (isLocalGameId(id)) {
+        const found = getLocalGame(id);
+        if (!found) {
+          setGame(null);
+          setLocalNotFound(true);
+          return;
+        }
+        setGame(found);
+        setRole('host');
+        setIsSaved(false);
+        setActiveInviteToken(null);
+        setBigTwoUrl(found.id, null);
+        setSettleModalPlayerId(null);
+        setConfirmReset(false);
+        setConfirmEnd(false);
+        return;
+      }
+
+      setIsBusy(true);
       try {
         const res = await api.getGame(id, inviteToken);
         setGame(res.game);
@@ -178,9 +274,35 @@ export function BigTwoPage({
     async function init() {
       setIsInitializing(true);
       setAccessDenied(null);
+      setLocalNotFound(false);
       try {
         const lists = await refreshLists();
         if (!active) return;
+
+        const urlGameId =
+          initialGameId ??
+          (() => {
+            try {
+              return new URLSearchParams(window.location.search).get('game');
+            } catch {
+              return null;
+            }
+          })();
+
+        if (urlGameId && isLocalGameId(urlGameId)) {
+          const localGame = getLocalGame(urlGameId);
+          if (localGame) {
+            setGame(localGame);
+            setRole('host');
+            setIsSaved(false);
+            setActiveInviteToken(null);
+            setBigTwoUrl(localGame.id, null);
+          } else {
+            setGame(null);
+            setLocalNotFound(true);
+          }
+          return;
+        }
 
         if (initialGameId) {
           try {
@@ -215,13 +337,25 @@ export function BigTwoPage({
             setBackend(res.storageBackend);
             setActiveInviteToken(null);
             setBigTwoUrl(res.game.id, null);
-          } else {
-            setGame(null);
-            setBigTwoUrl(null);
+            return;
           }
-        } else {
-          setGame(null);
         }
+
+        const firstLocal = lists.local[0];
+        if (firstLocal) {
+          const localGame = getLocalGame(firstLocal.id);
+          if (localGame) {
+            setGame(localGame);
+            setRole('host');
+            setIsSaved(false);
+            setActiveInviteToken(null);
+            setBigTwoUrl(localGame.id, null);
+            return;
+          }
+        }
+
+        setGame(null);
+        setBigTwoUrl(null);
       } catch (err) {
         if (!active) return;
         setError(err instanceof Error ? err.message : 'Failed to initialize scoreboard.');
@@ -245,12 +379,27 @@ export function BigTwoPage({
   }, [game]);
 
   async function handleCreateGame(input: CreateGameInput) {
+    setError(null);
     if (!user) {
-      setShowAuthModal(true);
+      try {
+        const created = createLocalGame(input);
+        setGame(created);
+        setRole('host');
+        setIsSaved(false);
+        setActiveInviteToken(null);
+        setAccessDenied(null);
+        setLocalNotFound(false);
+        setBigTwoUrl(created.id, null);
+        setShowNewGameModal(false);
+        setSettleModalPlayerId(null);
+        setLocalGames(listLocalGames());
+        showNotice(t.noticeCreated(created.title));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to create local game.');
+      }
       return;
     }
     setIsBusy(true);
-    setError(null);
     try {
       const res = await api.createGame(input);
       setGame(res.game);
@@ -259,6 +408,7 @@ export function BigTwoPage({
       setActiveInviteToken(null);
       setBackend(res.storageBackend);
       setAccessDenied(null);
+      setLocalNotFound(false);
       setBigTwoUrl(res.game.id, null);
       setShowNewGameModal(false);
       setSettleModalPlayerId(null);
@@ -273,8 +423,19 @@ export function BigTwoPage({
 
   async function handleRefresh() {
     if (!game) return;
-    setIsBusy(true);
     setError(null);
+    if (isLocalGameId(game.id)) {
+      const fresh = getLocalGame(game.id);
+      setLocalGames(listLocalGames());
+      if (fresh) {
+        setGame(fresh);
+      } else {
+        setGame(null);
+        setLocalNotFound(true);
+      }
+      return;
+    }
+    setIsBusy(true);
     try {
       const [gameRes] = await Promise.all([
         api.getGame(game.id, activeInviteToken),
@@ -334,8 +495,20 @@ export function BigTwoPage({
 
   async function handleEndSession() {
     if (!game || !isHost) return;
-    setIsBusy(true);
     setError(null);
+    if (isLocalGameId(game.id)) {
+      try {
+        const updated = updateLocalGame(game.id, { endSession: true });
+        setGame(updated);
+        setLocalGames(listLocalGames());
+        setConfirmEnd(false);
+        showNotice(t.noticeSessionEnded);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to end session.');
+      }
+      return;
+    }
+    setIsBusy(true);
     try {
       const res = await api.updateGame(game.id, { endSession: true });
       setGame(res.game);
@@ -351,8 +524,19 @@ export function BigTwoPage({
 
   async function handleReopenSession() {
     if (!game || !isHost) return;
-    setIsBusy(true);
     setError(null);
+    if (isLocalGameId(game.id)) {
+      try {
+        const updated = updateLocalGame(game.id, { reopenSession: true });
+        setGame(updated);
+        setLocalGames(listLocalGames());
+        showNotice(t.noticeSessionReopened);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to reopen session.');
+      }
+      return;
+    }
+    setIsBusy(true);
     try {
       const res = await api.updateGame(game.id, { reopenSession: true });
       setGame(res.game);
@@ -367,13 +551,26 @@ export function BigTwoPage({
 
   async function handleAddRound(entries: Record<string, number>): Promise<boolean> {
     if (!game) return false;
-    setIsBusy(true);
     setError(null);
+    if (isLocalGameId(game.id)) {
+      try {
+        const updated = addLocalRound(game.id, entries);
+        setGame(updated);
+        setLocalGames(listLocalGames());
+        triggerNukeIfNeeded(game, updated, entries);
+        return true;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to add round.');
+        return false;
+      }
+    }
+    setIsBusy(true);
     try {
       const res = await api.addRound(game.id, entries);
       setGame(res.game);
       setBackend(res.storageBackend);
       void refreshLists();
+      triggerNukeIfNeeded(game, res.game, entries);
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to add round.');
@@ -385,8 +582,18 @@ export function BigTwoPage({
 
   async function handleUpdateRound(roundId: string, entries: Record<string, number>) {
     if (!game) return;
-    setIsBusy(true);
     setError(null);
+    if (isLocalGameId(game.id)) {
+      try {
+        const updated = updateLocalRound(game.id, roundId, entries);
+        setGame(updated);
+        setLocalGames(listLocalGames());
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to update round.');
+      }
+      return;
+    }
+    setIsBusy(true);
     try {
       const res = await api.updateRound(game.id, roundId, entries);
       setGame(res.game);
@@ -401,8 +608,18 @@ export function BigTwoPage({
 
   async function handleDeleteRound(roundId?: string) {
     if (!game) return;
-    setIsBusy(true);
     setError(null);
+    if (isLocalGameId(game.id)) {
+      try {
+        const updated = deleteLocalRound(game.id, roundId);
+        setGame(updated);
+        setLocalGames(listLocalGames());
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to delete round.');
+      }
+      return;
+    }
+    setIsBusy(true);
     try {
       const res = await api.deleteRound(game.id, roundId);
       setGame(res.game);
@@ -417,8 +634,18 @@ export function BigTwoPage({
 
   async function handleRenamePlayer(playerId: string, name: string) {
     if (!game) return;
-    setIsBusy(true);
     setError(null);
+    if (isLocalGameId(game.id)) {
+      try {
+        const updated = updateLocalGame(game.id, { renamePlayer: { playerId, name } });
+        setGame(updated);
+        setLocalGames(listLocalGames());
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to rename player.');
+      }
+      return;
+    }
+    setIsBusy(true);
     try {
       const res = await api.updateGame(game.id, { renamePlayer: { playerId, name } });
       setGame(res.game);
@@ -433,8 +660,21 @@ export function BigTwoPage({
 
   async function handleSwapPlayer(activePlayerId: string, benchPlayerId: string) {
     if (!game) return;
-    setIsBusy(true);
     setError(null);
+    if (isLocalGameId(game.id)) {
+      try {
+        const updated = updateLocalGame(game.id, { swapPlayer: { activePlayerId, benchPlayerId } });
+        setGame(updated);
+        setLocalGames(listLocalGames());
+        const outName = game.players.find((p) => p.id === activePlayerId)?.name ?? '';
+        const inName = game.players.find((p) => p.id === benchPlayerId)?.name ?? '';
+        showNotice(t.noticeSwapped(inName, outName));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to swap players.');
+      }
+      return;
+    }
+    setIsBusy(true);
     try {
       const res = await api.updateGame(game.id, { swapPlayer: { activePlayerId, benchPlayerId } });
       setGame(res.game);
@@ -451,8 +691,19 @@ export function BigTwoPage({
 
   async function handleAddPlayer(name: string) {
     if (!game) return;
-    setIsBusy(true);
     setError(null);
+    if (isLocalGameId(game.id)) {
+      try {
+        const updated = updateLocalGame(game.id, { addPlayer: { name } });
+        setGame(updated);
+        setLocalGames(listLocalGames());
+        showNotice(t.noticeAdded(name));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to add player.');
+      }
+      return;
+    }
+    setIsBusy(true);
     try {
       const res = await api.updateGame(game.id, { addPlayer: { name } });
       setGame(res.game);
@@ -468,8 +719,21 @@ export function BigTwoPage({
 
   async function handleSettleAmount(playerId: string, amount: number): Promise<boolean> {
     if (!game) return false;
-    setIsBusy(true);
     setError(null);
+    if (isLocalGameId(game.id)) {
+      try {
+        const res = settleLocalGame(game.id, { mode: 'amount', playerId, amount });
+        setGame(res.game);
+        setLocalGames(listLocalGames());
+        const name = game.players.find((p) => p.id === playerId)?.name ?? '';
+        showNotice(t.noticeSettled(res.meta.settledNow, name));
+        return true;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to settle amount.');
+        return false;
+      }
+    }
+    setIsBusy(true);
     try {
       const res = await api.settle(game.id, { mode: 'amount', playerId, amount });
       setGame(res.game);
@@ -487,8 +751,21 @@ export function BigTwoPage({
 
   async function handleSettleAllPlayer(playerId: string): Promise<boolean> {
     if (!game) return false;
-    setIsBusy(true);
     setError(null);
+    if (isLocalGameId(game.id)) {
+      try {
+        const res = settleLocalGame(game.id, { mode: 'player_all', playerId });
+        setGame(res.game);
+        setLocalGames(listLocalGames());
+        const name = game.players.find((p) => p.id === playerId)?.name ?? '';
+        showNotice(t.noticeSettledAll(res.meta.settledNow, name));
+        return true;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to settle player.');
+        return false;
+      }
+    }
+    setIsBusy(true);
     try {
       const res = await api.settle(game.id, { mode: 'player_all', playerId });
       setGame(res.game);
@@ -506,8 +783,21 @@ export function BigTwoPage({
 
   async function handleToggleSingleCellSettle(roundId: string, playerId: string, settled: boolean) {
     if (!game) return;
-    setIsBusy(true);
     setError(null);
+    if (isLocalGameId(game.id)) {
+      try {
+        const res = settleLocalGame(game.id, {
+          mode: 'cells',
+          changes: [{ roundId, playerId, settled }],
+        });
+        setGame(res.game);
+        setLocalGames(listLocalGames());
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to update cell.');
+      }
+      return;
+    }
+    setIsBusy(true);
     try {
       const res = await api.settle(game.id, {
         mode: 'cells',
@@ -524,8 +814,21 @@ export function BigTwoPage({
 
   async function handleResetRounds() {
     if (!game) return;
-    setIsBusy(true);
     setError(null);
+    if (isLocalGameId(game.id)) {
+      try {
+        const updated = resetLocalRounds(game.id);
+        setGame(updated);
+        setLocalGames(listLocalGames());
+        setConfirmReset(false);
+        setSettleModalPlayerId(null);
+        showNotice(t.noticeCleared);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to reset rounds.');
+      }
+      return;
+    }
+    setIsBusy(true);
     try {
       const res = await api.resetRounds(game.id);
       setGame(res.game);
@@ -549,12 +852,16 @@ export function BigTwoPage({
         isSaved={isSaved}
         hostedGames={hostedGames}
         savedGames={savedGames}
+        localGames={localGames}
+        isLocalGame={isLocalGame}
         backend={backend}
         theme={theme}
+        sfxMuted={sfxMuted}
         pendingFriendsCount={pendingFriendsCount}
         isLoading={isBusy}
         onBackToHub={onBackToHub}
         onChangeTheme={onChangeTheme}
+        onToggleSfx={toggleSfx}
         onSelectGame={(id) => void loadGameById(id)}
         onNewGame={() => setShowNewGameModal(true)}
         onRefresh={() => void handleRefresh()}
@@ -624,34 +931,45 @@ export function BigTwoPage({
               </button>
             </div>
           </div>
-        ) : !game ? (
-          user ? (
-            <NewGameModal
-              mode="card"
-              isSubmitting={isBusy}
-              onCreate={handleCreateGame}
-            />
-          ) : (
-            <div className="max-w-md mx-auto my-12 theme-panel p-6 text-center space-y-4">
-              <h2
-                className="font-display text-xl font-bold"
-                style={{ color: 'var(--text-primary)' }}
-              >
-                {t.appTitle}
-              </h2>
-              <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                {t.authPromptSubtitle}
-              </p>
+        ) : localNotFound ? (
+          <div className="max-w-md mx-auto my-12 theme-panel p-6 text-center space-y-4">
+            <HardDrive className="w-8 h-8 mx-auto" style={{ color: 'var(--accent)' }} />
+            <h2
+              className="font-display text-xl font-bold"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              {t.localTableNotFoundTitle}
+            </h2>
+            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+              {t.localTableNotFoundHint}
+            </p>
+            <div className="flex items-center justify-center gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setShowAuthModal(true)}
-                className="theme-btn-primary inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-bold cursor-pointer"
+                onClick={() => {
+                  setLocalNotFound(false);
+                  setShowNewGameModal(true);
+                }}
+                className="theme-btn-primary rounded-xl px-4 py-2 text-sm font-bold cursor-pointer"
               >
-                <LogIn className="w-4 h-4" />
-                {t.signIn} / {t.signUp}
+                {t.startNewLocalTable}
+              </button>
+              <button
+                type="button"
+                onClick={onBackToHub}
+                className="theme-btn-secondary rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer"
+              >
+                {t.backToHub}
               </button>
             </div>
-          )
+          </div>
+        ) : !game ? (
+          <NewGameModal
+            mode="card"
+            isLocalMode={!user}
+            isSubmitting={isBusy}
+            onCreate={handleCreateGame}
+          />
         ) : (
           <div
             className={`grid grid-cols-1 gap-4 items-start ${
@@ -802,6 +1120,32 @@ export function BigTwoPage({
                 )}
               </div>
 
+              {isLocalGame && (
+                <div
+                  className="rounded-xl px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2"
+                  style={{
+                    background: 'var(--surface-subtle)',
+                    border: '1px dashed var(--border-panel)',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <HardDrive className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
+                    {t.localModeBanner}
+                  </span>
+                  {!user && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAuthModal(true)}
+                      className="theme-btn-secondary inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                    >
+                      <LogIn className="w-3 h-3" style={{ color: 'var(--accent)' }} />
+                      {t.localModeBannerCta}
+                    </button>
+                  )}
+                </div>
+              )}
+
               {isEnded && (
                 <div
                   className="rounded-xl px-4 py-2 text-xs"
@@ -821,6 +1165,7 @@ export function BigTwoPage({
                 readOnly={!isHost}
                 roundsLocked={Boolean(isEnded)}
                 isBusy={isBusy}
+                recentNuke={recentNuke}
                 onOpenAddRound={() => setShowAddRoundModal(true)}
                 onOpenPlayerSettle={(playerId) => setSettleModalPlayerId(playerId)}
                 onSwapPlayer={handleSwapPlayer}
@@ -852,6 +1197,7 @@ export function BigTwoPage({
       {showNewGameModal && (
         <NewGameModal
           mode="modal"
+          isLocalMode={!user}
           isSubmitting={isBusy}
           onCreate={handleCreateGame}
           onCancel={() => setShowNewGameModal(false)}
@@ -907,6 +1253,14 @@ export function BigTwoPage({
 
       {showAdminModal && (
         <AdminModal onClose={() => setShowAdminModal(false)} />
+      )}
+
+      {nukeEvent && (
+        <NukeExplosionOverlay
+          key={nukeEvent.id}
+          victims={nukeEvent.victims}
+          onDone={() => setNukeEvent(null)}
+        />
       )}
     </div>
   );

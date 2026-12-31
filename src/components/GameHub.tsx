@@ -3,11 +3,13 @@ import {
   Bookmark,
   Clock,
   Database,
+  HardDrive,
   LogIn,
   LogOut,
   Palette,
   Server,
   Shield,
+  Trash2,
   Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -16,6 +18,7 @@ import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
 import { GAME_CATALOG, type GameSlug } from '../lib/gamesCatalog.ts';
 import { useI18n } from '../lib/i18n.tsx';
+import { deleteLocalGame, isLocalGameId, listLocalGames } from '../lib/localGames.ts';
 import { THEMES, type ThemeId } from '../lib/themes.ts';
 import { formatDateTime, formatDuration } from '../lib/time.ts';
 import { AuthModal } from './AuthModal.tsx';
@@ -33,16 +36,17 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
   const { lang, setLang, t } = useI18n();
   const [hostedGames, setHostedGames] = useState<GameSummary[]>([]);
   const [savedGames, setSavedGames] = useState<GameSummary[]>([]);
+  const [localGames, setLocalGames] = useState<GameSummary[]>([]);
   const [pendingFriendsCount, setPendingFriendsCount] = useState(0);
   const [backend, setBackend] = useState<StorageBackend>('memory');
   const [themeOpen, setThemeOpen] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
-  const [pendingOpenSlug, setPendingOpenSlug] = useState<GameSlug | null>(null);
   const [showFriendsModal, setShowFriendsModal] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
   const themeMenuRef = useRef<HTMLDivElement>(null);
 
   const loadHubData = useCallback(async () => {
+    setLocalGames(listLocalGames());
     try {
       const res = await api.listGames();
       setHostedGames(res.hosted);
@@ -82,21 +86,29 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
   }, [themeOpen]);
 
   function handleSelectCatalogGame(slug: GameSlug) {
-    if (!user) {
-      setPendingOpenSlug(slug);
-      setShowAuthModal(true);
-      return;
-    }
     onOpenGame(slug);
+  }
+
+  function handleDeleteLocalGame(id: string) {
+    deleteLocalGame(id);
+    setLocalGames(listLocalGames());
   }
 
   function renderGameSummaryCard(item: GameSummary, isSavedSection = false) {
     const isEnded = item.status === 'ended';
+    const isLocal = isLocalGameId(item.id);
     return (
-      <button
+      <div
         key={item.id}
-        type="button"
+        role="button"
+        tabIndex={0}
         onClick={() => onOpenGame('big-two', item.id)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onOpenGame('big-two', item.id);
+          }
+        }}
         className="theme-panel p-4 flex items-center justify-between gap-3 text-left cursor-pointer transition-transform hover:-translate-y-0.5"
       >
         <div className="min-w-0 space-y-1">
@@ -107,6 +119,19 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
             >
               {item.title}
             </span>
+            {isLocal && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0"
+                style={{
+                  background: 'var(--surface-control)',
+                  color: 'var(--text-secondary)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                <HardDrive className="w-2.5 h-2.5" style={{ color: 'var(--accent)' }} />
+                {t.localTableBadge}
+              </span>
+            )}
             <span
               className="rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0"
               style={
@@ -158,11 +183,27 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
           </div>
         </div>
 
-        <span className="theme-btn-secondary shrink-0 inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold">
-          {t.resumeTable}
-          <ArrowRight className="w-3 h-3" style={{ color: 'var(--accent)' }} />
-        </span>
-      </button>
+        <div className="shrink-0 flex items-center gap-1.5">
+          {isLocal && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleDeleteLocalGame(item.id);
+              }}
+              className="theme-btn-secondary inline-flex items-center justify-center rounded-lg p-1.5 opacity-75 hover:opacity-100 cursor-pointer"
+              title={t.deleteLocalTableAria}
+              aria-label={t.deleteLocalTableAria}
+            >
+              <Trash2 className="w-3.5 h-3.5 text-rose-400" />
+            </button>
+          )}
+          <span className="theme-btn-secondary inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold">
+            {t.resumeTable}
+            <ArrowRight className="w-3 h-3" style={{ color: 'var(--accent)' }} />
+          </span>
+        </div>
+      </div>
     );
   }
 
@@ -171,13 +212,11 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
       <header className="theme-header backdrop-blur sticky top-0 z-20 shadow-md">
         <div className="mx-auto max-w-6xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="relative h-10 w-9 shrink-0 select-none">
-              <div className="playing-card-mini absolute inset-0 rounded-md -rotate-6 opacity-65" />
-              <div className="playing-card-mini absolute inset-0 rounded-md rotate-3 flex flex-col items-center justify-center leading-none">
-                <span className="text-[11px] font-black text-stone-900">A</span>
-                <span className="text-xs text-rose-600 -mt-0.5">♥</span>
-              </div>
-            </div>
+            <img
+              src="/favicon.svg"
+              alt="EA Playground"
+              className="h-10 w-10 shrink-0 rounded-xl shadow-md select-none"
+            />
 
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
@@ -355,10 +394,7 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
             ) : (
               <button
                 type="button"
-                onClick={() => {
-                  setPendingOpenSlug(null);
-                  setShowAuthModal(true);
-                }}
+                onClick={() => setShowAuthModal(true)}
                 className="theme-btn-primary inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer"
               >
                 <LogIn className="w-3.5 h-3.5" />
@@ -555,7 +591,7 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
           })}
         </section>
 
-        {/* User's Hosted & Saved Tables */}
+        {/* User's Hosted, Saved & Local Tables */}
         {user ? (
           <div className="space-y-8">
             <section className="space-y-3">
@@ -596,44 +632,61 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
                 </div>
               </section>
             )}
+
+            {localGames.length > 0 && (
+              <section className="space-y-3">
+                <h3
+                  className="font-display text-sm font-bold uppercase tracking-wider flex items-center gap-1.5"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  <HardDrive className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+                  {t.localTablesTitle} ({localGames.length})
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {localGames.map((item) => renderGameSummaryCard(item, false))}
+                </div>
+              </section>
+            )}
           </div>
         ) : (
-          <section
-            className="theme-subcard rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3"
-            style={{ borderStyle: 'dashed', borderColor: 'var(--border-panel)' }}
-          >
-            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-              {t.authPromptSubtitle}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setPendingOpenSlug(null);
-                setShowAuthModal(true);
-              }}
-              className="theme-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold cursor-pointer"
+          <div className="space-y-6">
+            {localGames.length > 0 && (
+              <section className="space-y-3">
+                <h3
+                  className="font-display text-sm font-bold uppercase tracking-wider flex items-center gap-1.5"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  <HardDrive className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+                  {t.localTablesTitle} ({localGames.length})
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {localGames.map((item) => renderGameSummaryCard(item, false))}
+                </div>
+              </section>
+            )}
+
+            <section
+              className="theme-subcard rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3"
+              style={{ borderStyle: 'dashed', borderColor: 'var(--border-panel)' }}
             >
-              <LogIn className="w-3.5 h-3.5" />
-              {t.signIn} / {t.signUp}
-            </button>
-          </section>
+              <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+                {t.guestHubHint}
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowAuthModal(true)}
+                className="theme-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold cursor-pointer"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                {t.signIn} / {t.signUp}
+              </button>
+            </section>
+          </div>
         )}
       </main>
 
       {showAuthModal && (
-        <AuthModal
-          onSuccess={() => {
-            if (pendingOpenSlug) {
-              const target = pendingOpenSlug;
-              setPendingOpenSlug(null);
-              onOpenGame(target);
-            }
-          }}
-          onClose={() => {
-            setPendingOpenSlug(null);
-            setShowAuthModal(false);
-          }}
-        />
+        <AuthModal onClose={() => setShowAuthModal(false)} />
       )}
 
       {showFriendsModal && (
