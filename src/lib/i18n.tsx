@@ -131,8 +131,8 @@ export interface Translations {
 }
 
 const ZH: Translations = {
-  docTitle: '鋤大D 記分板',
-  appTitle: '鋤大D 記分板',
+  docTitle: '鋤大Dee',
+  appTitle: '鋤大Dee',
   hubTitle: '啤牌記分大廳',
   hubSubtitle: '揀一款遊戲開枱記分，之後可以陸續加更多遊戲。',
   backToHub: '大廳',
@@ -144,7 +144,7 @@ const ZH: Translations = {
   resumeTable: '繼續',
   catalog: {
     'big-two': {
-      name: '鋤大D',
+      name: '鋤大Dee',
       subtitle: '4人入座 + 後備輪換 · 自訂雙炒 / 三炒 · 隨時找數',
       tags: ['4+ 玩家', '雙炒 / 三炒', '找數劃數'],
     },
@@ -275,12 +275,12 @@ const ZH: Translations = {
   confirmSettle: '確認找數',
   crossOutByRound: '逐鋪找數 / 還原',
   roundHash: (n) => `第 ${n} 鋪`,
-  newGameTitle: '鋤大D 開新枱',
+  newGameTitle: '鋤大Dee 開新枱',
   newGameSubtitle: '先 set 好雙炒 / 三炒同玩家（前 4 個人入座，多出會擺喺後備區）。',
-  defaultGameTitle: '鋤大D 開枱',
+  defaultGameTitle: '鋤大Dee 開枱',
   defaultPlayerName: (n) => `玩家 ${n}`,
   tableNameLabel: '枱名',
-  tableNamePlaceholder: '例如：星期五 鋤大D',
+  tableNamePlaceholder: '例如：星期五 鋤大Dee',
   multiplierSection: '雙炒 / 三炒 規則',
   enableMultipliers: '計炒倍數',
   doubleAtLabel: '雙炒 (2×) 幾多隻起',

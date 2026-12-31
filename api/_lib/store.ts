@@ -79,7 +79,7 @@ function buildInitialGame(input: CreateGameInput): GameState {
     .map((n, i) => (typeof n === 'string' && n.trim() ? n.trim().slice(0, 24) : `Player ${i + 1}`));
 
   if (cleanedNames.length < 4) {
-    throw new StoreError('At least 4 players are required to start a 鋤大D game.', 400);
+    throw new StoreError('At least 4 players are required to start a 鋤大Dee game.', 400);
   }
   if (cleanedNames.length > 12) {
     throw new StoreError('Maximum 12 players per game.', 400);
@@ -98,7 +98,7 @@ function buildInitialGame(input: CreateGameInput): GameState {
   const title =
     typeof input.title === 'string' && input.title.trim()
       ? input.title.trim().slice(0, 60)
-      : '鋤大D Night';
+      : '鋤大Dee Night';
 
   return {
     id: generateId(),
