@@ -1,0 +1,536 @@
+import {
+  ArrowLeftRight,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Crown,
+  HandCoins,
+  Pencil,
+  Plus,
+  Trash2,
+  Trophy,
+  X,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import type { GameState, PlayerSummary, RoundEntry } from '../../shared/types.ts';
+import {
+  getCardMultiplier,
+  getCellEffective,
+  getCellRemaining,
+  isCellFullySettled,
+  isCellPartiallySettled,
+} from '../../shared/scoring.ts';
+import { getSeatSuit } from '../lib/suits.ts';
+import { useI18n } from '../lib/i18n.tsx';
+
+const MAX_VISIBLE_ROWS = 10;
+
+interface ScoreboardTableProps {
+  game: GameState;
+  summaries: Record<string, PlayerSummary>;
+  isBusy: boolean;
+  onOpenAddRound: () => void;
+  onOpenPlayerSettle: (playerId: string) => void;
+  onSwapPlayer: (activePlayerId: string, benchPlayerId: string) => Promise<void>;
+  onUpdateRound: (roundId: string, entries: Record<string, number>) => Promise<void>;
+  onDeleteRound: (roundId: string) => Promise<void>;
+}
+
+export function ScoreboardTable({
+  game,
+  summaries,
+  isBusy,
+  onOpenAddRound,
+  onOpenPlayerSettle,
+  onSwapPlayer,
+  onUpdateRound,
+  onDeleteRound,
+}: ScoreboardTableProps) {
+  const { t } = useI18n();
+  const [swapSeatId, setSwapSeatId] = useState<string | null>(null);
+  const [editingRoundId, setEditingRoundId] = useState<string | null>(null);
+  const [editingRoundValues, setEditingRoundValues] = useState<Record<string, string>>({});
+  const [showAllRounds, setShowAllRounds] = useState(false);
+
+  useEffect(() => {
+    setShowAllRounds(false);
+  }, [game.id]);
+
+  const hasOverflowRounds = game.rounds.length > MAX_VISIBLE_ROWS;
+  const hiddenCount = hasOverflowRounds && !showAllRounds ? game.rounds.length - MAX_VISIBLE_ROWS : 0;
+  const visibleRounds =
+    hasOverflowRounds && !showAllRounds ? game.rounds.slice(-MAX_VISIBLE_ROWS) : game.rounds;
+
+  const activePlayers = game.activePlayerIds
+    .map((id) => game.players.find((p) => p.id === id))
+    .filter((p): p is NonNullable<typeof p> => Boolean(p));
+
+  const benchPlayers = game.players.filter((p) => !game.activePlayerIds.includes(p.id));
+
+  const lowestUnpaid =
+    game.rounds.length > 0
+      ? Math.min(...activePlayers.map((p) => summaries[p.id]?.unpaidTotal ?? 0))
+      : null;
+
+  function startEditRound(round: RoundEntry) {
+    const initial: Record<string, string> = {};
+    for (const [playerId, cell] of Object.entries(round.entries)) {
+      initial[playerId] = String(cell.cards);
+    }
+    setEditingRoundId(round.id);
+    setEditingRoundValues(initial);
+  }
+
+  async function saveEditRound(round: RoundEntry) {
+    const payload: Record<string, number> = {};
+    for (const playerId of Object.keys(round.entries)) {
+      const parsed = Number(editingRoundValues[playerId]);
+      if (!Number.isInteger(parsed) || parsed < 0 || parsed > 13) {
+        return;
+      }
+      payload[playerId] = parsed;
+    }
+    await onUpdateRound(round.id, payload);
+    setEditingRoundId(null);
+  }
+
+  return (
+    <div className="theme-panel overflow-hidden">
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse min-w-[540px]">
+          <thead>
+            <tr
+              style={{
+                background: 'var(--surface-footer)',
+                borderBottom: '1px solid var(--border-panel)',
+              }}
+            >
+              <th
+                className="w-12 px-2 py-3 text-center text-[11px] font-semibold uppercase tracking-wider"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                #
+              </th>
+              {activePlayers.map((player, seatIdx) => {
+                const suit = getSeatSuit(seatIdx);
+                const summary = summaries[player.id];
+                const isLeader =
+                  lowestUnpaid !== null &&
+                  summary?.roundsPlayed > 0 &&
+                  summary?.unpaidTotal === lowestUnpaid;
+                const isSwapOpen = swapSeatId === player.id;
+
+                return (
+                  <th
+                    key={player.id}
+                    className="px-2 sm:px-3 py-3 text-center align-top relative min-w-[100px]"
+                  >
+                    <div className="flex flex-col items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onOpenPlayerSettle(player.id)}
+                        className="group inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-0.5 max-w-[160px] transition-colors cursor-pointer hover:opacity-100"
+                        style={{ background: 'transparent' }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.background = 'var(--accent-soft)';
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.background = 'transparent';
+                        }}
+                        title={t.playerNameTooltip(player.name)}
+                      >
+                        <span
+                          className={`text-sm leading-none shrink-0 ${
+                            suit.isRed ? 'suit-red' : 'suit-dark'
+                          }`}
+                        >
+                          {suit.symbol}
+                        </span>
+                        <span
+                          className="text-sm font-bold truncate"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          {player.name}
+                        </span>
+                        <HandCoins
+                          className="w-3 h-3 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                          style={{ color: 'var(--accent)' }}
+                        />
+                      </button>
+
+                      <div
+                        className="flex items-center gap-1.5 text-[10px] font-medium"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        <span>{t.seatLabel(seatIdx + 1)}</span>
+                        {isLeader && (
+                          <span
+                            className="rounded-full px-1.5 py-0.2 font-semibold"
+                            style={{
+                              background: 'var(--accent-soft)',
+                              color: 'var(--accent)',
+                              border: '1px solid var(--border-accent)',
+                            }}
+                          >
+                            {t.lead}
+                          </span>
+                        )}
+                        {benchPlayers.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setSwapSeatId(isSwapOpen ? null : player.id)}
+                            className="theme-btn-secondary inline-flex items-center gap-0.5 rounded px-1 py-0.2 cursor-pointer"
+                            title={t.swapTooltip(player.name)}
+                          >
+                            <ArrowLeftRight className="w-2.5 h-2.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {isSwapOpen && benchPlayers.length > 0 && (
+                      <div className="theme-popover absolute left-1/2 -translate-x-1/2 top-full mt-1 z-30 w-40 rounded-xl p-2 text-left">
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span
+                            className="text-[10px] font-semibold"
+                            style={{ color: 'var(--accent)' }}
+                          >
+                            {t.swapInTitle}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setSwapSeatId(null)}
+                            className="cursor-pointer opacity-70 hover:opacity-100"
+                            style={{ color: 'var(--text-secondary)' }}
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                        <div className="space-y-1">
+                          {benchPlayers.map((bench) => (
+                            <button
+                              key={bench.id}
+                              type="button"
+                              disabled={isBusy}
+                              onClick={async () => {
+                                await onSwapPlayer(player.id, bench.id);
+                                setSwapSeatId(null);
+                              }}
+                              className="theme-btn-secondary w-full rounded-lg px-2 py-1 text-left text-xs truncate cursor-pointer"
+                            >
+                              {bench.name}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </th>
+                );
+              })}
+              <th
+                className="w-20 px-2 py-3 text-center text-[11px] font-semibold uppercase tracking-wider"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                {t.actions}
+              </th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {hasOverflowRounds && (
+              <tr style={{ borderTop: '1px solid var(--border-subtle)' }}>
+                <td colSpan={6} className="px-3 py-1.5 text-center">
+                  <button
+                    type="button"
+                    onClick={() => setShowAllRounds((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors cursor-pointer"
+                    style={{
+                      background: 'var(--accent-soft)',
+                      color: 'var(--accent)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    {showAllRounds ? (
+                      <>
+                        <ChevronUp className="w-3.5 h-3.5" />
+                        {t.showLatestRounds(MAX_VISIBLE_ROWS)}
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDown className="w-3.5 h-3.5" />
+                        {t.showEarlierRounds(hiddenCount, hiddenCount)}
+                      </>
+                    )}
+                  </button>
+                </td>
+              </tr>
+            )}
+
+            {game.rounds.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={6}
+                  className="pt-8 pb-4 px-4 text-center text-sm"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  <div className="flex items-center justify-center gap-2 text-base mb-1.5 opacity-60">
+                    <span className="suit-dark">♠</span>
+                    <span className="suit-red">♥</span>
+                    <span className="suit-dark">♣</span>
+                    <span className="suit-red">♦</span>
+                  </div>
+                  {t.noRoundsYet}
+                </td>
+              </tr>
+            ) : (
+              visibleRounds.map((round) => {
+                const isEditingRow = editingRoundId === round.id;
+
+                return (
+                  <tr
+                    key={round.id}
+                    className="transition-colors"
+                    style={{ borderTop: '1px solid var(--border-subtle)' }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = 'var(--surface-hover)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = 'transparent';
+                    }}
+                  >
+                    <td
+                      className="px-2 py-3 text-center text-xs font-semibold tabular-nums"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      {round.roundNumber}
+                    </td>
+
+                    {activePlayers.map((player) => {
+                      const cell = round.entries[player.id];
+                      if (!cell) {
+                        return (
+                          <td
+                            key={player.id}
+                            className="px-2 py-3 text-center text-sm"
+                            style={{ color: 'var(--text-muted)', opacity: 0.5 }}
+                          >
+                            —
+                          </td>
+                        );
+                      }
+
+                      if (isEditingRow) {
+                        return (
+                          <td key={player.id} className="px-2 py-2 text-center">
+                            <input
+                              type="number"
+                              min={0}
+                              max={13}
+                              value={editingRoundValues[player.id] ?? ''}
+                              onChange={(e) =>
+                                setEditingRoundValues((prev) => ({
+                                  ...prev,
+                                  [player.id]: e.target.value,
+                                }))
+                              }
+                              className="theme-input w-16 rounded-lg px-2 py-1 text-center text-sm font-bold tabular-nums"
+                            />
+                          </td>
+                        );
+                      }
+
+                      const mult = getCardMultiplier(cell.cards, game.rules);
+                      const effective = getCellEffective(cell.cards, game.rules);
+                      const remaining = getCellRemaining(cell, game.rules);
+                      const fullySettled = isCellFullySettled(cell, game.rules);
+                      const partiallySettled = isCellPartiallySettled(cell, game.rules);
+
+                      return (
+                        <td key={player.id} className="px-2 py-2.5 text-center tabular-nums">
+                          {cell.cards === 0 ? (
+                            <span
+                              className="inline-flex items-center justify-center gap-1 text-base font-bold tabular-nums"
+                              style={{ color: 'var(--winner-text)' }}
+                            >
+                              <Crown
+                                className="w-4 h-4 shrink-0"
+                                style={{ color: 'var(--winner-icon)' }}
+                              />
+                              <span>0</span>
+                            </span>
+                          ) : (
+                            <div className="inline-flex flex-col items-center justify-center min-w-[56px]">
+                              <div className="flex items-center gap-1">
+                                <span
+                                  className={`text-base font-bold leading-tight ${
+                                    fullySettled || partiallySettled ? 'line-through opacity-45' : ''
+                                  }`}
+                                  style={{ color: 'var(--text-primary)' }}
+                                >
+                                  {effective}
+                                </span>
+                                {partiallySettled && (
+                                  <span
+                                    className="text-sm font-bold"
+                                    style={{ color: 'var(--accent)' }}
+                                  >
+                                    → {remaining}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-1 mt-0.5">
+                                {mult > 1 && (
+                                  <span
+                                    className={`${
+                                      mult === 3 ? 'theme-pill-triple' : 'theme-pill-double'
+                                    } rounded-full px-1.5 text-[9px] font-bold leading-tight`}
+                                  >
+                                    {cell.cards}×{mult}
+                                  </span>
+                                )}
+                                {fullySettled && (
+                                  <span
+                                    className="text-[9px] font-semibold"
+                                    style={{ color: 'var(--accent)' }}
+                                  >
+                                    {t.settledShort(effective).split(' ')[0]}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </td>
+                      );
+                    })}
+
+                    <td className="px-2 py-2.5 text-center">
+                      {isEditingRow ? (
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void saveEditRound(round)}
+                            className="theme-btn-primary rounded-lg p-1.5 cursor-pointer"
+                            title={t.saveRound}
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingRoundId(null)}
+                            className="theme-btn-secondary rounded-lg p-1.5 cursor-pointer"
+                            title={t.cancelEdit}
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => startEditRound(round)}
+                            className="rounded-lg p-1.5 opacity-55 hover:opacity-100 disabled:opacity-25 cursor-pointer"
+                            style={{ color: 'var(--text-secondary)' }}
+                            title={t.editRound}
+                            aria-label={`${t.editRound} ${round.roundNumber}`}
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void onDeleteRound(round.id)}
+                            className="rounded-lg p-1.5 opacity-55 hover:opacity-100 disabled:opacity-25 cursor-pointer"
+                            style={{ color: 'var(--danger-text)' }}
+                            title={t.deleteRound}
+                            aria-label={`${t.deleteRound} ${round.roundNumber}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+
+            {/* Interactive Add Round row below the last round */}
+            <tr style={{ borderTop: '1px solid var(--border-subtle)' }}>
+              <td colSpan={6} className="p-2">
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={onOpenAddRound}
+                  className="w-full flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer disabled:opacity-40"
+                  style={{
+                    background: 'var(--accent-soft)',
+                    color: 'var(--accent)',
+                    border: '1px dashed var(--border-accent)',
+                  }}
+                >
+                  <Plus className="w-4 h-4" />
+                  {t.addRoundRow(game.rounds.length + 1)}
+                </button>
+              </td>
+            </tr>
+          </tbody>
+
+          <tfoot
+            style={{
+              background: 'var(--surface-footer)',
+              borderTop: '2px solid var(--border-accent)',
+            }}
+          >
+            <tr>
+              <td
+                className="px-2 py-3 text-center font-display text-[11px] font-bold uppercase tracking-wider"
+                style={{ color: 'var(--accent)' }}
+              >
+                {t.total}
+              </td>
+              {activePlayers.map((player) => {
+                const summary = summaries[player.id];
+                const isLeader =
+                  lowestUnpaid !== null &&
+                  summary?.roundsPlayed > 0 &&
+                  summary?.unpaidTotal === lowestUnpaid;
+
+                return (
+                  <td key={player.id} className="px-2 py-3 text-center tabular-nums">
+                    <div
+                      className="text-2xl font-extrabold leading-none"
+                      style={{ color: isLeader ? 'var(--accent)' : 'var(--text-primary)' }}
+                    >
+                      {summary?.unpaidTotal ?? 0}
+                    </div>
+                    <div
+                      className="text-[11px] mt-1.5 flex items-center justify-center gap-2"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      <span
+                        className="inline-flex items-center gap-0.5"
+                        style={{ color: 'var(--winner-icon)' }}
+                      >
+                        <Trophy className="w-3 h-3" />
+                        {summary?.wins ?? 0}
+                      </span>
+                      {(summary?.settledTotal ?? 0) > 0 && (
+                        <span style={{ color: 'var(--accent)' }}>
+                          {t.settledShort(summary.settledTotal)}
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                );
+              })}
+              <td />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  );
+}

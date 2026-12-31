@@ -1,0 +1,654 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: "Plus Jakarta Sans", "Noto Sans HK", "PingFang HK", system-ui, sans-serif;
+    min-height: 100vh;
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"] {
+    -moz-appearance: textfield;
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--text-primary);
+  }
+}
+
+/* ── Theme: Poker Casino (Default) ─────────────────────────────────────────── */
+:root,
+[data-theme="poker"] {
+  --bg-canvas: #072017;
+  --canvas-pattern:
+    radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    radial-gradient(ellipse 80% 55% at 50% 0%, #124835 0%, #09291e 55%, #051610 100%);
+  --canvas-pattern-size: 16px 16px, 100% 100%;
+
+  --surface-header: rgba(5, 24, 18, 0.92);
+  --surface-panel: rgba(11, 38, 29, 0.94);
+  --surface-panel-end: rgba(7, 25, 19, 0.96);
+  --surface-subtle: rgba(6, 24, 18, 0.82);
+  --surface-footer: rgba(4, 20, 15, 0.95);
+  --surface-hover: rgba(16, 62, 46, 0.4);
+  --surface-input: #04140f;
+  --surface-control: #08241b;
+  --surface-control-hover: #0e382a;
+  --surface-popover: #061a14;
+  --surface-modal-backdrop: rgba(0, 0, 0, 0.76);
+
+  --border-panel: rgba(217, 179, 92, 0.28);
+  --border-subtle: rgba(16, 108, 76, 0.48);
+  --border-accent: rgba(251, 191, 36, 0.48);
+  --panel-shadow: inset 0 1px 0 rgba(251, 191, 36, 0.14), 0 14px 36px rgba(0, 0, 0, 0.45);
+  --panel-radius: 1rem;
+
+  --text-primary: #fef3c7;
+  --text-secondary: rgba(209, 250, 229, 0.74);
+  --text-muted: rgba(167, 243, 208, 0.46);
+
+  --accent: #fbbf24;
+  --accent-soft: rgba(251, 191, 36, 0.18);
+  --cta-bg: linear-gradient(180deg, #fcd34d 0%, #f59e0b 100%);
+  --cta-bg-hover: linear-gradient(180deg, #fde68a 0%, #fbbf24 100%);
+  --cta-text: #0f172a;
+  --cta-shadow: 0 6px 16px rgba(69, 26, 3, 0.45);
+
+  --double-bg: rgba(251, 191, 36, 0.2);
+  --double-text: #fde68a;
+  --double-border: rgba(251, 191, 36, 0.45);
+  --triple-bg: rgba(244, 63, 94, 0.22);
+  --triple-text: #fecdd3;
+  --triple-border: rgba(251, 113, 133, 0.48);
+
+  --winner-text: #fcd34d;
+  --winner-icon: #fbbf24;
+  --suit-dark: #e7e5e4;
+  --suit-red: #fb7185;
+
+  --danger-bg: rgba(136, 19, 55, 0.5);
+  --danger-text: #fecdd3;
+  --danger-border: rgba(251, 113, 133, 0.45);
+
+  --chip-bg: #0a291f;
+  --chip-border: rgba(251, 191, 36, 0.4);
+  --chip-ring: rgba(252, 211, 77, 0.45);
+  --chip-lead-bg: linear-gradient(180deg, rgba(252, 211, 77, 0.26) 0%, rgba(245, 158, 11, 0.15) 100%);
+  --chip-lead-border: #fcd34d;
+
+  --font-display: "Fraunces", "Noto Serif HK", Georgia, serif;
+}
+
+/* ── Theme: Relax Matcha (Light, Calm, Warm) ───────────────────────────────── */
+[data-theme="relax"] {
+  --bg-canvas: #f4f1e8;
+  --canvas-pattern:
+    radial-gradient(rgba(61, 107, 86, 0.06) 1px, transparent 1px),
+    radial-gradient(ellipse 90% 60% at 50% 0%, #fcfaf4 0%, #f2eee2 60%, #eae4d4 100%);
+  --canvas-pattern-size: 20px 20px, 100% 100%;
+
+  --surface-header: rgba(252, 250, 244, 0.92);
+  --surface-panel: rgba(255, 253, 249, 0.96);
+  --surface-panel-end: rgba(249, 246, 239, 0.96);
+  --surface-subtle: #f6f3eb;
+  --surface-footer: #efeade;
+  --surface-hover: rgba(61, 107, 86, 0.07);
+  --surface-input: #ffffff;
+  --surface-control: #f2eee3;
+  --surface-control-hover: #e6e0d0;
+  --surface-popover: #fffdf9;
+  --surface-modal-backdrop: rgba(34, 48, 41, 0.45);
+
+  --border-panel: rgba(61, 107, 86, 0.22);
+  --border-subtle: rgba(61, 107, 86, 0.14);
+  --border-accent: rgba(61, 107, 86, 0.48);
+  --panel-shadow: 0 10px 28px rgba(45, 62, 52, 0.08);
+  --panel-radius: 1.125rem;
+
+  --text-primary: #223029;
+  --text-secondary: #4e6357;
+  --text-muted: #7c8d82;
+
+  --accent: #3d6b56;
+  --accent-soft: rgba(61, 107, 86, 0.14);
+  --cta-bg: linear-gradient(180deg, #4b8067 0%, #3d6b56 100%);
+  --cta-bg-hover: linear-gradient(180deg, #569175 0%, #447760 100%);
+  --cta-text: #ffffff;
+  --cta-shadow: 0 6px 14px rgba(61, 107, 86, 0.26);
+
+  --double-bg: #fef3c7;
+  --double-text: #92400e;
+  --double-border: #fcd34d;
+  --triple-bg: #fee2e2;
+  --triple-text: #9f1239;
+  --triple-border: #fda4af;
+
+  --winner-text: #2e6f52;
+  --winner-icon: #d97706;
+  --suit-dark: #2c3e35;
+  --suit-red: #c2414b;
+
+  --danger-bg: #fef2f2;
+  --danger-text: #b91c1c;
+  --danger-border: #fca5a5;
+
+  --chip-bg: #f6f3eb;
+  --chip-border: rgba(61, 107, 86, 0.35);
+  --chip-ring: rgba(61, 107, 86, 0.28);
+  --chip-lead-bg: linear-gradient(180deg, #e2efe8 0%, #d4e8dd 100%);
+  --chip-lead-border: #3d6b56;
+
+  --font-display: "Outfit", "Noto Sans HK", system-ui, sans-serif;
+}
+
+/* ── Theme: Cyber Punk (Neon, High Contrast) ───────────────────────────────── */
+[data-theme="punk"] {
+  --bg-canvas: #090514;
+  --canvas-pattern:
+    linear-gradient(rgba(0, 240, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 42, 133, 0.05) 1px, transparent 1px),
+    radial-gradient(ellipse 80% 55% at 50% 0%, #240c45 0%, #0e0722 55%, #06030d 100%);
+  --canvas-pattern-size: 32px 32px, 32px 32px, 100% 100%;
+
+  --surface-header: rgba(9, 5, 22, 0.9);
+  --surface-panel: rgba(20, 11, 42, 0.92);
+  --surface-panel-end: rgba(12, 7, 28, 0.96);
+  --surface-subtle: rgba(13, 8, 30, 0.85);
+  --surface-footer: rgba(8, 4, 19, 0.96);
+  --surface-hover: rgba(0, 240, 255, 0.08);
+  --surface-input: #070312;
+  --surface-control: #170d30;
+  --surface-control-hover: #24154a;
+  --surface-popover: #110824;
+  --surface-modal-backdrop: rgba(4, 1, 10, 0.82);
+
+  --border-panel: rgba(0, 240, 255, 0.34);
+  --border-subtle: rgba(255, 42, 133, 0.24);
+  --border-accent: rgba(255, 42, 133, 0.65);
+  --panel-shadow: 0 0 0 1px rgba(255, 42, 133, 0.14), 0 14px 36px rgba(0, 0, 0, 0.65);
+  --panel-radius: 0.75rem;
+
+  --text-primary: #f5f3ff;
+  --text-secondary: rgba(165, 243, 252, 0.82);
+  --text-muted: rgba(196, 181, 253, 0.5);
+
+  --accent: #00f0ff;
+  --accent-soft: rgba(0, 240, 255, 0.18);
+  --cta-bg: linear-gradient(90deg, #ff2a85 0%, #9b2cff 100%);
+  --cta-bg-hover: linear-gradient(90deg, #ff4799 0%, #b04cff 100%);
+  --cta-text: #ffffff;
+  --cta-shadow: 0 0 18px rgba(255, 42, 133, 0.45);
+
+  --double-bg: rgba(250, 204, 21, 0.18);
+  --double-text: #fef08a;
+  --double-border: rgba(250, 204, 21, 0.6);
+  --triple-bg: rgba(255, 42, 133, 0.25);
+  --triple-text: #fbcfe8;
+  --triple-border: rgba(255, 42, 133, 0.7);
+
+  --winner-text: #00f0ff;
+  --winner-icon: #facc15;
+  --suit-dark: #67e8f9;
+  --suit-red: #ff2a85;
+
+  --danger-bg: rgba(159, 18, 57, 0.45);
+  --danger-text: #fecdd3;
+  --danger-border: rgba(255, 42, 133, 0.65);
+
+  --chip-bg: #14092b;
+  --chip-border: rgba(0, 240, 255, 0.55);
+  --chip-ring: rgba(255, 42, 133, 0.55);
+  --chip-lead-bg: linear-gradient(180deg, rgba(0, 240, 255, 0.22) 0%, rgba(155, 44, 255, 0.2) 100%);
+  --chip-lead-border: #00f0ff;
+
+  --font-display: "Space Grotesk", "Noto Sans HK", ui-sans-serif, sans-serif;
+}
+
+/* ── Theme: Classic HK Paper Pad (Light, Crisp) ────────────────────────────── */
+[data-theme="classic"] {
+  --bg-canvas: #faf6eb;
+  --canvas-pattern:
+    linear-gradient(rgba(59, 130, 246, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(220, 38, 38, 0.08) 1px, transparent 1px);
+  --canvas-pattern-size: 100% 28px, 64px 100%;
+
+  --surface-header: rgba(255, 253, 248, 0.95);
+  --surface-panel: rgba(255, 255, 255, 0.96);
+  --surface-panel-end: rgba(252, 250, 245, 0.96);
+  --surface-subtle: #f5f1e6;
+  --surface-footer: #ede7d8;
+  --surface-hover: rgba(30, 58, 95, 0.06);
+  --surface-input: #ffffff;
+  --surface-control: #f3efe4;
+  --surface-control-hover: #e5dfd0;
+  --surface-popover: #ffffff;
+  --surface-modal-backdrop: rgba(15, 23, 42, 0.45);
+
+  --border-panel: rgba(30, 58, 95, 0.24);
+  --border-subtle: rgba(30, 58, 95, 0.14);
+  --border-accent: rgba(30, 58, 95, 0.5);
+  --panel-shadow: 0 8px 24px rgba(30, 58, 95, 0.08);
+  --panel-radius: 0.75rem;
+
+  --text-primary: #17253a;
+  --text-secondary: #415572;
+  --text-muted: #70829c;
+
+  --accent: #1e3a5f;
+  --accent-soft: rgba(30, 58, 95, 0.12);
+  --cta-bg: linear-gradient(180deg, #274c77 0%, #1e3a5f 100%);
+  --cta-bg-hover: linear-gradient(180deg, #325e91 0%, #244671 100%);
+  --cta-text: #ffffff;
+  --cta-shadow: 0 4px 12px rgba(30, 58, 95, 0.25);
+
+  --double-bg: #ffedd5;
+  --double-text: #9a3412;
+  --double-border: #fdba74;
+  --triple-bg: #fee2e2;
+  --triple-text: #991b1b;
+  --triple-border: #f87171;
+
+  --winner-text: #b45309;
+  --winner-icon: #d97706;
+  --suit-dark: #17253a;
+  --suit-red: #dc2626;
+
+  --danger-bg: #fef2f2;
+  --danger-text: #b91c1c;
+  --danger-border: #fca5a5;
+
+  --chip-bg: #f8f5ed;
+  --chip-border: rgba(30, 58, 95, 0.35);
+  --chip-ring: rgba(30, 58, 95, 0.25);
+  --chip-lead-bg: linear-gradient(180deg, #dbeafe 0%, #eff6ff 100%);
+  --chip-lead-border: #1e3a5f;
+
+  --font-display: "Fraunces", "Noto Serif HK", Georgia, serif;
+}
+
+/* ── Theme: Neon (Jet-black, Laser Lime, Ultraviolet) ──────────────────────── */
+[data-theme="neon"] {
+  --bg-canvas: #05050a;
+  --canvas-pattern:
+    linear-gradient(rgba(57, 255, 20, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(168, 85, 247, 0.05) 1px, transparent 1px),
+    radial-gradient(ellipse 80% 55% at 50% 0%, #16092e 0%, #070712 58%, #030307 100%);
+  --canvas-pattern-size: 28px 28px, 28px 28px, 100% 100%;
+
+  --surface-header: rgba(5, 5, 12, 0.92);
+  --surface-panel: rgba(11, 12, 22, 0.94);
+  --surface-panel-end: rgba(7, 8, 16, 0.97);
+  --surface-subtle: rgba(10, 10, 20, 0.88);
+  --surface-footer: rgba(5, 5, 11, 0.97);
+  --surface-hover: rgba(57, 255, 20, 0.07);
+  --surface-input: #030308;
+  --surface-control: #111326;
+  --surface-control-hover: #1b1d38;
+  --surface-popover: #0b0c18;
+  --surface-modal-backdrop: rgba(2, 2, 6, 0.84);
+
+  --border-panel: rgba(57, 255, 20, 0.34);
+  --border-subtle: rgba(168, 85, 247, 0.24);
+  --border-accent: rgba(57, 255, 20, 0.65);
+  --panel-shadow: 0 0 0 1px rgba(168, 85, 247, 0.14), 0 14px 36px rgba(0, 0, 0, 0.72);
+  --panel-radius: 0.75rem;
+
+  --text-primary: #f4ffe8;
+  --text-secondary: rgba(216, 180, 254, 0.85);
+  --text-muted: rgba(167, 243, 208, 0.48);
+
+  --accent: #39ff14;
+  --accent-soft: rgba(57, 255, 20, 0.14);
+  --cta-bg: linear-gradient(90deg, #39ff14 0%, #22c55e 100%);
+  --cta-bg-hover: linear-gradient(90deg, #6aff4d 0%, #4ade80 100%);
+  --cta-text: #041006;
+  --cta-shadow: 0 0 16px rgba(57, 255, 20, 0.38);
+
+  --double-bg: rgba(168, 85, 247, 0.22);
+  --double-text: #e9d5ff;
+  --double-border: rgba(192, 132, 252, 0.6);
+  --triple-bg: rgba(244, 63, 94, 0.25);
+  --triple-text: #fecdd3;
+  --triple-border: rgba(251, 113, 133, 0.68);
+
+  --winner-text: #39ff14;
+  --winner-icon: #39ff14;
+  --suit-dark: #c084fc;
+  --suit-red: #fb7185;
+
+  --danger-bg: rgba(136, 19, 55, 0.48);
+  --danger-text: #fecdd3;
+  --danger-border: rgba(251, 113, 133, 0.65);
+
+  --chip-bg: #0c0d18;
+  --chip-border: rgba(57, 255, 20, 0.55);
+  --chip-ring: rgba(168, 85, 247, 0.55);
+  --chip-lead-bg: linear-gradient(180deg, rgba(57, 255, 20, 0.2) 0%, rgba(168, 85, 247, 0.2) 100%);
+  --chip-lead-border: #39ff14;
+
+  --font-display: "Space Grotesk", "Noto Sans HK", ui-sans-serif, sans-serif;
+}
+
+/* ── Theme: Sunset (Twilight Plum, Peach, Coral) ───────────────────────────── */
+[data-theme="sunset"] {
+  --bg-canvas: #1a0d16;
+  --canvas-pattern:
+    radial-gradient(ellipse 85% 55% at 50% 0%, #4c1d3d 0%, #2a1224 52%, #140912 100%);
+  --canvas-pattern-size: 100% 100%;
+
+  --surface-header: rgba(26, 13, 22, 0.92);
+  --surface-panel: rgba(38, 19, 32, 0.94);
+  --surface-panel-end: rgba(26, 13, 22, 0.96);
+  --surface-subtle: rgba(28, 14, 24, 0.85);
+  --surface-footer: rgba(21, 10, 18, 0.96);
+  --surface-hover: rgba(251, 146, 60, 0.1);
+  --surface-input: #140811;
+  --surface-control: #32182a;
+  --surface-control-hover: #422038;
+  --surface-popover: #24111e;
+  --surface-modal-backdrop: rgba(12, 4, 10, 0.78);
+
+  --border-panel: rgba(251, 146, 60, 0.3);
+  --border-subtle: rgba(244, 63, 94, 0.2);
+  --border-accent: rgba(251, 146, 60, 0.6);
+  --panel-shadow: inset 0 1px 0 rgba(253, 186, 116, 0.12), 0 14px 36px rgba(0, 0, 0, 0.5);
+  --panel-radius: 1rem;
+
+  --text-primary: #fff1e6;
+  --text-secondary: rgba(254, 215, 170, 0.78);
+  --text-muted: rgba(253, 164, 175, 0.48);
+
+  --accent: #fb923c;
+  --accent-soft: rgba(251, 146, 60, 0.18);
+  --cta-bg: linear-gradient(90deg, #fb923c 0%, #f43f5e 100%);
+  --cta-bg-hover: linear-gradient(90deg, #fdba74 0%, #fb7185 100%);
+  --cta-text: #1c0812;
+  --cta-shadow: 0 6px 18px rgba(244, 63, 94, 0.32);
+
+  --double-bg: rgba(251, 146, 60, 0.22);
+  --double-text: #fed7aa;
+  --double-border: rgba(251, 146, 60, 0.5);
+  --triple-bg: rgba(244, 63, 94, 0.28);
+  --triple-text: #fecdd3;
+  --triple-border: rgba(251, 113, 133, 0.58);
+
+  --winner-text: #fdba74;
+  --winner-icon: #fbbf24;
+  --suit-dark: #fde68a;
+  --suit-red: #fb7185;
+
+  --danger-bg: rgba(136, 19, 55, 0.55);
+  --danger-text: #fecdd3;
+  --danger-border: rgba(251, 113, 133, 0.5);
+
+  --chip-bg: #2c1525;
+  --chip-border: rgba(251, 146, 60, 0.45);
+  --chip-ring: rgba(244, 63, 94, 0.4);
+  --chip-lead-bg: linear-gradient(180deg, rgba(251, 146, 60, 0.26) 0%, rgba(244, 63, 94, 0.2) 100%);
+  --chip-lead-border: #fb923c;
+
+  --font-display: "Fraunces", "Noto Serif HK", Georgia, serif;
+}
+
+/* ── Theme: Ocean (Light Coastal Sky & Teal) ───────────────────────────────── */
+[data-theme="ocean"] {
+  --bg-canvas: #eef6fb;
+  --canvas-pattern:
+    radial-gradient(rgba(3, 105, 161, 0.06) 1px, transparent 1px),
+    radial-gradient(ellipse 90% 60% at 50% 0%, #f8fcff 0%, #eaf4fa 58%, #dcecf6 100%);
+  --canvas-pattern-size: 20px 20px, 100% 100%;
+
+  --surface-header: rgba(248, 252, 255, 0.94);
+  --surface-panel: rgba(255, 255, 255, 0.96);
+  --surface-panel-end: rgba(244, 250, 254, 0.96);
+  --surface-subtle: #eff6fb;
+  --surface-footer: #e3eff7;
+  --surface-hover: rgba(3, 105, 161, 0.07);
+  --surface-input: #ffffff;
+  --surface-control: #e8f2f9;
+  --surface-control-hover: #d7e8f4;
+  --surface-popover: #ffffff;
+  --surface-modal-backdrop: rgba(12, 42, 64, 0.42);
+
+  --border-panel: rgba(3, 105, 161, 0.22);
+  --border-subtle: rgba(3, 105, 161, 0.13);
+  --border-accent: rgba(3, 105, 161, 0.5);
+  --panel-shadow: 0 10px 26px rgba(12, 54, 86, 0.08);
+  --panel-radius: 1rem;
+
+  --text-primary: #0f2c42;
+  --text-secondary: #375c78;
+  --text-muted: #6c8aa1;
+
+  --accent: #0369a1;
+  --accent-soft: rgba(3, 105, 161, 0.12);
+  --cta-bg: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+  --cta-bg-hover: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
+  --cta-text: #ffffff;
+  --cta-shadow: 0 6px 14px rgba(3, 105, 161, 0.26);
+
+  --double-bg: #e0f2fe;
+  --double-text: #075985;
+  --double-border: #7dd3fc;
+  --triple-bg: #ffe4e6;
+  --triple-text: #be123c;
+  --triple-border: #fda4af;
+
+  --winner-text: #0369a1;
+  --winner-icon: #d97706;
+  --suit-dark: #0f2c42;
+  --suit-red: #e11d48;
+
+  --danger-bg: #fff1f2;
+  --danger-text: #be123c;
+  --danger-border: #fda4af;
+
+  --chip-bg: #eff6fb;
+  --chip-border: rgba(3, 105, 161, 0.35);
+  --chip-ring: rgba(3, 105, 161, 0.25);
+  --chip-lead-bg: linear-gradient(180deg, #e0f2fe 0%, #f0f9ff 100%);
+  --chip-lead-border: #0369a1;
+
+  --font-display: "Outfit", "Noto Sans HK", system-ui, sans-serif;
+}
+
+/* ── Theme: Mahjong (Light Jade Tile & Cinnabar) ───────────────────────────── */
+[data-theme="mahjong"] {
+  --bg-canvas: #f3f7f2;
+  --canvas-pattern:
+    linear-gradient(rgba(4, 120, 87, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(4, 120, 87, 0.05) 1px, transparent 1px);
+  --canvas-pattern-size: 24px 24px;
+
+  --surface-header: rgba(250, 253, 249, 0.94);
+  --surface-panel: rgba(255, 255, 255, 0.97);
+  --surface-panel-end: rgba(245, 250, 244, 0.96);
+  --surface-subtle: #eff5ee;
+  --surface-footer: #e4ede2;
+  --surface-hover: rgba(4, 120, 87, 0.07);
+  --surface-input: #ffffff;
+  --surface-control: #e8f1e6;
+  --surface-control-hover: #d8e7d5;
+  --surface-popover: #ffffff;
+  --surface-modal-backdrop: rgba(10, 42, 30, 0.45);
+
+  --border-panel: rgba(4, 120, 87, 0.26);
+  --border-subtle: rgba(4, 120, 87, 0.14);
+  --border-accent: rgba(4, 120, 87, 0.52);
+  --panel-shadow: 0 8px 22px rgba(4, 64, 46, 0.09);
+  --panel-radius: 0.75rem;
+
+  --text-primary: #103226;
+  --text-secondary: #34604f;
+  --text-muted: #658679;
+
+  --accent: #047857;
+  --accent-soft: rgba(4, 120, 87, 0.12);
+  --cta-bg: linear-gradient(180deg, #059669 0%, #047857 100%);
+  --cta-bg-hover: linear-gradient(180deg, #10b981 0%, #059669 100%);
+  --cta-text: #ffffff;
+  --cta-shadow: 0 5px 14px rgba(4, 120, 87, 0.28);
+
+  --double-bg: #fef3c7;
+  --double-text: #92400e;
+  --double-border: #fcd34d;
+  --triple-bg: #fee2e2;
+  --triple-text: #991b1b;
+  --triple-border: #f87171;
+
+  --winner-text: #047857;
+  --winner-icon: #d97706;
+  --suit-dark: #103226;
+  --suit-red: #b91c1c;
+
+  --danger-bg: #fef2f2;
+  --danger-text: #991b1b;
+  --danger-border: #fca5a5;
+
+  --chip-bg: #eff5ee;
+  --chip-border: rgba(4, 120, 87, 0.38);
+  --chip-ring: rgba(4, 120, 87, 0.25);
+  --chip-lead-bg: linear-gradient(180deg, #d1fae5 0%, #ecfdf5 100%);
+  --chip-lead-border: #047857;
+
+  --font-display: "Fraunces", "Noto Serif HK", Georgia, serif;
+}
+
+/* ── Shared Semantic Utilities ─────────────────────────────────────────────── */
+.tabular-nums {
+  font-family: "Space Grotesk", "Plus Jakarta Sans", "Noto Sans HK", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.theme-canvas {
+  background-color: var(--bg-canvas);
+  background-image: var(--canvas-pattern);
+  background-size: var(--canvas-pattern-size);
+  background-attachment: fixed;
+  color: var(--text-primary);
+}
+
+.theme-header {
+  background: var(--surface-header);
+  border-bottom: 1px solid var(--border-panel);
+}
+
+.theme-panel {
+  background: linear-gradient(180deg, var(--surface-panel) 0%, var(--surface-panel-end) 100%);
+  border: 1px solid var(--border-panel);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+}
+
+.theme-subcard {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.theme-input {
+  background: var(--surface-input);
+  border: 1px solid var(--border-panel);
+  color: var(--text-primary);
+}
+
+.theme-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.theme-input::placeholder {
+  color: var(--text-muted);
+}
+
+.theme-btn-primary {
+  background: var(--cta-bg);
+  color: var(--cta-text);
+  box-shadow: var(--cta-shadow);
+}
+
+.theme-btn-primary:hover:not(:disabled) {
+  background: var(--cta-bg-hover);
+}
+
+.theme-btn-secondary {
+  background: var(--surface-control);
+  border: 1px solid var(--border-panel);
+  color: var(--text-primary);
+}
+
+.theme-btn-secondary:hover:not(:disabled) {
+  background: var(--surface-control-hover);
+}
+
+.theme-chip {
+  border-radius: 9999px;
+  background: var(--chip-bg);
+  border: 2px solid var(--chip-border);
+  color: var(--text-primary);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
+}
+
+.theme-chip-lead {
+  background: var(--chip-lead-bg);
+  border-color: var(--chip-lead-border);
+}
+
+.theme-chip-ring {
+  border: 1px dashed var(--chip-ring);
+}
+
+.theme-pill-double {
+  background: var(--double-bg);
+  color: var(--double-text);
+  border: 1px solid var(--double-border);
+}
+
+.theme-pill-triple {
+  background: var(--triple-bg);
+  color: var(--triple-text);
+  border: 1px solid var(--triple-border);
+}
+
+.theme-popover {
+  background: var(--surface-popover);
+  border: 1px solid var(--border-accent);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.32);
+}
+
+.theme-backdrop {
+  background: var(--surface-modal-backdrop);
+}
+
+.theme-danger-box {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  border: 1px solid var(--danger-border);
+}
+
+.suit-dark {
+  color: var(--suit-dark);
+}
+
+.suit-red {
+  color: var(--suit-red);
+}
+
+.playing-card-mini {
+  background: linear-gradient(180deg, #fffdf7 0%, #f3ebd9 100%);
+  color: #1c1917;
+  border: 1px solid rgba(214, 199, 166, 0.9);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}

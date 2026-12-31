@@ -1,0 +1,113 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+
+interface ApiRouteMatch {
+  pattern: RegExp;
+  modulePath: string;
+}
+
+const API_ROUTES: ApiRouteMatch[] = [
+  { pattern: /^\/api\/health$/, modulePath: '/api/health.ts' },
+  { pattern: /^\/api\/games$/, modulePath: '/api/games/index.ts' },
+  { pattern: /^\/api\/games\/[^/]+$/, modulePath: '/api/games/[id].ts' },
+  { pattern: /^\/api\/games\/[^/]+\/rounds$/, modulePath: '/api/games/[id]/rounds.ts' },
+  { pattern: /^\/api\/games\/[^/]+\/settle$/, modulePath: '/api/games/[id]/settle.ts' },
+];
+
+async function readRequestBody(req: IncomingMessage): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) {
+    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+function writeJson(res: ServerResponse, status: number, payload: unknown): void {
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.end(JSON.stringify(payload));
+}
+
+function vercelApiDevPlugin(mode: string): Plugin {
+  return {
+    name: 'vercel-api-dev-bridge',
+    configureServer(server) {
+      const env = loadEnv(mode, process.cwd(), '');
+      if (!process.env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_URL) {
+        process.env.UPSTASH_REDIS_REST_URL = env.UPSTASH_REDIS_REST_URL;
+      }
+      if (!process.env.UPSTASH_REDIS_REST_TOKEN && env.UPSTASH_REDIS_REST_TOKEN) {
+        process.env.UPSTASH_REDIS_REST_TOKEN = env.UPSTASH_REDIS_REST_TOKEN;
+      }
+
+      server.middlewares.use(async (req, res, next) => {
+        const rawUrl = req.url ?? '/';
+        if (!rawUrl.startsWith('/api/') && rawUrl !== '/api') {
+          next();
+          return;
+        }
+
+        const host = req.headers.host ?? 'localhost:5173';
+        const fullUrl = new URL(rawUrl, `http://${host}`);
+        const pathname = fullUrl.pathname;
+
+        const match = API_ROUTES.find((route) => route.pattern.test(pathname));
+        if (!match) {
+          writeJson(res, 404, { error: `API route not found: ${pathname}` });
+          return;
+        }
+
+        try {
+          const mod = await server.ssrLoadModule(match.modulePath);
+          const method = (req.method ?? 'GET').toUpperCase();
+          const handler = mod[method] as ((request: Request) => Promise<Response>) | undefined;
+
+          if (typeof handler !== 'function') {
+            writeJson(res, 405, { error: `Method ${method} not allowed` });
+            return;
+          }
+
+          const headers = new Headers();
+          for (const [key, value] of Object.entries(req.headers)) {
+            if (value === undefined) continue;
+            if (Array.isArray(value)) {
+              for (const item of value) headers.append(key, item);
+            } else {
+              headers.set(key, value);
+            }
+          }
+
+          const hasBody = method !== 'GET' && method !== 'HEAD';
+          const bodyBuffer = hasBody ? await readRequestBody(req) : undefined;
+          const webReq = new Request(fullUrl.toString(), {
+            method,
+            headers,
+            body: hasBody && bodyBuffer && bodyBuffer.length > 0 ? new Uint8Array(bodyBuffer) : undefined,
+          });
+
+          const webRes = await handler(webReq);
+          res.statusCode = webRes.status;
+          webRes.headers.forEach((value, key) => {
+            res.setHeader(key, value);
+          });
+          const arrayBuffer = await webRes.arrayBuffer();
+          res.end(Buffer.from(arrayBuffer));
+        } catch (err) {
+          console.error('[api-dev-bridge] error:', err);
+          writeJson(res, 500, {
+            error: err instanceof Error ? err.message : 'Internal server error',
+          });
+        }
+      });
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), tailwindcss(), vercelApiDevPlugin(mode)],
+  server: {
+    port: 5173,
+  },
+}));
