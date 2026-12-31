@@ -10,6 +10,7 @@ const CARD_OPTIONS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] as const;
 interface AddRoundModalProps {
   game: GameState;
   isSubmitting: boolean;
+  error?: string | null;
   onAddRound: (entries: Record<string, number>) => Promise<boolean>;
   onClose: () => void;
 }
@@ -17,6 +18,7 @@ interface AddRoundModalProps {
 export function AddRoundModal({
   game,
   isSubmitting,
+  error,
   onAddRound,
   onClose,
 }: AddRoundModalProps) {
@@ -116,6 +118,11 @@ export function AddRoundModal({
 
         {/* Body: 2x2 Player Picker Grid */}
         <div className="p-4 sm:p-5 overflow-y-auto space-y-3">
+          {error && (
+            <div className="theme-danger-box rounded-xl px-4 py-2.5 text-sm">
+              {error}
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {activePlayers.map((player, seatIdx) => {
               const suit = getSeatSuit(seatIdx);

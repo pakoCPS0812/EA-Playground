@@ -3,7 +3,7 @@ import { GET as listGames, POST as createGame } from '../api/games/index.ts';
 import { GET as getGame, PATCH as updateGame } from '../api/games/[id].ts';
 import { POST as addRound } from '../api/games/[id]/rounds.ts';
 import { POST as settleGame } from '../api/games/[id]/settle.ts';
-import { clearMemoryStoreForTests } from '../api/_lib/store.ts';
+import { clearMemoryStoreForTests, getUpstashCredentials } from '../api/_lib/store.ts';
 import { computePlayerSummary } from '../shared/scoring.ts';
 import type { GameResponse, GamesListResponse } from '../shared/types.ts';
 
@@ -109,5 +109,41 @@ describe('Big Two Scoreboard API handlers', () => {
 
     const getRes = await getGame(new Request(`http://localhost/api/games/${gameId}`));
     expect(getRes.status).toBe(200);
+  });
+
+  it('resolves Upstash credentials from both UPSTASH_REDIS_REST_* and KV_REST_API_*', () => {
+    const saved = {
+      UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
+      UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,
+      KV_REST_API_URL: process.env.KV_REST_API_URL,
+      KV_REST_API_TOKEN: process.env.KV_REST_API_TOKEN,
+    };
+
+    try {
+      delete process.env.UPSTASH_REDIS_REST_URL;
+      delete process.env.UPSTASH_REDIS_REST_TOKEN;
+      delete process.env.KV_REST_API_URL;
+      delete process.env.KV_REST_API_TOKEN;
+      expect(getUpstashCredentials()).toBeNull();
+
+      process.env.KV_REST_API_URL = 'https://kv.example.upstash.io';
+      process.env.KV_REST_API_TOKEN = 'kv-token';
+      expect(getUpstashCredentials()).toEqual({
+        url: 'https://kv.example.upstash.io',
+        token: 'kv-token',
+      });
+
+      process.env.UPSTASH_REDIS_REST_URL = 'https://direct.example.upstash.io';
+      process.env.UPSTASH_REDIS_REST_TOKEN = 'direct-token';
+      expect(getUpstashCredentials()).toEqual({
+        url: 'https://direct.example.upstash.io',
+        token: 'direct-token',
+      });
+    } finally {
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
   });
 });

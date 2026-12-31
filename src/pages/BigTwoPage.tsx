@@ -514,8 +514,12 @@ export function BigTwoPage({
         <AddRoundModal
           game={game}
           isSubmitting={isBusy}
+          error={error}
           onAddRound={handleAddRound}
-          onClose={() => setShowAddRoundModal(false)}
+          onClose={() => {
+            setError(null);
+            setShowAddRoundModal(false);
+          }}
         />
       )}
 

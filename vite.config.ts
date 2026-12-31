@@ -41,6 +41,12 @@ function vercelApiDevPlugin(mode: string): Plugin {
       if (!process.env.UPSTASH_REDIS_REST_TOKEN && env.UPSTASH_REDIS_REST_TOKEN) {
         process.env.UPSTASH_REDIS_REST_TOKEN = env.UPSTASH_REDIS_REST_TOKEN;
       }
+      if (!process.env.KV_REST_API_URL && env.KV_REST_API_URL) {
+        process.env.KV_REST_API_URL = env.KV_REST_API_URL;
+      }
+      if (!process.env.KV_REST_API_TOKEN && env.KV_REST_API_TOKEN) {
+        process.env.KV_REST_API_TOKEN = env.KV_REST_API_TOKEN;
+      }
 
       server.middlewares.use(async (req, res, next) => {
         const rawUrl = req.url ?? '/';

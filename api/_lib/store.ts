@@ -449,10 +449,20 @@ class MemoryGameStore implements GameStore {
 
 // Upstash Redis Store (lazily initialized only when env vars exist)
 let cachedRedis: Redis | null = null;
+let cachedRedisKey: string | null = null;
 
-function getRedisClient(): Redis {
-  if (!cachedRedis) {
-    cachedRedis = Redis.fromEnv();
+export function getUpstashCredentials(): { url: string; token: string } | null {
+  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '';
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '';
+  if (!url || !token) return null;
+  return { url, token };
+}
+
+function getRedisClient(url: string, token: string): Redis {
+  const key = `${url}|${token}`;
+  if (!cachedRedis || cachedRedisKey !== key) {
+    cachedRedis = new Redis({ url, token });
+    cachedRedisKey = key;
   }
   return cachedRedis;
 }
@@ -545,11 +555,9 @@ class UpstashGameStore implements GameStore {
 }
 
 export function getStore(): { store: GameStore; backend: StorageBackend } {
-  const hasUpstash = Boolean(
-    process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN,
-  );
-  if (hasUpstash) {
-    return { store: new UpstashGameStore(getRedisClient()), backend: 'upstash' };
+  const creds = getUpstashCredentials();
+  if (creds) {
+    return { store: new UpstashGameStore(getRedisClient(creds.url, creds.token)), backend: 'upstash' };
   }
   return { store: new MemoryGameStore(), backend: 'memory' };
 }
