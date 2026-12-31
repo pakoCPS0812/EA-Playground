@@ -872,7 +872,7 @@ export function BigTwoPage({
         onOpenAdmin={() => setShowAdminModal(true)}
       />
 
-      <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-5 space-y-4">
+      <main className="flex-1 mx-auto w-full max-w-7xl px-2 sm:px-4 py-3 sm:py-5 space-y-3 sm:space-y-4">
         {error && !showAddRoundModal && (
           <div className="theme-danger-box rounded-xl px-4 py-2.5 text-sm flex items-center justify-between gap-3">
             <span>{error}</span>

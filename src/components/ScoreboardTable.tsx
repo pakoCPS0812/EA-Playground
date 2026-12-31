@@ -105,8 +105,8 @@ export function ScoreboardTable({
 
   return (
     <div className="theme-panel overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse min-w-[540px]">
+      <div className="overflow-x-hidden sm:overflow-x-auto">
+        <table className="w-full table-fixed sm:table-auto border-collapse">
           <thead>
             <tr
               style={{
@@ -115,7 +115,7 @@ export function ScoreboardTable({
               }}
             >
               <th
-                className="w-12 px-2 py-3 text-center text-[11px] font-semibold uppercase tracking-wider"
+                className="w-7 sm:w-12 px-0.5 sm:px-2 py-2 sm:py-3 text-center text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider"
                 style={{ color: 'var(--text-muted)' }}
               >
                 #
@@ -132,14 +132,14 @@ export function ScoreboardTable({
                 return (
                   <th
                     key={player.id}
-                    className="px-2 sm:px-3 py-3 text-center align-top relative min-w-[100px]"
+                    className="px-0.5 sm:px-3 py-2 sm:py-3 text-center align-top relative"
                   >
-                    <div className="flex flex-col items-center gap-1">
+                    <div className="flex flex-col items-center gap-0.5 sm:gap-1 min-w-0">
                       {canEditScores ? (
                         <button
                           type="button"
                           onClick={() => onOpenPlayerSettle(player.id)}
-                          className="group inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-0.5 max-w-[160px] transition-colors cursor-pointer hover:opacity-100"
+                          className="group inline-flex items-center justify-center gap-0.5 sm:gap-1.5 rounded-lg px-0.5 sm:px-2 py-0.5 max-w-full sm:max-w-[160px] transition-colors cursor-pointer hover:opacity-100"
                           style={{ background: 'transparent' }}
                           onMouseEnter={(e) => {
                             e.currentTarget.style.background = 'var(--accent-soft)';
@@ -150,34 +150,34 @@ export function ScoreboardTable({
                           title={t.playerNameTooltip(player.name)}
                         >
                           <span
-                            className={`text-sm leading-none shrink-0 ${
+                            className={`text-xs sm:text-sm leading-none shrink-0 ${
                               suit.isRed ? 'suit-red' : 'suit-dark'
                             }`}
                           >
                             {suit.symbol}
                           </span>
                           <span
-                            className="text-sm font-bold truncate"
+                            className="text-xs sm:text-sm font-bold truncate"
                             style={{ color: 'var(--text-primary)' }}
                           >
                             {player.name}
                           </span>
                           <HandCoins
-                            className="w-3 h-3 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="hidden sm:inline-block w-3 h-3 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
                             style={{ color: 'var(--accent)' }}
                           />
                         </button>
                       ) : (
-                        <div className="inline-flex items-center justify-center gap-1.5 px-2 py-0.5 max-w-[160px]">
+                        <div className="inline-flex items-center justify-center gap-0.5 sm:gap-1.5 px-0.5 sm:px-2 py-0.5 max-w-full sm:max-w-[160px]">
                           <span
-                            className={`text-sm leading-none shrink-0 ${
+                            className={`text-xs sm:text-sm leading-none shrink-0 ${
                               suit.isRed ? 'suit-red' : 'suit-dark'
                             }`}
                           >
                             {suit.symbol}
                           </span>
                           <span
-                            className="text-sm font-bold truncate"
+                            className="text-xs sm:text-sm font-bold truncate"
                             style={{ color: 'var(--text-primary)' }}
                           >
                             {player.name}
@@ -186,13 +186,13 @@ export function ScoreboardTable({
                       )}
 
                       <div
-                        className="flex items-center gap-1.5 text-[10px] font-medium"
+                        className="flex flex-wrap items-center justify-center gap-0.5 sm:gap-1.5 text-[9px] sm:text-[10px] font-medium"
                         style={{ color: 'var(--text-muted)' }}
                       >
                         <span>{t.seatLabel(seatIdx + 1)}</span>
                         {isLeader && (
                           <span
-                            className="rounded-full px-1.5 py-0.2 font-semibold"
+                            className="rounded-full px-1 sm:px-1.5 py-0.2 font-semibold"
                             style={{
                               background: 'var(--accent-soft)',
                               color: 'var(--accent)',
@@ -216,7 +216,15 @@ export function ScoreboardTable({
                     </div>
 
                     {isSwapOpen && benchPlayers.length > 0 && (
-                      <div className="theme-popover absolute left-1/2 -translate-x-1/2 top-full mt-1 z-30 w-40 rounded-xl p-2 text-left">
+                      <div
+                        className={`theme-popover absolute top-full mt-1 z-30 w-40 rounded-xl p-2 text-left ${
+                          seatIdx === 0
+                            ? 'left-0 sm:left-1/2 sm:-translate-x-1/2'
+                            : seatIdx === activePlayers.length - 1
+                              ? 'right-0 sm:right-auto sm:left-1/2 sm:-translate-x-1/2'
+                              : 'left-1/2 -translate-x-1/2'
+                        }`}
+                      >
                         <div className="flex items-center justify-between mb-1.5">
                           <span
                             className="text-[10px] font-semibold"
@@ -256,10 +264,11 @@ export function ScoreboardTable({
               })}
               {canEditRounds && (
                 <th
-                  className="w-20 px-2 py-3 text-center text-[11px] font-semibold uppercase tracking-wider"
+                  className="w-11 sm:w-20 px-0.5 sm:px-2 py-2 sm:py-3 text-center text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider"
                   style={{ color: 'var(--text-muted)' }}
                 >
-                  {t.actions}
+                  <span className="hidden sm:inline">{t.actions}</span>
+                  <span className="sm:hidden" aria-hidden="true">···</span>
                 </th>
               )}
             </tr>
@@ -328,7 +337,7 @@ export function ScoreboardTable({
                     }}
                   >
                     <td
-                      className="px-2 py-3 text-center text-xs font-semibold tabular-nums"
+                      className="px-0.5 sm:px-2 py-2 sm:py-3 text-center text-[11px] sm:text-xs font-semibold tabular-nums"
                       style={{ color: 'var(--text-muted)' }}
                     >
                       {round.roundNumber}
@@ -340,7 +349,7 @@ export function ScoreboardTable({
                         return (
                           <td
                             key={player.id}
-                            className="px-2 py-3 text-center text-sm"
+                            className="px-0.5 sm:px-2 py-2 sm:py-3 text-center text-xs sm:text-sm"
                             style={{ color: 'var(--text-muted)', opacity: 0.5 }}
                           >
                             —
@@ -350,7 +359,7 @@ export function ScoreboardTable({
 
                       if (isEditingRow) {
                         return (
-                          <td key={player.id} className="px-2 py-2 text-center">
+                          <td key={player.id} className="px-0.5 sm:px-2 py-1.5 sm:py-2 text-center">
                             <input
                               type="number"
                               min={0}
@@ -362,7 +371,7 @@ export function ScoreboardTable({
                                   [player.id]: e.target.value,
                                 }))
                               }
-                              className="theme-input w-16 rounded-lg px-2 py-1 text-center text-sm font-bold tabular-nums"
+                              className="theme-input w-full max-w-[46px] sm:w-16 sm:max-w-none rounded-lg px-0.5 sm:px-2 py-1 text-center text-base sm:text-sm font-bold tabular-nums"
                             />
                           </td>
                         );
@@ -379,21 +388,21 @@ export function ScoreboardTable({
                           : undefined;
 
                       return (
-                        <td key={player.id} className="px-2 py-2.5 text-center tabular-nums">
+                        <td key={player.id} className="px-0.5 sm:px-2 py-2 sm:py-2.5 text-center tabular-nums">
                           {cell.cards === 0 ? (
                             <span
-                              className="inline-flex items-center justify-center gap-1 text-base font-bold tabular-nums"
+                              className="inline-flex items-center justify-center gap-0.5 sm:gap-1 text-sm sm:text-base font-bold tabular-nums"
                               style={{ color: 'var(--winner-text)' }}
                             >
                               <Crown
-                                className="w-4 h-4 shrink-0"
+                                className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"
                                 style={{ color: 'var(--winner-icon)' }}
                               />
                               <span>0</span>
                             </span>
                           ) : (
                             <div
-                              className={`inline-flex flex-col items-center justify-center min-w-[56px] px-1.5 py-0.5 ${
+                              className={`inline-flex flex-col items-center justify-center sm:min-w-[56px] px-0.5 sm:px-1.5 py-0.5 ${
                                 nukeHit === 3
                                   ? 'nuke-cell-hit-3x'
                                   : nukeHit === 2
@@ -401,9 +410,9 @@ export function ScoreboardTable({
                                     : ''
                               }`}
                             >
-                              <div className="flex items-center gap-1">
+                              <div className="flex flex-wrap items-center justify-center gap-0.5 sm:gap-1">
                                 <span
-                                  className={`text-base font-bold leading-tight ${
+                                  className={`text-sm sm:text-base font-bold leading-tight ${
                                     fullySettled || partiallySettled ? 'line-through opacity-45' : ''
                                   }`}
                                   style={{ color: 'var(--text-primary)' }}
@@ -412,27 +421,27 @@ export function ScoreboardTable({
                                 </span>
                                 {partiallySettled && (
                                   <span
-                                    className="text-sm font-bold"
+                                    className="text-xs sm:text-sm font-bold"
                                     style={{ color: 'var(--accent)' }}
                                   >
-                                    → {remaining}
+                                    →{remaining}
                                   </span>
                                 )}
                               </div>
 
-                              <div className="flex items-center gap-1 mt-0.5">
+                              <div className="flex flex-wrap items-center justify-center gap-0.5 sm:gap-1 mt-0.5">
                                 {mult > 1 && (
                                   <span
                                     className={`${
                                       mult === 3 ? 'theme-pill-triple' : 'theme-pill-double'
-                                    } rounded-full px-1.5 text-[9px] font-bold leading-tight`}
+                                    } rounded-full px-1 sm:px-1.5 text-[8px] sm:text-[9px] font-bold leading-tight`}
                                   >
                                     {cell.cards}×{mult}
                                   </span>
                                 )}
                                 {fullySettled && (
                                   <span
-                                    className="text-[9px] font-semibold"
+                                    className="text-[8px] sm:text-[9px] font-semibold"
                                     style={{ color: 'var(--accent)' }}
                                   >
                                     {t.settledShort(effective).split(' ')[0]}
@@ -446,50 +455,50 @@ export function ScoreboardTable({
                     })}
 
                     {canEditRounds && (
-                      <td className="px-2 py-2.5 text-center">
+                      <td className="px-0.5 sm:px-2 py-1.5 sm:py-2.5 text-center">
                         {isEditingRow ? (
-                          <div className="inline-flex items-center gap-1">
+                          <div className="inline-flex items-center justify-center gap-0.5 sm:gap-1">
                             <button
                               type="button"
                               disabled={isBusy}
                               onClick={() => void saveEditRound(round)}
-                              className="theme-btn-primary rounded-lg p-1.5 cursor-pointer"
+                              className="theme-btn-primary rounded-lg p-1 sm:p-1.5 cursor-pointer"
                               title={t.saveRound}
                             >
-                              <Check className="w-3.5 h-3.5" />
+                              <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                             </button>
                             <button
                               type="button"
                               onClick={() => setEditingRoundId(null)}
-                              className="theme-btn-secondary rounded-lg p-1.5 cursor-pointer"
+                              className="theme-btn-secondary rounded-lg p-1 sm:p-1.5 cursor-pointer"
                               title={t.cancelEdit}
                             >
-                              <X className="w-3.5 h-3.5" />
+                              <X className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                             </button>
                           </div>
                         ) : (
-                          <div className="inline-flex items-center gap-1">
+                          <div className="inline-flex items-center justify-center gap-0.5 sm:gap-1">
                             <button
                               type="button"
                               disabled={isBusy}
                               onClick={() => startEditRound(round)}
-                              className="rounded-lg p-1.5 opacity-55 hover:opacity-100 disabled:opacity-25 cursor-pointer"
+                              className="rounded-lg p-1 sm:p-1.5 opacity-55 hover:opacity-100 disabled:opacity-25 cursor-pointer"
                               style={{ color: 'var(--text-secondary)' }}
                               title={t.editRound}
                               aria-label={`${t.editRound} ${round.roundNumber}`}
                             >
-                              <Pencil className="w-3.5 h-3.5" />
+                              <Pencil className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                             </button>
                             <button
                               type="button"
                               disabled={isBusy}
                               onClick={() => void onDeleteRound(round.id)}
-                              className="rounded-lg p-1.5 opacity-55 hover:opacity-100 disabled:opacity-25 cursor-pointer"
+                              className="rounded-lg p-1 sm:p-1.5 opacity-55 hover:opacity-100 disabled:opacity-25 cursor-pointer"
                               style={{ color: 'var(--danger-text)' }}
                               title={t.deleteRound}
                               aria-label={`${t.deleteRound} ${round.roundNumber}`}
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                             </button>
                           </div>
                         )}
@@ -531,7 +540,7 @@ export function ScoreboardTable({
           >
             <tr>
               <td
-                className="px-2 py-3 text-center font-display text-[11px] font-bold uppercase tracking-wider"
+                className="px-0.5 sm:px-2 py-2.5 sm:py-3 text-center font-display text-[10px] sm:text-[11px] font-bold uppercase tracking-wider"
                 style={{ color: 'var(--accent)' }}
               >
                 {t.total}
@@ -544,15 +553,15 @@ export function ScoreboardTable({
                   summary?.unpaidTotal === lowestUnpaid;
 
                 return (
-                  <td key={player.id} className="px-2 py-3 text-center tabular-nums">
+                  <td key={player.id} className="px-0.5 sm:px-2 py-2.5 sm:py-3 text-center tabular-nums">
                     <div
-                      className="text-2xl font-extrabold leading-none"
+                      className="text-lg sm:text-2xl font-extrabold leading-none"
                       style={{ color: isLeader ? 'var(--accent)' : 'var(--text-primary)' }}
                     >
                       {summary?.unpaidTotal ?? 0}
                     </div>
                     <div
-                      className="text-[11px] mt-1.5 flex items-center justify-center gap-2"
+                      className="text-[10px] sm:text-[11px] mt-1 sm:mt-1.5 flex flex-wrap items-center justify-center gap-x-1 sm:gap-x-2 gap-y-0.5"
                       style={{ color: 'var(--text-secondary)' }}
                     >
                       <span
