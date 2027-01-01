@@ -3,8 +3,9 @@ export type GameSlug = 'big-two' | 'mahjong' | 'texas-holdem';
 export interface GameCatalogEntry {
   slug: GameSlug;
   available: boolean;
+  iconType?: 'card' | 'mahjong-tile';
   cardRank: string;
-  cardSuit: '♠' | '♥' | '♣' | '♦';
+  cardSuit: '♠' | '♥' | '♣' | '♦' | '';
   isRed: boolean;
 }
 
@@ -12,6 +13,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
   {
     slug: 'big-two',
     available: true,
+    iconType: 'card',
     cardRank: '2',
     cardSuit: '♠',
     isRed: false,
@@ -19,13 +21,15 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
   {
     slug: 'mahjong',
     available: true,
-    cardRank: '發',
-    cardSuit: '♣',
-    isRed: false,
+    iconType: 'mahjong-tile',
+    cardRank: '中',
+    cardSuit: '',
+    isRed: true,
   },
   {
     slug: 'texas-holdem',
     available: false,
+    iconType: 'card',
     cardRank: 'A',
     cardSuit: '♥',
     isRed: true,

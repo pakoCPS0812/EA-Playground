@@ -629,25 +629,55 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
                 >
                   <div className="space-y-4">
                     <div className="flex items-start justify-between gap-3">
-                      <div className="relative h-14 w-11 shrink-0 select-none">
-                        <div className="playing-card-mini absolute inset-0 rounded-lg -rotate-6 opacity-65" />
-                        <div className="playing-card-mini absolute inset-0 rounded-lg rotate-3 flex flex-col items-center justify-center leading-none">
-                          <span
-                            className={`text-base font-black ${
-                              entry.isRed ? 'text-rose-600' : 'text-stone-900'
-                            }`}
+                      {entry.iconType === 'mahjong-tile' ? (
+                        <div className="relative h-14 w-11 shrink-0 select-none" aria-hidden="true">
+                          {/* Jade 3D tile back/depth rim */}
+                          <div
+                            className="absolute inset-0 rounded-[9px] translate-x-[3px] translate-y-[4px] bg-gradient-to-br from-emerald-600 via-emerald-700 to-emerald-900 shadow-lg"
+                            style={{ border: '1px solid rgba(5, 46, 22, 0.55)' }}
+                          />
+                          {/* Ivory beveled tile face */}
+                          <div
+                            className="playing-card-mini relative h-full w-full rounded-[9px] flex items-center justify-center"
+                            style={{
+                              boxShadow:
+                                'inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -2px 3px rgba(180,165,130,0.45), 0 1px 2px rgba(0,0,0,0.2)',
+                            }}
                           >
-                            {entry.cardRank}
-                          </span>
-                          <span
-                            className={`text-sm -mt-0.5 ${
-                              entry.isRed ? 'text-rose-600' : 'text-stone-900'
-                            }`}
-                          >
-                            {entry.cardSuit}
-                          </span>
+                            <div
+                              className="h-[calc(100%-6px)] w-[calc(100%-6px)] rounded-[6px] flex items-center justify-center"
+                              style={{ border: '1px solid rgba(185, 28, 28, 0.14)' }}
+                            >
+                              <span
+                                className="font-display text-[26px] font-black leading-none text-[#c81e1e] select-none"
+                                style={{ textShadow: '0 1px 0 rgba(255,255,255,0.7)' }}
+                              >
+                                {entry.cardRank}
+                              </span>
+                            </div>
+                          </div>
                         </div>
-                      </div>
+                      ) : (
+                        <div className="relative h-14 w-11 shrink-0 select-none">
+                          <div className="playing-card-mini absolute inset-0 rounded-lg -rotate-6 opacity-65" />
+                          <div className="playing-card-mini absolute inset-0 rounded-lg rotate-3 flex flex-col items-center justify-center leading-none">
+                            <span
+                              className={`text-base font-black ${
+                                entry.isRed ? 'text-rose-600' : 'text-stone-900'
+                              }`}
+                            >
+                              {entry.cardRank}
+                            </span>
+                            <span
+                              className={`text-sm -mt-0.5 ${
+                                entry.isRed ? 'text-rose-600' : 'text-stone-900'
+                              }`}
+                            >
+                              {entry.cardSuit}
+                            </span>
+                          </div>
+                        </div>
+                      )}
 
                       <span
                         className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
