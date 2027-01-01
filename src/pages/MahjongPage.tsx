@@ -25,22 +25,29 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   WIND_LABEL_EN,
   WIND_LABEL_ZH,
   WIND_ORDER,
+  computeDealerStateAfterHands,
+  computeMahjongHandDeltas,
   computeMahjongStats,
   getActiveMahjongPlayers,
+  normalizeMahjongGame,
+  validateMahjongHandInput,
   type AddMahjongHandInput,
   type CreateMahjongInput,
   type MahjongGameResponse,
   type MahjongGameState,
   type MahjongGameSummary,
+  type MahjongHand,
+  type MahjongListResponse,
 } from '../../shared/mahjong.ts';
-import type { GameAccessRole, StorageBackend } from '../../shared/types.ts';
+import type { FriendsListResponse, GameAccessRole, StorageBackend } from '../../shared/types.ts';
 import { ApiError, api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
+import { getCached, isCacheFresh, patchCached, setCached } from '../lib/cache.ts';
 import { useI18n } from '../lib/i18n.tsx';
 import {
   createLocalMahjongGame,
@@ -99,23 +106,61 @@ export function MahjongPage({
   const { user, isAuthLoading, logout } = useAuth();
   const { lang, setLang, t } = useI18n();
 
-  const [backend, setBackend] = useState<StorageBackend>('memory');
-  const [hostedGames, setHostedGames] = useState<MahjongGameSummary[]>([]);
-  const [savedGames, setSavedGames] = useState<MahjongGameSummary[]>([]);
-  const [localGames, setLocalGames] = useState<MahjongGameSummary[]>([]);
-  const [pendingFriendsCount, setPendingFriendsCount] = useState(0);
+  const resolvedInitialId = useMemo(() => {
+    if (initialGameId) return initialGameId;
+    try {
+      return new URLSearchParams(window.location.search).get('game');
+    } catch {
+      return null;
+    }
+  }, [initialGameId]);
 
-  const [game, setGame] = useState<MahjongGameState | null>(null);
-  const [role, setRole] = useState<GameAccessRole>('viewer');
-  const [isSaved, setIsSaved] = useState(false);
+  const initialListCache = user ? getCached<MahjongListResponse>('mahjong:list') : null;
+  const initialFriendsCache = user ? getCached<FriendsListResponse>('friends:list') : null;
+  const initialGameCache =
+    resolvedInitialId && !isLocalMahjongId(resolvedInitialId)
+      ? getCached<MahjongGameResponse>(`mahjong:${resolvedInitialId}`)
+      : null;
+  const initialLocalGame =
+    resolvedInitialId && isLocalMahjongId(resolvedInitialId)
+      ? getLocalMahjongGame(resolvedInitialId)
+      : null;
+
+  const [backend, setBackend] = useState<StorageBackend>(
+    () => initialGameCache?.storageBackend ?? initialListCache?.storageBackend ?? 'memory',
+  );
+  const [hostedGames, setHostedGames] = useState<MahjongGameSummary[]>(
+    () => initialListCache?.hosted ?? [],
+  );
+  const [savedGames, setSavedGames] = useState<MahjongGameSummary[]>(
+    () => initialListCache?.saved ?? [],
+  );
+  const [localGames, setLocalGames] = useState<MahjongGameSummary[]>(() => listLocalMahjongGames());
+  const [pendingFriendsCount, setPendingFriendsCount] = useState(
+    () => initialFriendsCache?.incoming.length ?? 0,
+  );
+
+  const [game, setGame] = useState<MahjongGameState | null>(
+    () => initialLocalGame ?? initialGameCache?.game ?? null,
+  );
+  const [role, setRole] = useState<GameAccessRole>(() =>
+    initialLocalGame ? 'host' : (initialGameCache?.role ?? 'viewer'),
+  );
+  const [isSaved, setIsSaved] = useState<boolean>(() =>
+    initialLocalGame ? false : (initialGameCache?.isSaved ?? false),
+  );
   const [activeInviteToken, setActiveInviteToken] = useState<string | null>(
     initialInviteToken ?? null,
   );
   const [accessDenied, setAccessDenied] = useState<string | null>(null);
   const [localNotFound, setLocalNotFound] = useState(false);
 
-  const [isInitializing, setIsInitializing] = useState(true);
+  const [isInitializing, setIsInitializing] = useState<boolean>(
+    () => !(initialLocalGame || initialGameCache?.game),
+  );
   const [isBusy, setIsBusy] = useState(false);
+  const [pendingOps, setPendingOps] = useState(0);
+  const mutationVersionRef = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [sfxMuted, setSfxMuted] = useState<boolean>(() => getSfxMuted());
@@ -172,29 +217,68 @@ export function MahjongPage({
     });
   }, []);
 
-  const refreshLists = useCallback(async () => {
-    const local = listLocalMahjongGames();
-    setLocalGames(local);
-    try {
-      const res = await api.mahjongList();
-      setHostedGames(res.hosted);
-      setSavedGames(res.saved);
-      setBackend(res.storageBackend);
-      if (user) {
-        try {
-          const fr = await api.listFriends();
-          setPendingFriendsCount(fr.incoming.length);
-        } catch {
+  const syncHostedSummary = useCallback((updated: MahjongGameState) => {
+    if (isLocalMahjongId(updated.id)) return;
+    const summary: MahjongGameSummary = {
+      id: updated.id,
+      title: updated.title,
+      hostUserId: updated.hostUserId,
+      hostName: updated.hostName,
+      role: 'host',
+      status: updated.status,
+      startedAt: updated.startedAt,
+      endedAt: updated.endedAt,
+      playerNames: updated.players.map((p) => p.name),
+      totalPlayers: updated.players.length,
+      handCount: updated.hands.length,
+      rules: updated.rules,
+      prevailingWind: updated.prevailingWind,
+      updatedAt: updated.updatedAt,
+    };
+    setHostedGames((prev) => {
+      const idx = prev.findIndex((g) => g.id === updated.id);
+      if (idx === -1) return prev;
+      const next = [...prev];
+      next[idx] = summary;
+      return next.sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
+    });
+    patchCached<MahjongListResponse>('mahjong:list', (prev) => {
+      const idx = prev.hosted.findIndex((g) => g.id === updated.id);
+      if (idx === -1) return prev;
+      const nextHosted = [...prev.hosted];
+      nextHosted[idx] = summary;
+      nextHosted.sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
+      return { ...prev, hosted: nextHosted };
+    });
+  }, []);
+
+  const refreshLists = useCallback(
+    async (forceFriends = false) => {
+      const local = listLocalMahjongGames();
+      setLocalGames(local);
+      const shouldFetchFriends = Boolean(
+        user && (forceFriends || !isCacheFresh('friends:list', 30_000)),
+      );
+      try {
+        const [res, fr] = await Promise.all([
+          api.mahjongList(),
+          shouldFetchFriends ? api.listFriends().catch(() => null) : Promise.resolve(null),
+        ]);
+        setHostedGames(res.hosted);
+        setSavedGames(res.saved);
+        setBackend(res.storageBackend);
+        if (!user) {
           setPendingFriendsCount(0);
+        } else if (fr) {
+          setPendingFriendsCount(fr.incoming.length);
         }
-      } else {
-        setPendingFriendsCount(0);
+        return { ...res, local };
+      } catch {
+        return { hosted: [], saved: [], local, storageBackend: 'memory' as StorageBackend };
       }
-      return { ...res, local };
-    } catch {
-      return { hosted: [], saved: [], local, storageBackend: 'memory' as StorageBackend };
-    }
-  }, [user]);
+    },
+    [user],
+  );
 
   const loadGameById = useCallback(async (id: string, inviteToken?: string | null) => {
     setError(null);
@@ -217,6 +301,20 @@ export function MahjongPage({
       setConfirmEnd(false);
       setConfirmDelete(false);
       return;
+    }
+
+    const cached = getCached<MahjongGameResponse>(`mahjong:${id}`);
+    if (cached) {
+      setGame(cached.game);
+      setRole(cached.role);
+      setIsSaved(cached.isSaved);
+      setBackend(cached.storageBackend);
+      const keepInvite = cached.role === 'host' ? null : (inviteToken ?? null);
+      setActiveInviteToken(keepInvite);
+      setMahjongUrl(cached.game.id, keepInvite);
+      setConfirmReset(false);
+      setConfirmEnd(false);
+      setConfirmDelete(false);
     }
 
     setIsBusy(true);
@@ -245,45 +343,59 @@ export function MahjongPage({
   }, []);
 
   useEffect(() => {
-    if (isAuthLoading) return;
     let active = true;
     async function init() {
-      setIsInitializing(true);
+      const urlGameId =
+        initialGameId ??
+        (() => {
+          try {
+            return new URLSearchParams(window.location.search).get('game');
+          } catch {
+            return null;
+          }
+        })();
+
+      if (urlGameId && isLocalMahjongId(urlGameId)) {
+        const localGame = getLocalMahjongGame(urlGameId);
+        if (localGame) {
+          setGame(localGame);
+          setRole('host');
+          setIsSaved(false);
+          setActiveInviteToken(null);
+          setMahjongUrl(localGame.id, null);
+        } else {
+          setGame(null);
+          setLocalNotFound(true);
+        }
+        setIsInitializing(false);
+        void refreshLists();
+        return;
+      }
+
+      const hasInitialCached = Boolean(
+        urlGameId &&
+          !isLocalMahjongId(urlGameId) &&
+          getCached<MahjongGameResponse>(`mahjong:${urlGameId}`),
+      );
+      if (!hasInitialCached) {
+        setIsInitializing(true);
+      }
       setAccessDenied(null);
       setLocalNotFound(false);
+
       try {
-        const lists = await refreshLists();
-        if (!active) return;
+        if (urlGameId && !isLocalMahjongId(urlGameId)) {
+          const [gameResResult] = await Promise.all([
+            api
+              .mahjongGet(urlGameId, initialInviteToken)
+              .then((res) => ({ ok: true as const, res }))
+              .catch((err: unknown) => ({ ok: false as const, err })),
+            refreshLists(),
+          ]);
+          if (!active) return;
 
-        const urlGameId =
-          initialGameId ??
-          (() => {
-            try {
-              return new URLSearchParams(window.location.search).get('game');
-            } catch {
-              return null;
-            }
-          })();
-
-        if (urlGameId && isLocalMahjongId(urlGameId)) {
-          const localGame = getLocalMahjongGame(urlGameId);
-          if (localGame) {
-            setGame(localGame);
-            setRole('host');
-            setIsSaved(false);
-            setActiveInviteToken(null);
-            setMahjongUrl(localGame.id, null);
-          } else {
-            setGame(null);
-            setLocalNotFound(true);
-          }
-          return;
-        }
-
-        if (initialGameId) {
-          try {
-            const res = await api.mahjongGet(initialGameId, initialInviteToken);
-            if (!active) return;
+          if (gameResResult.ok) {
+            const res = gameResResult.res;
             setGame(res.game);
             setRole(res.role);
             setIsSaved(res.isSaved);
@@ -292,19 +404,38 @@ export function MahjongPage({
             setActiveInviteToken(keepInvite);
             setMahjongUrl(res.game.id, keepInvite);
             return;
-          } catch (err) {
-            if (!active) return;
-            if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-              setGame(null);
-              setAccessDenied(err.message);
-              return;
-            }
           }
+
+          const err = gameResResult.err;
+          if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+            setGame(null);
+            setAccessDenied(err.message);
+            return;
+          }
+          if (!hasInitialCached) {
+            setError(err instanceof Error ? err.message : 'Failed to load Mahjong table.');
+          }
+          return;
         }
+
+        if (isAuthLoading) return;
+
+        const lists = await refreshLists();
+        if (!active) return;
 
         if (user) {
           const first = lists.hosted[0] ?? lists.saved[0];
           if (first) {
+            const cachedFirst = getCached<MahjongGameResponse>(`mahjong:${first.id}`);
+            if (cachedFirst) {
+              setGame(cachedFirst.game);
+              setRole(cachedFirst.role);
+              setIsSaved(cachedFirst.isSaved);
+              setBackend(cachedFirst.storageBackend);
+              setActiveInviteToken(null);
+              setMahjongUrl(cachedFirst.game.id, null);
+              setIsInitializing(false);
+            }
             const res = await api.mahjongGet(first.id);
             if (!active) return;
             setGame(res.game);
@@ -411,7 +542,7 @@ export function MahjongPage({
       if ('game' in res) {
         setGame(res.game);
         setBackend(res.storageBackend);
-        void refreshLists();
+        syncHostedSummary(res.game);
         return res.game;
       }
       return game;
@@ -425,14 +556,160 @@ export function MahjongPage({
 
   async function handleAddHand(hand: AddMahjongHandInput): Promise<boolean> {
     if (!game) return false;
-    const updated = await applyLocalOrCloudPatch({ action: 'addHand', hand });
-    if (!updated) return false;
-    if (hand.winType !== 'draw' && hand.winType !== 'false_win' && hand.fan >= updated.rules.maxFan) {
+    setError(null);
+    if (isLocalMahjongId(game.id)) {
+      const updated = await applyLocalOrCloudPatch({ action: 'addHand', hand });
+      if (!updated) return false;
+      if (hand.winType !== 'draw' && hand.winType !== 'false_win' && hand.fan >= updated.rules.maxFan) {
+        playNukeSound(3);
+        const winner = updated.players.find((p) => p.id === hand.winnerId);
+        if (winner) showNotice(t.mj.limitAlert(winner.name, hand.fan));
+      }
+      return true;
+    }
+
+    const active = getActiveMahjongPlayers(game);
+    const validationErr = validateMahjongHandInput(active, hand, game.rules);
+    if (validationErr) {
+      setError(validationErr);
+      return false;
+    }
+
+    const prevGame = game;
+    const now = new Date().toISOString();
+    const deltas = computeMahjongHandDeltas(active, hand, prevGame.rules);
+    const isWin = hand.winType !== 'draw' && hand.winType !== 'false_win';
+    const winnerId = isWin ? hand.winnerId : null;
+    const winnerSeat = winnerId
+      ? (active.find((p) => p.id === winnerId)?.seatIndex ?? null)
+      : null;
+
+    const newHand: MahjongHand = {
+      id: `opt_${Date.now()}`,
+      handNumber: prevGame.hands.length + 1,
+      prevailingWind: prevGame.prevailingWind,
+      dealerSeat: prevGame.dealerSeat,
+      dealerStreak: prevGame.dealerStreak,
+      winType: hand.winType,
+      fan: hand.winType === 'draw' ? 0 : hand.fan,
+      winnerId,
+      winnerSeat,
+      loserId:
+        hand.winType === 'discard' ||
+        hand.winType === 'bao_self_draw' ||
+        hand.winType === 'false_win'
+          ? hand.loserId
+          : null,
+      ...(hand.note?.trim() ? { note: hand.note.trim().slice(0, 60) } : {}),
+      deltas,
+      createdAt: now,
+    };
+    const nextHands = [...prevGame.hands, newHand];
+    const dealerState = computeDealerStateAfterHands(prevGame.players, nextHands, prevGame.rules);
+    const optimisticGame: MahjongGameState = {
+      ...prevGame,
+      hands: nextHands,
+      ...dealerState,
+      updatedAt: now,
+    };
+
+    const version = ++mutationVersionRef.current;
+    setGame(optimisticGame);
+    syncHostedSummary(optimisticGame);
+    if (hand.winType !== 'draw' && hand.winType !== 'false_win' && hand.fan >= prevGame.rules.maxFan) {
       playNukeSound(3);
-      const winner = updated.players.find((p) => p.id === hand.winnerId);
+      const winner = prevGame.players.find((p) => p.id === hand.winnerId);
       if (winner) showNotice(t.mj.limitAlert(winner.name, hand.fan));
     }
+    setPendingOps((n) => n + 1);
+
+    void api
+      .mahjongPatch(prevGame.id, { action: 'addHand', hand })
+      .then((res) => {
+        if ('game' in res) {
+          setBackend(res.storageBackend as StorageBackend);
+          syncHostedSummary(res.game);
+          if (mutationVersionRef.current === version) {
+            setGame(res.game);
+          }
+        }
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : 'Failed to record hand.');
+        if (mutationVersionRef.current === version) {
+          setGame(prevGame);
+          syncHostedSummary(prevGame);
+          setCached(`mahjong:${prevGame.id}`, {
+            game: prevGame,
+            role,
+            isSaved,
+            storageBackend: backend,
+          });
+        } else {
+          void api.mahjongGet(prevGame.id, activeInviteToken).then((fresh) => {
+            setGame(fresh.game);
+            syncHostedSummary(fresh.game);
+          });
+        }
+      })
+      .finally(() => {
+        setPendingOps((n) => Math.max(0, n - 1));
+      });
+
     return true;
+  }
+
+  async function handleDeleteHand(handId?: string) {
+    if (!game) return;
+    setError(null);
+    if (isLocalMahjongId(game.id)) {
+      await applyLocalOrCloudPatch({ action: 'deleteHand', handId });
+      return;
+    }
+    if (game.hands.length === 0) return;
+
+    const prevGame = game;
+    const filtered = handId
+      ? prevGame.hands.filter((h) => h.id !== handId)
+      : prevGame.hands.slice(0, -1);
+    const renumbered = filtered.map((h, idx) => ({ ...h, handNumber: idx + 1 }));
+    const dealerState = computeDealerStateAfterHands(prevGame.players, renumbered, prevGame.rules);
+    const optimisticGame: MahjongGameState = {
+      ...prevGame,
+      hands: renumbered,
+      ...dealerState,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const version = ++mutationVersionRef.current;
+    setGame(optimisticGame);
+    syncHostedSummary(optimisticGame);
+    setPendingOps((n) => n + 1);
+
+    try {
+      const res = await api.mahjongPatch(prevGame.id, { action: 'deleteHand', handId });
+      if ('game' in res) {
+        setBackend(res.storageBackend as StorageBackend);
+        syncHostedSummary(res.game);
+        if (mutationVersionRef.current === version) {
+          setGame(res.game);
+        }
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete hand.');
+      if (mutationVersionRef.current === version) {
+        setGame(prevGame);
+        syncHostedSummary(prevGame);
+        setCached(`mahjong:${prevGame.id}`, {
+          game: prevGame,
+          role,
+          isSaved,
+          storageBackend: backend,
+        });
+      }
+    } finally {
+      setPendingOps((n) => Math.max(0, n - 1));
+    }
   }
 
   async function handleCopyInvite() {
@@ -491,13 +768,62 @@ export function MahjongPage({
     if (!game) return;
     const inName = game.players.find((p) => p.id === benchPlayerId)?.name ?? '';
     const outName = game.players.find((p) => p.id === activePlayerId)?.name ?? '';
-    const updated = await applyLocalOrCloudPatch({
-      action: 'swapPlayer',
-      activePlayerId,
-      benchPlayerId,
+
+    if (isLocalMahjongId(game.id)) {
+      const updated = await applyLocalOrCloudPatch({
+        action: 'swapPlayer',
+        activePlayerId,
+        benchPlayerId,
+      });
+      if (updated) {
+        showNotice(t.noticeSwapped(inName, outName));
+      }
+      return;
+    }
+
+    const seatIdx = game.activePlayerIds.indexOf(activePlayerId);
+    if (seatIdx === -1 || game.activePlayerIds.includes(benchPlayerId)) return;
+
+    const prevGame = game;
+    const nextActive = [...prevGame.activePlayerIds] as [string, string, string, string];
+    nextActive[seatIdx] = benchPlayerId;
+    const optimisticGame = normalizeMahjongGame({
+      ...prevGame,
+      activePlayerIds: nextActive,
+      updatedAt: new Date().toISOString(),
     });
-    if (updated) {
-      showNotice(t.noticeSwapped(inName, outName));
+
+    const version = ++mutationVersionRef.current;
+    setGame(optimisticGame);
+    showNotice(t.noticeSwapped(inName, outName));
+    setPendingOps((n) => n + 1);
+
+    try {
+      const res = await api.mahjongPatch(prevGame.id, {
+        action: 'swapPlayer',
+        activePlayerId,
+        benchPlayerId,
+      });
+      if ('game' in res) {
+        setBackend(res.storageBackend as StorageBackend);
+        syncHostedSummary(res.game);
+        if (mutationVersionRef.current === version) {
+          setGame(res.game);
+        }
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to swap players.');
+      if (mutationVersionRef.current === version) {
+        setGame(prevGame);
+        setCached(`mahjong:${prevGame.id}`, {
+          game: prevGame,
+          role,
+          isSaved,
+          storageBackend: backend,
+        });
+      }
+    } finally {
+      setPendingOps((n) => Math.max(0, n - 1));
     }
   }
 
@@ -559,7 +885,7 @@ export function MahjongPage({
 
   return (
     <div className="min-h-screen flex flex-col">
-      <TopLoadingBar active={isBusy || isInitializing} />
+      <TopLoadingBar active={isBusy || isInitializing || pendingOps > 0} />
       <header className="theme-header backdrop-blur sticky top-0 z-20 shadow-md">
         <div className="mx-auto max-w-7xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -1000,7 +1326,7 @@ export function MahjongPage({
                     <button
                       type="button"
                       disabled={isBusy}
-                      onClick={() => void applyLocalOrCloudPatch({ action: 'deleteHand' })}
+                      onClick={() => void handleDeleteHand()}
                       className="theme-btn-secondary inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium cursor-pointer"
                     >
                       <Undo2 className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
@@ -1186,9 +1512,7 @@ export function MahjongPage({
                   setSeatNameDraft(found.name);
                 }}
                 onSwapPlayer={handleSwapPlayer}
-                onDeleteHand={(handId) =>
-                  void applyLocalOrCloudPatch({ action: 'deleteHand', handId })
-                }
+                onDeleteHand={(handId) => void handleDeleteHand(handId)}
               />
 
               <MahjongBenchPanel

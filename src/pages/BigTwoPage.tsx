@@ -2,15 +2,26 @@ import { Clock, Flag, HardDrive, Lock, LogIn, RotateCcw, Trash2, Undo2 } from 'l
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   CreateGameInput,
+  FriendsListResponse,
   GameAccessRole,
+  GameResponse,
   GameState,
   GameSummary,
+  GamesListResponse,
   PlayerSummary,
+  RoundCell,
+  RoundEntry,
   StorageBackend,
 } from '../../shared/types.ts';
-import { computePlayerSummary } from '../../shared/scoring.ts';
+import {
+  applyAmountSettlement,
+  computePlayerSummary,
+  getRoundCellEffective,
+  validateRoundEntries,
+} from '../../shared/scoring.ts';
 import { ApiError, api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
+import { getCached, isCacheFresh, patchCached, setCached } from '../lib/cache.ts';
 import {
   addLocalRound,
   createLocalGame,
@@ -93,23 +104,59 @@ export function BigTwoPage({
   const { lang, t } = useI18n();
   const [benchMinimized, setBenchMinimized] = useState<boolean>(() => getInitialBenchMinimized());
 
-  const [backend, setBackend] = useState<StorageBackend>('memory');
-  const [hostedGames, setHostedGames] = useState<GameSummary[]>([]);
-  const [savedGames, setSavedGames] = useState<GameSummary[]>([]);
-  const [localGames, setLocalGames] = useState<GameSummary[]>([]);
-  const [pendingFriendsCount, setPendingFriendsCount] = useState(0);
+  const resolvedInitialId = useMemo(() => {
+    if (initialGameId) return initialGameId;
+    try {
+      return new URLSearchParams(window.location.search).get('game');
+    } catch {
+      return null;
+    }
+  }, [initialGameId]);
 
-  const [game, setGame] = useState<GameState | null>(null);
-  const [role, setRole] = useState<GameAccessRole>('viewer');
-  const [isSaved, setIsSaved] = useState(false);
+  const initialListCache = user ? getCached<GamesListResponse>('games:list') : null;
+  const initialFriendsCache = user ? getCached<FriendsListResponse>('friends:list') : null;
+  const initialGameCache =
+    resolvedInitialId && !isLocalGameId(resolvedInitialId)
+      ? getCached<GameResponse>(`game:${resolvedInitialId}`)
+      : null;
+  const initialLocalGame =
+    resolvedInitialId && isLocalGameId(resolvedInitialId)
+      ? getLocalGame(resolvedInitialId)
+      : null;
+
+  const [backend, setBackend] = useState<StorageBackend>(
+    () => initialGameCache?.storageBackend ?? initialListCache?.storageBackend ?? 'memory',
+  );
+  const [hostedGames, setHostedGames] = useState<GameSummary[]>(
+    () => initialListCache?.hosted ?? [],
+  );
+  const [savedGames, setSavedGames] = useState<GameSummary[]>(() => initialListCache?.saved ?? []);
+  const [localGames, setLocalGames] = useState<GameSummary[]>(() => listLocalGames());
+  const [pendingFriendsCount, setPendingFriendsCount] = useState(
+    () => initialFriendsCache?.incoming.length ?? 0,
+  );
+
+  const [game, setGame] = useState<GameState | null>(
+    () => initialLocalGame ?? initialGameCache?.game ?? null,
+  );
+  const [role, setRole] = useState<GameAccessRole>(() =>
+    initialLocalGame ? 'host' : (initialGameCache?.role ?? 'viewer'),
+  );
+  const [isSaved, setIsSaved] = useState<boolean>(() =>
+    initialLocalGame ? false : (initialGameCache?.isSaved ?? false),
+  );
   const [activeInviteToken, setActiveInviteToken] = useState<string | null>(
     initialInviteToken ?? null,
   );
   const [accessDenied, setAccessDenied] = useState<string | null>(null);
   const [localNotFound, setLocalNotFound] = useState(false);
 
-  const [isInitializing, setIsInitializing] = useState(true);
+  const [isInitializing, setIsInitializing] = useState<boolean>(
+    () => !(initialLocalGame || initialGameCache?.game),
+  );
   const [isBusy, setIsBusy] = useState(false);
+  const [pendingOps, setPendingOps] = useState(0);
+  const mutationVersionRef = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -202,29 +249,67 @@ export function BigTwoPage({
     }, 2600);
   }, []);
 
-  const refreshLists = useCallback(async () => {
-    const local = listLocalGames();
-    setLocalGames(local);
-    try {
-      const res = await api.listGames();
-      setHostedGames(res.hosted);
-      setSavedGames(res.saved);
-      setBackend(res.storageBackend);
-      if (user) {
-        try {
-          const fr = await api.listFriends();
-          setPendingFriendsCount(fr.incoming.length);
-        } catch {
+  const syncHostedSummary = useCallback((updated: GameState) => {
+    if (isLocalGameId(updated.id)) return;
+    const summary: GameSummary = {
+      id: updated.id,
+      title: updated.title,
+      hostUserId: updated.hostUserId,
+      hostName: updated.hostName,
+      role: 'host',
+      status: updated.status,
+      startedAt: updated.startedAt,
+      endedAt: updated.endedAt,
+      playerNames: updated.players.map((p) => p.name),
+      totalPlayers: updated.players.length,
+      roundCount: updated.rounds.length,
+      rules: updated.rules,
+      updatedAt: updated.updatedAt,
+    };
+    setHostedGames((prev) => {
+      const idx = prev.findIndex((g) => g.id === updated.id);
+      if (idx === -1) return prev;
+      const next = [...prev];
+      next[idx] = summary;
+      return next.sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
+    });
+    patchCached<GamesListResponse>('games:list', (prev) => {
+      const idx = prev.hosted.findIndex((g) => g.id === updated.id);
+      if (idx === -1) return prev;
+      const nextHosted = [...prev.hosted];
+      nextHosted[idx] = summary;
+      nextHosted.sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
+      return { ...prev, hosted: nextHosted };
+    });
+  }, []);
+
+  const refreshLists = useCallback(
+    async (forceFriends = false) => {
+      const local = listLocalGames();
+      setLocalGames(local);
+      const shouldFetchFriends = Boolean(
+        user && (forceFriends || !isCacheFresh('friends:list', 30_000)),
+      );
+      try {
+        const [res, fr] = await Promise.all([
+          api.listGames(),
+          shouldFetchFriends ? api.listFriends().catch(() => null) : Promise.resolve(null),
+        ]);
+        setHostedGames(res.hosted);
+        setSavedGames(res.saved);
+        setBackend(res.storageBackend);
+        if (!user) {
           setPendingFriendsCount(0);
+        } else if (fr) {
+          setPendingFriendsCount(fr.incoming.length);
         }
-      } else {
-        setPendingFriendsCount(0);
+        return { ...res, local };
+      } catch {
+        return { hosted: [], saved: [], local, storageBackend: 'memory' as StorageBackend };
       }
-      return { ...res, local };
-    } catch {
-      return { hosted: [], saved: [], local, storageBackend: 'memory' as StorageBackend };
-    }
-  }, [user]);
+    },
+    [user],
+  );
 
   const loadGameById = useCallback(
     async (id: string, inviteToken?: string | null) => {
@@ -249,6 +334,21 @@ export function BigTwoPage({
         setConfirmEnd(false);
         setConfirmDelete(false);
         return;
+      }
+
+      const cached = getCached<GameResponse>(`game:${id}`);
+      if (cached) {
+        setGame(cached.game);
+        setRole(cached.role);
+        setIsSaved(cached.isSaved);
+        setBackend(cached.storageBackend);
+        const keepInvite = cached.role === 'host' ? null : (inviteToken ?? null);
+        setActiveInviteToken(keepInvite);
+        setBigTwoUrl(cached.game.id, keepInvite);
+        setSettleModalPlayerId(null);
+        setConfirmReset(false);
+        setConfirmEnd(false);
+        setConfirmDelete(false);
       }
 
       setIsBusy(true);
@@ -280,46 +380,58 @@ export function BigTwoPage({
   );
 
   useEffect(() => {
-    if (isAuthLoading) return;
     let active = true;
 
     async function init() {
-      setIsInitializing(true);
+      const urlGameId =
+        initialGameId ??
+        (() => {
+          try {
+            return new URLSearchParams(window.location.search).get('game');
+          } catch {
+            return null;
+          }
+        })();
+
+      if (urlGameId && isLocalGameId(urlGameId)) {
+        const localGame = getLocalGame(urlGameId);
+        if (localGame) {
+          setGame(localGame);
+          setRole('host');
+          setIsSaved(false);
+          setActiveInviteToken(null);
+          setBigTwoUrl(localGame.id, null);
+        } else {
+          setGame(null);
+          setLocalNotFound(true);
+        }
+        setIsInitializing(false);
+        void refreshLists();
+        return;
+      }
+
+      const hasInitialCachedGame = Boolean(
+        urlGameId && !isLocalGameId(urlGameId) && getCached<GameResponse>(`game:${urlGameId}`),
+      );
+      if (!hasInitialCachedGame) {
+        setIsInitializing(true);
+      }
       setAccessDenied(null);
       setLocalNotFound(false);
+
       try {
-        const lists = await refreshLists();
-        if (!active) return;
+        if (urlGameId && !isLocalGameId(urlGameId)) {
+          const [gameResResult] = await Promise.all([
+            api
+              .getGame(urlGameId, initialInviteToken)
+              .then((res) => ({ ok: true as const, res }))
+              .catch((err: unknown) => ({ ok: false as const, err })),
+            refreshLists(),
+          ]);
+          if (!active) return;
 
-        const urlGameId =
-          initialGameId ??
-          (() => {
-            try {
-              return new URLSearchParams(window.location.search).get('game');
-            } catch {
-              return null;
-            }
-          })();
-
-        if (urlGameId && isLocalGameId(urlGameId)) {
-          const localGame = getLocalGame(urlGameId);
-          if (localGame) {
-            setGame(localGame);
-            setRole('host');
-            setIsSaved(false);
-            setActiveInviteToken(null);
-            setBigTwoUrl(localGame.id, null);
-          } else {
-            setGame(null);
-            setLocalNotFound(true);
-          }
-          return;
-        }
-
-        if (initialGameId) {
-          try {
-            const res = await api.getGame(initialGameId, initialInviteToken);
-            if (!active) return;
+          if (gameResResult.ok) {
+            const res = gameResResult.res;
             setGame(res.game);
             setRole(res.role);
             setIsSaved(res.isSaved);
@@ -328,19 +440,38 @@ export function BigTwoPage({
             setActiveInviteToken(keepInvite);
             setBigTwoUrl(res.game.id, keepInvite);
             return;
-          } catch (err) {
-            if (!active) return;
-            if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-              setGame(null);
-              setAccessDenied(err.message);
-              return;
-            }
           }
+
+          const err = gameResResult.err;
+          if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+            setGame(null);
+            setAccessDenied(err.message);
+            return;
+          }
+          if (!hasInitialCachedGame) {
+            setError(err instanceof Error ? err.message : 'Failed to load game.');
+          }
+          return;
         }
+
+        if (isAuthLoading) return;
+
+        const lists = await refreshLists();
+        if (!active) return;
 
         if (user) {
           const first = lists.hosted[0] ?? lists.saved[0];
           if (first) {
+            const cachedFirst = getCached<GameResponse>(`game:${first.id}`);
+            if (cachedFirst) {
+              setGame(cachedFirst.game);
+              setRole(cachedFirst.role);
+              setIsSaved(cachedFirst.isSaved);
+              setBackend(cachedFirst.storageBackend);
+              setActiveInviteToken(null);
+              setBigTwoUrl(cachedFirst.game.id, null);
+              setIsInitializing(false);
+            }
             const res = await api.getGame(first.id);
             if (!active) return;
             setGame(res.game);
@@ -524,8 +655,8 @@ export function BigTwoPage({
     try {
       const res = await api.updateGame(game.id, { endSession: true });
       setGame(res.game);
+      syncHostedSummary(res.game);
       setConfirmEnd(false);
-      void refreshLists();
       showNotice(t.noticeSessionEnded);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to end session.');
@@ -552,7 +683,7 @@ export function BigTwoPage({
     try {
       const res = await api.updateGame(game.id, { reopenSession: true });
       setGame(res.game);
-      void refreshLists();
+      syncHostedSummary(res.game);
       showNotice(t.noticeSessionReopened);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to reopen session.');
@@ -579,20 +710,71 @@ export function BigTwoPage({
         return false;
       }
     }
-    setIsBusy(true);
-    try {
-      const res = await api.addRound(game.id, entries, tieBreak);
-      setGame(res.game);
-      setBackend(res.storageBackend);
-      void refreshLists();
-      triggerNukeIfNeeded(game, res.game, entries, tieBreak?.lastManLoserId);
-      return true;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to add round.');
+
+    const validationError = validateRoundEntries(entries, game.activePlayerIds);
+    if (validationError) {
+      setError(validationError);
       return false;
-    } finally {
-      setIsBusy(false);
     }
+
+    const prevGame = game;
+    const now = new Date().toISOString();
+    const roundEntries: Record<string, RoundCell> = {};
+    for (const playerId of prevGame.activePlayerIds) {
+      roundEntries[playerId] = { cards: entries[playerId], settledPoints: 0 };
+    }
+    const optimisticRound: RoundEntry = {
+      id: `opt_${Date.now()}`,
+      roundNumber: prevGame.rounds.length + 1,
+      entries: roundEntries,
+      ...(tieBreak?.lastManLoserId !== undefined ? { lastManLoserId: tieBreak.lastManLoserId } : {}),
+      ...(tieBreak?.tieBreakDraw !== undefined ? { tieBreakDraw: tieBreak.tieBreakDraw } : {}),
+      createdAt: now,
+    };
+    const optimisticGame: GameState = {
+      ...prevGame,
+      rounds: [...prevGame.rounds, optimisticRound],
+      updatedAt: now,
+    };
+
+    const version = ++mutationVersionRef.current;
+    setGame(optimisticGame);
+    syncHostedSummary(optimisticGame);
+    triggerNukeIfNeeded(prevGame, optimisticGame, entries, tieBreak?.lastManLoserId);
+    setPendingOps((n) => n + 1);
+
+    void api
+      .addRound(prevGame.id, entries, tieBreak)
+      .then((res) => {
+        setBackend(res.storageBackend);
+        syncHostedSummary(res.game);
+        if (mutationVersionRef.current === version) {
+          setGame(res.game);
+        }
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : 'Failed to add round.');
+        if (mutationVersionRef.current === version) {
+          setGame(prevGame);
+          syncHostedSummary(prevGame);
+          setCached(`game:${prevGame.id}`, {
+            game: prevGame,
+            role,
+            isSaved,
+            storageBackend: backend,
+          });
+        } else {
+          void api.getGame(prevGame.id, activeInviteToken).then((fresh) => {
+            setGame(fresh.game);
+            syncHostedSummary(fresh.game);
+          });
+        }
+      })
+      .finally(() => {
+        setPendingOps((n) => Math.max(0, n - 1));
+      });
+
+    return true;
   }
 
   async function handleUpdateRound(roundId: string, entries: Record<string, number>) {
@@ -613,7 +795,7 @@ export function BigTwoPage({
       const res = await api.updateRound(game.id, roundId, entries);
       setGame(res.game);
       setBackend(res.storageBackend);
-      void refreshLists();
+      syncHostedSummary(res.game);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update round.');
     } finally {
@@ -634,16 +816,44 @@ export function BigTwoPage({
       }
       return;
     }
-    setIsBusy(true);
+    if (game.rounds.length === 0) return;
+
+    const prevGame = game;
+    const filtered = roundId
+      ? prevGame.rounds.filter((r) => r.id !== roundId)
+      : prevGame.rounds.slice(0, -1);
+    const optimisticGame: GameState = {
+      ...prevGame,
+      rounds: filtered.map((r, idx) => ({ ...r, roundNumber: idx + 1 })),
+      updatedAt: new Date().toISOString(),
+    };
+
+    const version = ++mutationVersionRef.current;
+    setGame(optimisticGame);
+    syncHostedSummary(optimisticGame);
+    setPendingOps((n) => n + 1);
+
     try {
-      const res = await api.deleteRound(game.id, roundId);
-      setGame(res.game);
+      const res = await api.deleteRound(prevGame.id, roundId);
       setBackend(res.storageBackend);
-      void refreshLists();
+      syncHostedSummary(res.game);
+      if (mutationVersionRef.current === version) {
+        setGame(res.game);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete round.');
+      if (mutationVersionRef.current === version) {
+        setGame(prevGame);
+        syncHostedSummary(prevGame);
+        setCached(`game:${prevGame.id}`, {
+          game: prevGame,
+          role,
+          isSaved,
+          storageBackend: backend,
+        });
+      }
     } finally {
-      setIsBusy(false);
+      setPendingOps((n) => Math.max(0, n - 1));
     }
   }
 
@@ -665,7 +875,7 @@ export function BigTwoPage({
       const res = await api.updateGame(game.id, { renamePlayer: { playerId, name } });
       setGame(res.game);
       setBackend(res.storageBackend);
-      void refreshLists();
+      syncHostedSummary(res.game);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to rename player.');
     } finally {
@@ -689,18 +899,48 @@ export function BigTwoPage({
       }
       return;
     }
-    setIsBusy(true);
+
+    const seatIdx = game.activePlayerIds.indexOf(activePlayerId);
+    if (seatIdx === -1 || game.activePlayerIds.includes(benchPlayerId)) return;
+
+    const prevGame = game;
+    const nextActive = [...prevGame.activePlayerIds] as [string, string, string, string];
+    nextActive[seatIdx] = benchPlayerId;
+    const optimisticGame: GameState = {
+      ...prevGame,
+      activePlayerIds: nextActive,
+      updatedAt: new Date().toISOString(),
+    };
+    const outName = prevGame.players.find((p) => p.id === activePlayerId)?.name ?? '';
+    const inName = prevGame.players.find((p) => p.id === benchPlayerId)?.name ?? '';
+
+    const version = ++mutationVersionRef.current;
+    setGame(optimisticGame);
+    showNotice(t.noticeSwapped(inName, outName));
+    setPendingOps((n) => n + 1);
+
     try {
-      const res = await api.updateGame(game.id, { swapPlayer: { activePlayerId, benchPlayerId } });
-      setGame(res.game);
+      const res = await api.updateGame(prevGame.id, {
+        swapPlayer: { activePlayerId, benchPlayerId },
+      });
       setBackend(res.storageBackend);
-      const outName = game.players.find((p) => p.id === activePlayerId)?.name ?? '';
-      const inName = game.players.find((p) => p.id === benchPlayerId)?.name ?? '';
-      showNotice(t.noticeSwapped(inName, outName));
+      syncHostedSummary(res.game);
+      if (mutationVersionRef.current === version) {
+        setGame(res.game);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to swap players.');
+      if (mutationVersionRef.current === version) {
+        setGame(prevGame);
+        setCached(`game:${prevGame.id}`, {
+          game: prevGame,
+          role,
+          isSaved,
+          storageBackend: backend,
+        });
+      }
     } finally {
-      setIsBusy(false);
+      setPendingOps((n) => Math.max(0, n - 1));
     }
   }
 
@@ -723,7 +963,7 @@ export function BigTwoPage({
       const res = await api.updateGame(game.id, { addPlayer: { name } });
       setGame(res.game);
       setBackend(res.storageBackend);
-      void refreshLists();
+      syncHostedSummary(res.game);
       showNotice(t.noticeAdded(name));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to add player.');
@@ -748,20 +988,46 @@ export function BigTwoPage({
         return false;
       }
     }
-    setIsBusy(true);
-    try {
-      const res = await api.settle(game.id, { mode: 'amount', playerId, amount });
-      setGame(res.game);
-      setBackend(res.storageBackend);
-      const name = game.players.find((p) => p.id === playerId)?.name ?? '';
-      showNotice(t.noticeSettled(res.meta?.settledNow ?? 0, name));
-      return true;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to settle amount.');
-      return false;
-    } finally {
-      setIsBusy(false);
-    }
+
+    const prevGame = game;
+    const settled = applyAmountSettlement(prevGame.rounds, playerId, amount, prevGame.rules);
+    const optimisticGame: GameState = {
+      ...prevGame,
+      rounds: settled.rounds,
+      updatedAt: new Date().toISOString(),
+    };
+    const name = prevGame.players.find((p) => p.id === playerId)?.name ?? '';
+
+    const version = ++mutationVersionRef.current;
+    setGame(optimisticGame);
+    showNotice(t.noticeSettled(settled.settledNow, name));
+    setPendingOps((n) => n + 1);
+
+    void api
+      .settle(prevGame.id, { mode: 'amount', playerId, amount })
+      .then((res) => {
+        setBackend(res.storageBackend);
+        if (mutationVersionRef.current === version) {
+          setGame(res.game);
+        }
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : 'Failed to settle amount.');
+        if (mutationVersionRef.current === version) {
+          setGame(prevGame);
+          setCached(`game:${prevGame.id}`, {
+            game: prevGame,
+            role,
+            isSaved,
+            storageBackend: backend,
+          });
+        }
+      })
+      .finally(() => {
+        setPendingOps((n) => Math.max(0, n - 1));
+      });
+
+    return true;
   }
 
   async function handleSettleAllPlayer(playerId: string): Promise<boolean> {
@@ -780,20 +1046,47 @@ export function BigTwoPage({
         return false;
       }
     }
-    setIsBusy(true);
-    try {
-      const res = await api.settle(game.id, { mode: 'player_all', playerId });
-      setGame(res.game);
-      setBackend(res.storageBackend);
-      const name = game.players.find((p) => p.id === playerId)?.name ?? '';
-      showNotice(t.noticeSettledAll(res.meta?.settledNow ?? 0, name));
-      return true;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to settle player.');
-      return false;
-    } finally {
-      setIsBusy(false);
-    }
+
+    const prevGame = game;
+    const unpaid = computePlayerSummary(playerId, prevGame.rounds, prevGame.rules).unpaidTotal;
+    const settled = applyAmountSettlement(prevGame.rounds, playerId, unpaid, prevGame.rules);
+    const optimisticGame: GameState = {
+      ...prevGame,
+      rounds: settled.rounds,
+      updatedAt: new Date().toISOString(),
+    };
+    const name = prevGame.players.find((p) => p.id === playerId)?.name ?? '';
+
+    const version = ++mutationVersionRef.current;
+    setGame(optimisticGame);
+    showNotice(t.noticeSettledAll(settled.settledNow, name));
+    setPendingOps((n) => n + 1);
+
+    void api
+      .settle(prevGame.id, { mode: 'player_all', playerId })
+      .then((res) => {
+        setBackend(res.storageBackend);
+        if (mutationVersionRef.current === version) {
+          setGame(res.game);
+        }
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : 'Failed to settle player.');
+        if (mutationVersionRef.current === version) {
+          setGame(prevGame);
+          setCached(`game:${prevGame.id}`, {
+            game: prevGame,
+            role,
+            isSaved,
+            storageBackend: backend,
+          });
+        }
+      })
+      .finally(() => {
+        setPendingOps((n) => Math.max(0, n - 1));
+      });
+
+    return true;
   }
 
   async function handleToggleSingleCellSettle(roundId: string, playerId: string, settled: boolean) {
@@ -812,18 +1105,53 @@ export function BigTwoPage({
       }
       return;
     }
-    setIsBusy(true);
+
+    const prevGame = game;
+    const nextRounds = prevGame.rounds.map((r) => {
+      if (r.id !== roundId) return r;
+      const cell = r.entries[playerId];
+      if (!cell) return r;
+      const effective = getRoundCellEffective(r, playerId, prevGame.rules);
+      return {
+        ...r,
+        entries: {
+          ...r.entries,
+          [playerId]: { cards: cell.cards, settledPoints: settled ? effective : 0 },
+        },
+      };
+    });
+    const optimisticGame: GameState = {
+      ...prevGame,
+      rounds: nextRounds,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const version = ++mutationVersionRef.current;
+    setGame(optimisticGame);
+    setPendingOps((n) => n + 1);
+
     try {
-      const res = await api.settle(game.id, {
+      const res = await api.settle(prevGame.id, {
         mode: 'cells',
         changes: [{ roundId, playerId, settled }],
       });
-      setGame(res.game);
       setBackend(res.storageBackend);
+      if (mutationVersionRef.current === version) {
+        setGame(res.game);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update cell.');
+      if (mutationVersionRef.current === version) {
+        setGame(prevGame);
+        setCached(`game:${prevGame.id}`, {
+          game: prevGame,
+          role,
+          isSaved,
+          storageBackend: backend,
+        });
+      }
     } finally {
-      setIsBusy(false);
+      setPendingOps((n) => Math.max(0, n - 1));
     }
   }
 
@@ -848,9 +1176,9 @@ export function BigTwoPage({
       const res = await api.resetRounds(game.id);
       setGame(res.game);
       setBackend(res.storageBackend);
+      syncHostedSummary(res.game);
       setConfirmReset(false);
       setSettleModalPlayerId(null);
-      void refreshLists();
       showNotice(t.noticeCleared);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to reset rounds.');
@@ -898,7 +1226,7 @@ export function BigTwoPage({
 
   return (
     <div className="min-h-screen flex flex-col">
-      <TopLoadingBar active={isBusy || isInitializing} />
+      <TopLoadingBar active={isBusy || isInitializing || pendingOps > 0} />
       <HeaderBar
         game={game}
         role={role}

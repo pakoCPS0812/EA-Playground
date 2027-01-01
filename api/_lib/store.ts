@@ -1269,17 +1269,20 @@ class UpstashGameStore implements GameStore {
     if (!ids || ids.length === 0) return [];
 
     const users = await this.redis.mget<(StoredUser | null)[]>(...ids.map((id) => userKey(id)));
-    const results: AdminUserRecord[] = [];
-    for (const u of users) {
-      if (!u) continue;
-      const hostedGamesCount = await this.redis.zcard(userGamesKey(u.id));
-      results.push({
-        ...toAuthUser(u),
-        createdAt: u.createdAt,
-        hostedGamesCount,
-      });
+    const validUsers = users.filter((u): u is StoredUser => Boolean(u));
+    if (validUsers.length === 0) return [];
+
+    const countPipe = this.redis.pipeline();
+    for (const u of validUsers) {
+      countPipe.zcard(userGamesKey(u.id));
     }
-    return results;
+    const counts = await countPipe.exec<number[]>();
+
+    return validUsers.map((u, idx) => ({
+      ...toAuthUser(u),
+      createdAt: u.createdAt,
+      hostedGamesCount: Number(counts[idx] ?? 0),
+    }));
   }
 
   async adminResetPassword(targetUserId: string, newPassword: string): Promise<AdminUserRecord> {
@@ -1352,27 +1355,43 @@ class UpstashGameStore implements GameStore {
 
     const friendUsers = await this.fetchUsersByIds(friendIds ?? []);
     const friends: FriendProfile[] = [];
-    for (const fu of friendUsers) {
-      const gIds = await this.redis.zrange<string[]>(userGamesKey(fu.id), 0, MAX_GAMES_PER_LIST - 1, {
-        rev: true,
-      });
-      let activeCount = 0;
-      let totalCount = 0;
-      if (gIds && gIds.length > 0) {
-        const games = await this.redis.mget<(GameState | null)[]>(...gIds.map((id) => gameKey(id)));
-        for (const g of games) {
+    if (friendUsers.length > 0) {
+      const listPipe = this.redis.pipeline();
+      for (const fu of friendUsers) {
+        listPipe.zrange(userGamesKey(fu.id), 0, MAX_GAMES_PER_LIST - 1, { rev: true });
+      }
+      const perFriendIds = await listPipe.exec<Array<string[] | null>>();
+      const allUniqueIds = Array.from(
+        new Set(perFriendIds.flatMap((ids) => (Array.isArray(ids) ? ids : []))),
+      );
+      const gameMap = new Map<string, GameState>();
+      for (let i = 0; i < allUniqueIds.length; i += 200) {
+        const chunk = allUniqueIds.slice(i, i + 200);
+        const games = await this.redis.mget<(GameState | null)[]>(...chunk.map((id) => gameKey(id)));
+        for (let j = 0; j < chunk.length; j++) {
+          const g = games[j];
+          if (g) gameMap.set(chunk[j], g);
+        }
+      }
+      for (let idx = 0; idx < friendUsers.length; idx++) {
+        const fu = friendUsers[idx];
+        const gIds = Array.isArray(perFriendIds[idx]) ? perFriendIds[idx]! : [];
+        let activeCount = 0;
+        let totalCount = 0;
+        for (const gid of gIds) {
+          const g = gameMap.get(gid);
           if (!g) continue;
           totalCount += 1;
           if ((g.status ?? 'active') === 'active') activeCount += 1;
         }
+        friends.push({
+          id: fu.id,
+          username: fu.username,
+          displayName: fu.displayName,
+          activeGameCount: activeCount,
+          totalGameCount: totalCount,
+        });
       }
-      friends.push({
-        id: fu.id,
-        username: fu.username,
-        displayName: fu.displayName,
-        activeGameCount: activeCount,
-        totalGameCount: totalCount,
-      });
     }
 
     const [incoming, outgoing] = await Promise.all([
@@ -1482,13 +1501,15 @@ class UpstashGameStore implements GameStore {
 
   private async saveGame(game: GameState): Promise<GameState> {
     const normalized = normalizeGame(game);
-    await this.redis.set(gameKey(normalized.id), normalized, { ex: GAME_TTL_SECONDS });
+    const pipe = this.redis.pipeline();
+    pipe.set(gameKey(normalized.id), normalized, { ex: GAME_TTL_SECONDS });
     if (normalized.hostUserId) {
-      await this.redis.zadd(userGamesKey(normalized.hostUserId), {
+      pipe.zadd(userGamesKey(normalized.hostUserId), {
         score: Date.now(),
         member: normalized.id,
       });
     }
+    await pipe.exec();
     return normalized;
   }
 
@@ -1535,9 +1556,13 @@ class UpstashGameStore implements GameStore {
       return { game, role: 'host', isSaved: false };
     }
 
-    const savedScore = userId ? await this.redis.zscore(userSavedKey(userId), gameId) : null;
+    const [savedScore, isFriend] = userId
+      ? await Promise.all([
+          this.redis.zscore(userSavedKey(userId), gameId),
+          this.areFriends(userId, game.hostUserId),
+        ])
+      : [null, false];
     const isSaved = savedScore !== null && savedScore !== undefined;
-    const isFriend = userId ? await this.areFriends(userId, game.hostUserId) : false;
     const validInvite = inviteTokenMatches(game, inviteToken);
 
     if (validInvite || isSaved || isFriend) {
@@ -1632,9 +1657,11 @@ class UpstashGameStore implements GameStore {
     const existing = await this.getRawGame(id);
     if (!existing) return false;
     assertHost(existing, actorUserId);
-    const deleted = await this.redis.del(gameKey(id));
-    await this.redis.zrem(userGamesKey(existing.hostUserId), id);
-    return deleted > 0;
+    const pipe = this.redis.pipeline();
+    pipe.del(gameKey(id));
+    pipe.zrem(userGamesKey(existing.hostUserId), id);
+    const [deleted] = await pipe.exec<[number, number]>();
+    return Number(deleted) > 0;
   }
 }
 

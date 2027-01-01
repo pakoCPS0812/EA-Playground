@@ -50,9 +50,10 @@ export function MahjongScoreboardTable({
   const stats = computeMahjongStats(game);
   const transfers = computeMinTransfers(game.players, stats);
 
-  const seenHandIdsRef = useRef<{ gameId: string; ids: Set<string> }>({
+  const seenHandIdsRef = useRef<{ gameId: string; ids: Set<string>; count: number }>({
     gameId: game.id,
     ids: new Set(game.hands.map((h) => h.id)),
+    count: game.hands.length,
   });
   const [recentHandIds, setRecentHandIds] = useState<Set<string>>(() => new Set());
   const handTimerRef = useRef<number | null>(null);
@@ -73,17 +74,20 @@ export function MahjongScoreboardTable({
       seenHandIdsRef.current = {
         gameId: game.id,
         ids: new Set(game.hands.map((h) => h.id)),
+        count: game.hands.length,
       };
       setRecentHandIds(new Set());
       return;
     }
+    const grew = game.hands.length > seenHandIdsRef.current.count;
     const added: string[] = [];
     for (const h of game.hands) {
       if (!seenHandIdsRef.current.ids.has(h.id)) {
-        added.push(h.id);
+        if (grew) added.push(h.id);
         seenHandIdsRef.current.ids.add(h.id);
       }
     }
+    seenHandIdsRef.current.count = game.hands.length;
     if (added.length > 0) {
       setRecentHandIds((prev) => {
         const next = new Set(prev);

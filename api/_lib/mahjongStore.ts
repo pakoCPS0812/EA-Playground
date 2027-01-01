@@ -441,11 +441,13 @@ class UpstashMahjongStore implements MahjongStore {
   constructor(private readonly redis: Redis) {}
 
   private async saveGame(game: MahjongGameState): Promise<MahjongGameState> {
-    await this.redis.set(gameKey(game.id), game);
-    await this.redis.zadd(userGamesKey(game.hostUserId), {
+    const pipe = this.redis.pipeline();
+    pipe.set(gameKey(game.id), game);
+    pipe.zadd(userGamesKey(game.hostUserId), {
       score: Date.parse(game.updatedAt) || Date.now(),
       member: game.id,
     });
+    await pipe.exec();
     return game;
   }
 
@@ -482,15 +484,17 @@ class UpstashMahjongStore implements MahjongStore {
       return { game, role: 'host' as const, isSaved: false };
     }
     if (userId) {
-      const savedScore = await this.redis.zscore(userSavedKey(userId), id);
+      const [savedScore, isFriend] = await Promise.all([
+        this.redis.zscore(userSavedKey(userId), id),
+        getStore().store.areFriends(game.hostUserId, userId),
+      ]);
       if (savedScore !== null) {
         return { game: sanitizeForViewer(game, 'viewer'), role: 'viewer' as const, isSaved: true };
       }
-    }
-    if (inviteMatches(game, inviteToken)) {
-      return { game: sanitizeForViewer(game, 'viewer'), role: 'viewer' as const, isSaved: false };
-    }
-    if (userId && (await getStore().store.areFriends(game.hostUserId, userId))) {
+      if (inviteMatches(game, inviteToken) || isFriend) {
+        return { game: sanitizeForViewer(game, 'viewer'), role: 'viewer' as const, isSaved: false };
+      }
+    } else if (inviteMatches(game, inviteToken)) {
       return { game: sanitizeForViewer(game, 'viewer'), role: 'viewer' as const, isSaved: false };
     }
     throw new StoreError('Private table. Sign in or use an invite link.', userId ? 403 : 401);
@@ -528,9 +532,11 @@ class UpstashMahjongStore implements MahjongStore {
     const existing = await this.redis.get<MahjongGameState>(gameKey(id));
     if (!existing) return false;
     assertHost(existing, actorUserId);
-    const deleted = await this.redis.del(gameKey(id));
-    await this.redis.zrem(userGamesKey(existing.hostUserId), id);
-    return deleted > 0;
+    const pipe = this.redis.pipeline();
+    pipe.del(gameKey(id));
+    pipe.zrem(userGamesKey(existing.hostUserId), id);
+    const [deleted] = await pipe.exec<[number, number]>();
+    return Number(deleted) > 0;
   }
 }
 

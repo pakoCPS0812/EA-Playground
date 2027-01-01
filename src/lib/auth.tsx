@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import type { AuthUser } from '../../shared/types.ts';
+import type { AuthResponse, AuthUser } from '../../shared/types.ts';
 import { api } from './api.ts';
+import { clearUserCache, getCached, setCached } from './cache.ts';
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -18,13 +19,21 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [isAuthLoading, setIsAuthLoading] = useState(true);
+  const initialCached = getCached<AuthResponse>('auth:me');
+  const [user, setUser] = useState<AuthUser | null>(() => initialCached?.user ?? null);
+  const [isAuthLoading, setIsAuthLoading] = useState<boolean>(() => initialCached === null);
 
   const refreshAuth = useCallback(async (): Promise<AuthUser | null> => {
     try {
       const res = await api.authMe();
-      setUser(res.user);
+      setUser((prev) => {
+        if (!res.user && prev) {
+          clearUserCache(true);
+        } else if (res.user && prev && prev.id !== res.user.id) {
+          clearUserCache(false);
+        }
+        return res.user;
+      });
       return res.user;
     } catch {
       setUser(null);
@@ -40,6 +49,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (username: string, password: string): Promise<AuthUser> => {
     const res = await api.authLogin(username, password);
+    clearUserCache(false);
+    setCached('auth:me', res);
     setUser(res.user);
     return res.user!;
   }, []);
@@ -47,6 +58,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const register = useCallback(
     async (input: { username: string; displayName?: string; password: string }): Promise<AuthUser> => {
       const res = await api.authRegister(input);
+      clearUserCache(false);
+      setCached('auth:me', res);
       setUser(res.user);
       return res.user!;
     },
@@ -57,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api.authLogout();
     } finally {
+      clearUserCache(true);
       setUser(null);
     }
   }, []);

@@ -1,10 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { GameHub } from './components/GameHub.tsx';
-import { BigTwoPage } from './pages/BigTwoPage.tsx';
-import { MahjongPage } from './pages/MahjongPage.tsx';
-import { RecordsPage } from './pages/RecordsPage.tsx';
+import { RecordsLoadingSkeleton, TableLoadingSkeleton } from './components/LoadingSkeleton.tsx';
 import type { GameSlug } from './lib/gamesCatalog.ts';
+import {
+  loadBigTwoPage,
+  loadMahjongPage,
+  loadRecordsPage,
+  preloadRoute,
+} from './lib/preload.ts';
 import { applyTheme, getInitialTheme, type ThemeId } from './lib/themes.ts';
+
+const BigTwoPage = lazy(() => loadBigTwoPage().then((m) => ({ default: m.BigTwoPage })));
+const MahjongPage = lazy(() => loadMahjongPage().then((m) => ({ default: m.MahjongPage })));
+const RecordsPage = lazy(() => loadRecordsPage().then((m) => ({ default: m.RecordsPage })));
 
 type RouteState =
   | { page: 'hub' }
@@ -49,8 +57,27 @@ export function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  useEffect(() => {
+    const preloadAll = () => {
+      preloadRoute('big-two');
+      preloadRoute('mahjong');
+      preloadRoute('records');
+    };
+    const win = window as typeof window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(preloadAll, { timeout: 2500 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(preloadAll, 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   const openGame = useCallback((slug: GameSlug, gameId?: string) => {
     if (slug !== 'big-two' && slug !== 'mahjong') return;
+    preloadRoute(slug);
     const base = slug === 'mahjong' ? '/mahjong' : '/big-two';
     const nextUrl = gameId ? `${base}?game=${encodeURIComponent(gameId)}` : base;
     try {
@@ -71,6 +98,7 @@ export function App() {
   }, []);
 
   const openRecords = useCallback(() => {
+    preloadRoute('records');
     try {
       window.history.pushState({}, '', '/records');
     } catch {
@@ -79,33 +107,55 @@ export function App() {
     setRoute({ page: 'records' });
   }, []);
 
+  const tableFallback = (
+    <div className="min-h-screen">
+      <div className="mx-auto max-w-7xl px-2 sm:px-4 py-6">
+        <TableLoadingSkeleton />
+      </div>
+    </div>
+  );
+
+  const recordsFallback = (
+    <div className="min-h-screen">
+      <div className="mx-auto max-w-6xl px-3 sm:px-4 py-6">
+        <RecordsLoadingSkeleton />
+      </div>
+    </div>
+  );
+
   const content =
     route.page === 'records' ? (
-      <RecordsPage
-        theme={theme}
-        onChangeTheme={setTheme}
-        onBackToHub={backToHub}
-        onOpenGame={openGame}
-      />
+      <Suspense fallback={recordsFallback}>
+        <RecordsPage
+          theme={theme}
+          onChangeTheme={setTheme}
+          onBackToHub={backToHub}
+          onOpenGame={openGame}
+        />
+      </Suspense>
     ) : route.page === 'big-two' ? (
-      <BigTwoPage
-        theme={theme}
-        initialGameId={route.gameId}
-        initialInviteToken={route.inviteToken}
-        onChangeTheme={setTheme}
-        onBackToHub={backToHub}
-        onOpenRecords={openRecords}
-      />
+      <Suspense fallback={tableFallback}>
+        <BigTwoPage
+          theme={theme}
+          initialGameId={route.gameId}
+          initialInviteToken={route.inviteToken}
+          onChangeTheme={setTheme}
+          onBackToHub={backToHub}
+          onOpenRecords={openRecords}
+        />
+      </Suspense>
     ) : route.page === 'mahjong' ? (
-      <MahjongPage
-        theme={theme}
-        initialGameId={route.gameId}
-        initialInviteToken={route.inviteToken}
-        onChangeTheme={setTheme}
-        onBackToHub={backToHub}
-        onOpenRecords={openRecords}
-        onOpenBigTwoGame={(id) => openGame('big-two', id)}
-      />
+      <Suspense fallback={tableFallback}>
+        <MahjongPage
+          theme={theme}
+          initialGameId={route.gameId}
+          initialInviteToken={route.inviteToken}
+          onChangeTheme={setTheme}
+          onBackToHub={backToHub}
+          onOpenRecords={openRecords}
+          onOpenBigTwoGame={(id) => openGame('big-two', id)}
+        />
+      </Suspense>
     ) : (
       <GameHub
         theme={theme}

@@ -19,19 +19,26 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { MahjongGameSummary } from '../../shared/mahjong.ts';
-import type { GameSummary, StorageBackend } from '../../shared/types.ts';
+import type { MahjongGameSummary, MahjongListResponse } from '../../shared/mahjong.ts';
+import type {
+  FriendsListResponse,
+  GamesListResponse,
+  GameSummary,
+  StorageBackend,
+} from '../../shared/types.ts';
 import { AdminModal } from '../components/AdminModal.tsx';
 import { AuthModal } from '../components/AuthModal.tsx';
 import { FriendsModal } from '../components/FriendsModal.tsx';
 import { RecordsLoadingSkeleton, TopLoadingBar } from '../components/LoadingSkeleton.tsx';
 import { ThemePicker } from '../components/ThemePicker.tsx';
-import { api } from '../lib/api.ts';
+import { api, prefetchGame } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
+import { getCached, isCacheFresh, patchCached } from '../lib/cache.ts';
 import type { GameSlug } from '../lib/gamesCatalog.ts';
 import { useI18n } from '../lib/i18n.tsx';
 import { deleteLocalGame, listLocalGames } from '../lib/localGames.ts';
 import { deleteLocalMahjongGame, listLocalMahjongGames } from '../lib/localMahjong.ts';
+import { preloadRoute } from '../lib/preload.ts';
 import {
   buildUnifiedRecords,
   computeRecordStats,
@@ -71,16 +78,30 @@ export function RecordsPage({
   const { user, isAuthLoading, logout } = useAuth();
   const { lang, setLang, t } = useI18n();
 
-  const [backend, setBackend] = useState<StorageBackend>('memory');
-  const [hostedBigTwo, setHostedBigTwo] = useState<GameSummary[]>([]);
-  const [savedBigTwo, setSavedBigTwo] = useState<GameSummary[]>([]);
-  const [localBigTwo, setLocalBigTwo] = useState<GameSummary[]>([]);
-  const [hostedMahjong, setHostedMahjong] = useState<MahjongGameSummary[]>([]);
-  const [savedMahjong, setSavedMahjong] = useState<MahjongGameSummary[]>([]);
-  const [localMahjong, setLocalMahjong] = useState<MahjongGameSummary[]>([]);
-  const [pendingFriendsCount, setPendingFriendsCount] = useState(0);
+  const initialBt = user ? getCached<GamesListResponse>('games:list') : null;
+  const initialMj = user ? getCached<MahjongListResponse>('mahjong:list') : null;
+  const initialFriends = user ? getCached<FriendsListResponse>('friends:list') : null;
 
-  const [isLoading, setIsLoading] = useState(true);
+  const [backend, setBackend] = useState<StorageBackend>(
+    () => initialBt?.storageBackend ?? initialMj?.storageBackend ?? 'memory',
+  );
+  const [hostedBigTwo, setHostedBigTwo] = useState<GameSummary[]>(() => initialBt?.hosted ?? []);
+  const [savedBigTwo, setSavedBigTwo] = useState<GameSummary[]>(() => initialBt?.saved ?? []);
+  const [localBigTwo, setLocalBigTwo] = useState<GameSummary[]>(() => listLocalGames());
+  const [hostedMahjong, setHostedMahjong] = useState<MahjongGameSummary[]>(
+    () => initialMj?.hosted ?? [],
+  );
+  const [savedMahjong, setSavedMahjong] = useState<MahjongGameSummary[]>(
+    () => initialMj?.saved ?? [],
+  );
+  const [localMahjong, setLocalMahjong] = useState<MahjongGameSummary[]>(() =>
+    listLocalMahjongGames(),
+  );
+  const [pendingFriendsCount, setPendingFriendsCount] = useState(
+    () => initialFriends?.incoming.length ?? 0,
+  );
+
+  const [isLoading, setIsLoading] = useState(() => Boolean(user && !initialBt && !initialMj));
   const [isMutating, setIsMutating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -117,22 +138,22 @@ export function RecordsPage({
     setIsLoading(true);
     setError(null);
     loadLocal();
+    const shouldFetchFriends = Boolean(user && !isCacheFresh('friends:list', 30_000));
     try {
-      const [btRes, mjRes] = await Promise.all([api.listGames(), api.mahjongList()]);
+      const [btRes, mjRes, frRes] = await Promise.all([
+        api.listGames(),
+        api.mahjongList(),
+        shouldFetchFriends ? api.listFriends().catch(() => null) : Promise.resolve(null),
+      ]);
       setHostedBigTwo(btRes.hosted);
       setSavedBigTwo(btRes.saved);
       setHostedMahjong(mjRes.hosted);
       setSavedMahjong(mjRes.saved);
       setBackend(btRes.storageBackend);
-      if (user) {
-        try {
-          const fr = await api.listFriends();
-          setPendingFriendsCount(fr.incoming.length);
-        } catch {
-          setPendingFriendsCount(0);
-        }
-      } else {
+      if (!user) {
         setPendingFriendsCount(0);
+      } else if (frRes) {
+        setPendingFriendsCount(frRes.incoming.length);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load records.');
@@ -199,6 +220,17 @@ export function RecordsPage({
     setHostedMahjong((prev) => prev.filter((item) => !removedKeys.has(`hosted:mahjong:${item.id}`)));
     setSavedMahjong((prev) => prev.filter((item) => !removedKeys.has(`saved:mahjong:${item.id}`)));
     setLocalMahjong((prev) => prev.filter((item) => !removedKeys.has(`local:mahjong:${item.id}`)));
+
+    patchCached<GamesListResponse>('games:list', (prev) => ({
+      ...prev,
+      hosted: prev.hosted.filter((item) => !removedKeys.has(`hosted:big-two:${item.id}`)),
+      saved: prev.saved.filter((item) => !removedKeys.has(`saved:big-two:${item.id}`)),
+    }));
+    patchCached<MahjongListResponse>('mahjong:list', (prev) => ({
+      ...prev,
+      hosted: prev.hosted.filter((item) => !removedKeys.has(`hosted:mahjong:${item.id}`)),
+      saved: prev.saved.filter((item) => !removedKeys.has(`saved:mahjong:${item.id}`)),
+    }));
   }
 
   function toggleSelect(key: string) {
@@ -833,6 +865,14 @@ export function RecordsPage({
                   onClick={() => {
                     if (manageMode) toggleSelect(record.key);
                     else onOpenGame(slug, item.id);
+                  }}
+                  onPointerEnter={() => {
+                    preloadRoute(slug);
+                    if (recScope !== 'local') prefetchGame(slug, item.id);
+                  }}
+                  onFocus={() => {
+                    preloadRoute(slug);
+                    if (recScope !== 'local') prefetchGame(slug, item.id);
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {

@@ -16,6 +16,7 @@ import type {
   MahjongListResponse,
   MahjongPatchInput,
 } from '../../shared/mahjong.ts';
+import { dedupeInFlight, isCacheFresh, removeCached, setCached } from './cache.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -49,7 +50,11 @@ export const api = {
 
   // Auth
   authMe(): Promise<AuthResponse> {
-    return requestJson<AuthResponse>('/api/auth/me');
+    return dedupeInFlight('auth:me', async () => {
+      const res = await requestJson<AuthResponse>('/api/auth/me');
+      setCached('auth:me', res);
+      return res;
+    });
   },
 
   authLogin(username: string, password: string): Promise<AuthResponse> {
@@ -76,7 +81,11 @@ export const api = {
 
   // Friends
   listFriends(): Promise<FriendsListResponse> {
-    return requestJson<FriendsListResponse>('/api/friends');
+    return dedupeInFlight('friends:list', async () => {
+      const res = await requestJson<FriendsListResponse>('/api/friends');
+      setCached('friends:list', res);
+      return res;
+    });
   },
 
   getFriendGames(userId: string): Promise<FriendGamesResponse> {
@@ -129,59 +138,82 @@ export const api = {
 
   // Games
   listGames(): Promise<GamesListResponse> {
-    return requestJson<GamesListResponse>('/api/games');
+    return dedupeInFlight('games:list', async () => {
+      const res = await requestJson<GamesListResponse>('/api/games');
+      setCached('games:list', res);
+      return res;
+    });
   },
 
   getGame(id: string, inviteToken?: string | null): Promise<GameResponse> {
     const query = inviteToken ? `?invite=${encodeURIComponent(inviteToken)}` : '';
-    return requestJson<GameResponse>(`/api/games/${encodeURIComponent(id)}${query}`);
+    const dedupeKey = inviteToken ? `game:${id}:inv:${inviteToken}` : `game:${id}`;
+    return dedupeInFlight(dedupeKey, async () => {
+      const res = await requestJson<GameResponse>(`/api/games/${encodeURIComponent(id)}${query}`);
+      setCached(`game:${id}`, res);
+      return res;
+    });
   },
 
-  createGame(input: CreateGameInput): Promise<GameResponse> {
-    return requestJson<GameResponse>('/api/games', {
+  async createGame(input: CreateGameInput): Promise<GameResponse> {
+    const res = await requestJson<GameResponse>('/api/games', {
       method: 'POST',
       body: JSON.stringify(input),
     });
+    setCached(`game:${res.game.id}`, res);
+    return res;
   },
 
-  saveGame(id: string, inviteToken?: string | null): Promise<GameResponse> {
-    return requestJson<GameResponse>(`/api/games/${encodeURIComponent(id)}/save`, {
+  async saveGame(id: string, inviteToken?: string | null): Promise<GameResponse> {
+    const res = await requestJson<GameResponse>(`/api/games/${encodeURIComponent(id)}/save`, {
       method: 'POST',
       body: JSON.stringify({ inviteToken: inviteToken ?? null }),
     });
+    setCached(`game:${id}`, res);
+    return res;
   },
 
-  unsaveGame(id: string): Promise<{ ok: true; isSaved: false }> {
-    return requestJson<{ ok: true; isSaved: false }>(`/api/games/${encodeURIComponent(id)}/save`, {
-      method: 'DELETE',
-    });
+  async unsaveGame(id: string): Promise<{ ok: true; isSaved: false }> {
+    const res = await requestJson<{ ok: true; isSaved: false }>(
+      `/api/games/${encodeURIComponent(id)}/save`,
+      { method: 'DELETE' },
+    );
+    return res;
   },
 
-  updateGame(id: string, patch: UpdateGameInput): Promise<GameResponse> {
-    return requestJson<GameResponse>(`/api/games/${encodeURIComponent(id)}`, {
+  async updateGame(id: string, patch: UpdateGameInput): Promise<GameResponse> {
+    const res = await requestJson<GameResponse>(`/api/games/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify(patch),
     });
+    setCached(`game:${id}`, res);
+    return res;
   },
 
-  resetRounds(id: string): Promise<GameResponse> {
-    return requestJson<GameResponse>(`/api/games/${encodeURIComponent(id)}?mode=reset`, {
-      method: 'DELETE',
-    });
+  async resetRounds(id: string): Promise<GameResponse> {
+    const res = await requestJson<GameResponse>(
+      `/api/games/${encodeURIComponent(id)}?mode=reset`,
+      { method: 'DELETE' },
+    );
+    setCached(`game:${id}`, res);
+    return res;
   },
 
-  deleteGame(id: string): Promise<{ ok: true; deletedId: string }> {
-    return requestJson<{ ok: true; deletedId: string }>(`/api/games/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    });
+  async deleteGame(id: string): Promise<{ ok: true; deletedId: string }> {
+    const res = await requestJson<{ ok: true; deletedId: string }>(
+      `/api/games/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    );
+    removeCached(`game:${id}`);
+    return res;
   },
 
-  addRound(
+  async addRound(
     id: string,
     entries: Record<string, number>,
     tieBreak?: { lastManLoserId?: string | null; tieBreakDraw?: Record<string, string> | null },
   ): Promise<GameResponse> {
-    return requestJson<GameResponse>(`/api/games/${encodeURIComponent(id)}/rounds`, {
+    const res = await requestJson<GameResponse>(`/api/games/${encodeURIComponent(id)}/rounds`, {
       method: 'POST',
       body: JSON.stringify({
         entries,
@@ -189,15 +221,17 @@ export const api = {
         ...(tieBreak?.tieBreakDraw !== undefined ? { tieBreakDraw: tieBreak.tieBreakDraw } : {}),
       }),
     });
+    setCached(`game:${id}`, res);
+    return res;
   },
 
-  updateRound(
+  async updateRound(
     id: string,
     roundId: string,
     entries: Record<string, number>,
     tieBreak?: { lastManLoserId?: string | null; tieBreakDraw?: Record<string, string> | null },
   ): Promise<GameResponse> {
-    return requestJson<GameResponse>(`/api/games/${encodeURIComponent(id)}/rounds`, {
+    const res = await requestJson<GameResponse>(`/api/games/${encodeURIComponent(id)}/rounds`, {
       method: 'PATCH',
       body: JSON.stringify({
         roundId,
@@ -206,54 +240,90 @@ export const api = {
         ...(tieBreak?.tieBreakDraw !== undefined ? { tieBreakDraw: tieBreak.tieBreakDraw } : {}),
       }),
     });
+    setCached(`game:${id}`, res);
+    return res;
   },
 
-  deleteRound(id: string, roundId?: string): Promise<GameResponse> {
+  async deleteRound(id: string, roundId?: string): Promise<GameResponse> {
     const query = roundId ? `?roundId=${encodeURIComponent(roundId)}` : '';
-    return requestJson<GameResponse>(`/api/games/${encodeURIComponent(id)}/rounds${query}`, {
-      method: 'DELETE',
-    });
+    const res = await requestJson<GameResponse>(
+      `/api/games/${encodeURIComponent(id)}/rounds${query}`,
+      { method: 'DELETE' },
+    );
+    setCached(`game:${id}`, res);
+    return res;
   },
 
-  settle(id: string, payload: SettleRequest): Promise<GameResponse> {
-    return requestJson<GameResponse>(`/api/games/${encodeURIComponent(id)}/settle`, {
+  async settle(id: string, payload: SettleRequest): Promise<GameResponse> {
+    const res = await requestJson<GameResponse>(`/api/games/${encodeURIComponent(id)}/settle`, {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+    setCached(`game:${id}`, res);
+    return res;
   },
 
   // Mahjong
   mahjongList(): Promise<MahjongListResponse> {
-    return requestJson<MahjongListResponse>('/api/mahjong');
+    return dedupeInFlight('mahjong:list', async () => {
+      const res = await requestJson<MahjongListResponse>('/api/mahjong');
+      setCached('mahjong:list', res);
+      return res;
+    });
   },
 
   mahjongGet(id: string, inviteToken?: string | null): Promise<MahjongGameResponse> {
     const params = new URLSearchParams({ id });
     if (inviteToken) params.set('invite', inviteToken);
-    return requestJson<MahjongGameResponse>(`/api/mahjong?${params.toString()}`);
+    const dedupeKey = inviteToken ? `mahjong:${id}:inv:${inviteToken}` : `mahjong:${id}`;
+    return dedupeInFlight(dedupeKey, async () => {
+      const res = await requestJson<MahjongGameResponse>(`/api/mahjong?${params.toString()}`);
+      setCached(`mahjong:${id}`, res);
+      return res;
+    });
   },
 
-  mahjongCreate(input: CreateMahjongInput): Promise<MahjongGameResponse> {
-    return requestJson<MahjongGameResponse>('/api/mahjong', {
+  async mahjongCreate(input: CreateMahjongInput): Promise<MahjongGameResponse> {
+    const res = await requestJson<MahjongGameResponse>('/api/mahjong', {
       method: 'POST',
       body: JSON.stringify(input),
     });
+    setCached(`mahjong:${res.game.id}`, res);
+    return res;
   },
 
-  mahjongPatch(
+  async mahjongPatch(
     id: string,
     patch: MahjongPatchInput,
   ): Promise<MahjongGameResponse | { ok: true; isSaved: false; storageBackend: string }> {
-    return requestJson(`/api/mahjong?id=${encodeURIComponent(id)}`, {
+    const res = await requestJson<
+      MahjongGameResponse | { ok: true; isSaved: false; storageBackend: string }
+    >(`/api/mahjong?id=${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify(patch),
     });
+    if ('game' in res) {
+      setCached(`mahjong:${id}`, res);
+    }
+    return res;
   },
 
-  mahjongDelete(id: string): Promise<{ ok: true; deletedId: string }> {
-    return requestJson<{ ok: true; deletedId: string }>(
+  async mahjongDelete(id: string): Promise<{ ok: true; deletedId: string }> {
+    const res = await requestJson<{ ok: true; deletedId: string }>(
       `/api/mahjong?id=${encodeURIComponent(id)}`,
       { method: 'DELETE' },
     );
+    removeCached(`mahjong:${id}`);
+    return res;
   },
 };
+
+export function prefetchGame(slug: 'big-two' | 'mahjong', id: string): void {
+  if (!id || id.startsWith('local_')) return;
+  const cacheKey = slug === 'mahjong' ? `mahjong:${id}` : `game:${id}`;
+  if (isCacheFresh(cacheKey, 15_000)) return;
+  const promise = slug === 'mahjong' ? api.mahjongGet(id) : api.getGame(id);
+  void promise.catch(() => {
+    // Best-effort prefetch; ignore network or permission errors.
+  });
+}

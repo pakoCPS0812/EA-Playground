@@ -58,9 +58,10 @@ export function ScoreboardTable({
   const [editingRoundValues, setEditingRoundValues] = useState<Record<string, string>>({});
   const [showAllRounds, setShowAllRounds] = useState(false);
 
-  const seenRoundIdsRef = useRef<{ gameId: string; ids: Set<string> }>({
+  const seenRoundIdsRef = useRef<{ gameId: string; ids: Set<string>; count: number }>({
     gameId: game.id,
     ids: new Set(game.rounds.map((r) => r.id)),
+    count: game.rounds.length,
   });
   const [recentRoundIds, setRecentRoundIds] = useState<Set<string>>(() => new Set());
   const roundTimerRef = useRef<number | null>(null);
@@ -85,17 +86,20 @@ export function ScoreboardTable({
       seenRoundIdsRef.current = {
         gameId: game.id,
         ids: new Set(game.rounds.map((r) => r.id)),
+        count: game.rounds.length,
       };
       setRecentRoundIds(new Set());
       return;
     }
+    const grew = game.rounds.length > seenRoundIdsRef.current.count;
     const added: string[] = [];
     for (const r of game.rounds) {
       if (!seenRoundIdsRef.current.ids.has(r.id)) {
-        added.push(r.id);
+        if (grew) added.push(r.id);
         seenRoundIdsRef.current.ids.add(r.id);
       }
     }
+    seenRoundIdsRef.current.count = game.rounds.length;
     if (added.length > 0) {
       setRecentRoundIds((prev) => {
         const next = new Set(prev);
