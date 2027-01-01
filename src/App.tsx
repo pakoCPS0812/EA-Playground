@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { GameHub } from './components/GameHub.tsx';
 import { BigTwoPage } from './pages/BigTwoPage.tsx';
+import { MahjongPage } from './pages/MahjongPage.tsx';
 import type { GameSlug } from './lib/gamesCatalog.ts';
 import { applyTheme, getInitialTheme, type ThemeId } from './lib/themes.ts';
 
 type RouteState =
   | { page: 'hub' }
-  | { page: 'big-two'; gameId: string | null; inviteToken: string | null };
+  | { page: 'big-two'; gameId: string | null; inviteToken: string | null }
+  | { page: 'mahjong'; gameId: string | null; inviteToken: string | null };
 
 function parseRoute(): RouteState {
   try {
@@ -14,6 +16,9 @@ function parseRoute(): RouteState {
     const params = new URLSearchParams(window.location.search);
     const gameId = params.get('game');
     const inviteToken = params.get('invite');
+    if (pathname.startsWith('/mahjong')) {
+      return { page: 'mahjong', gameId, inviteToken };
+    }
     if (pathname.startsWith('/big-two') || gameId) {
       return { page: 'big-two', gameId, inviteToken };
     }
@@ -40,14 +45,15 @@ export function App() {
   }, []);
 
   const openGame = useCallback((slug: GameSlug, gameId?: string) => {
-    if (slug !== 'big-two') return;
-    const nextUrl = gameId ? `/big-two?game=${encodeURIComponent(gameId)}` : '/big-two';
+    if (slug !== 'big-two' && slug !== 'mahjong') return;
+    const base = slug === 'mahjong' ? '/mahjong' : '/big-two';
+    const nextUrl = gameId ? `${base}?game=${encodeURIComponent(gameId)}` : base;
     try {
       window.history.pushState({}, '', nextUrl);
     } catch {
       // Ignore history API restrictions.
     }
-    setRoute({ page: 'big-two', gameId: gameId ?? null, inviteToken: null });
+    setRoute({ page: slug, gameId: gameId ?? null, inviteToken: null });
   }, []);
 
   const backToHub = useCallback(() => {
@@ -67,6 +73,19 @@ export function App() {
         initialInviteToken={route.inviteToken}
         onChangeTheme={setTheme}
         onBackToHub={backToHub}
+      />
+    );
+  }
+
+  if (route.page === 'mahjong') {
+    return (
+      <MahjongPage
+        theme={theme}
+        initialGameId={route.gameId}
+        initialInviteToken={route.inviteToken}
+        onChangeTheme={setTheme}
+        onBackToHub={backToHub}
+        onOpenBigTwoGame={(id) => openGame('big-two', id)}
       />
     );
   }

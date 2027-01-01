@@ -18,7 +18,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
   },
   {
     slug: 'mahjong',
-    available: false,
+    available: true,
     cardRank: '發',
     cardSuit: '♣',
     isRed: false,

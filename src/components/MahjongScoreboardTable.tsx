@@ -1,0 +1,431 @@
+import { ArrowRight, ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  WIND_LABEL_EN,
+  WIND_LABEL_ZH,
+  WIND_ORDER,
+  computeMahjongStats,
+  computeMinTransfers,
+  type MahjongGameState,
+  type MahjongHand,
+} from '../../shared/mahjong.ts';
+import { useI18n } from '../lib/i18n.tsx';
+
+const MAX_VISIBLE_HANDS = 10;
+
+interface MahjongScoreboardTableProps {
+  game: MahjongGameState;
+  readOnly: boolean;
+  handsLocked: boolean;
+  isBusy: boolean;
+  onOpenAddHand: () => void;
+  onClickSeat: (seatIndex: 0 | 1 | 2 | 3) => void;
+  onDeleteHand: (handId: string) => void;
+}
+
+export function MahjongScoreboardTable({
+  game,
+  readOnly,
+  handsLocked,
+  isBusy,
+  onOpenAddHand,
+  onClickSeat,
+  onDeleteHand,
+}: MahjongScoreboardTableProps) {
+  const { lang, t } = useI18n();
+  const [showAll, setShowAll] = useState(false);
+
+  useEffect(() => {
+    setShowAll(false);
+  }, [game.id]);
+
+  const stats = computeMahjongStats(game);
+  const transfers = computeMinTransfers(game.players, stats);
+  const hasOverflow = game.hands.length > MAX_VISIBLE_HANDS;
+  const hiddenCount = hasOverflow && !showAll ? game.hands.length - MAX_VISIBLE_HANDS : 0;
+  const visibleHands = hasOverflow && !showAll ? game.hands.slice(-MAX_VISIBLE_HANDS) : game.hands;
+
+  const canEdit = !readOnly && !handsLocked;
+  const windLabel = (wind: (typeof WIND_ORDER)[number]) =>
+    lang === 'zh' ? WIND_LABEL_ZH[wind] : WIND_LABEL_EN[wind];
+
+  function renderHandBadge(hand: MahjongHand) {
+    if (hand.winType === 'draw') {
+      return <span style={{ color: 'var(--text-muted)' }}>{t.mj.drawHandShort}</span>;
+    }
+    if (hand.winType === 'false_win') {
+      return (
+        <span className="font-bold" style={{ color: 'var(--suit-red)' }}>
+          {t.mj.falseWinShort}
+        </span>
+      );
+    }
+    const shortType =
+      hand.winType === 'self_draw'
+        ? lang === 'zh'
+          ? '摸'
+          : 'SD'
+        : hand.winType === 'bao_self_draw'
+          ? lang === 'zh'
+            ? '包'
+            : 'Bao'
+          : lang === 'zh'
+            ? '銃'
+            : 'D';
+    const isLimit = hand.fan >= game.rules.maxFan;
+    return (
+      <span
+        className={`rounded px-1 text-[8px] sm:text-[9px] font-bold leading-tight ${
+          isLimit ? 'theme-pill-triple' : ''
+        }`}
+        style={
+          isLimit
+            ? undefined
+            : {
+                background: 'var(--accent-soft)',
+                color: 'var(--accent)',
+              }
+        }
+      >
+        {shortType} {hand.fan}
+        {lang === 'zh' ? '番' : 'F'}
+      </span>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="theme-panel overflow-hidden">
+        <div className="overflow-x-hidden sm:overflow-x-auto">
+          <table className="w-full table-fixed sm:table-auto border-collapse">
+            <thead>
+              <tr
+                style={{
+                  background: 'var(--surface-footer)',
+                  borderBottom: '1px solid var(--border-panel)',
+                }}
+              >
+                <th
+                  className="w-12 sm:w-20 px-0.5 sm:px-2 py-2 sm:py-3 text-center text-[10px] sm:text-[11px] font-semibold"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  #
+                </th>
+                {game.players.map((p) => {
+                  const isDealer = game.dealerSeat === p.seatIndex;
+                  const wind = windLabel(WIND_ORDER[p.seatIndex]);
+                  return (
+                    <th key={p.id} className="px-0.5 sm:px-3 py-2 sm:py-3 text-center align-top">
+                      <div className="flex flex-col items-center gap-0.5 min-w-0">
+                        {!readOnly ? (
+                          <button
+                            type="button"
+                            onClick={() => onClickSeat(p.seatIndex)}
+                            className="inline-flex items-center justify-center gap-1 rounded-lg px-0.5 sm:px-2 py-0.5 max-w-full cursor-pointer hover:opacity-85"
+                          >
+                            <span
+                              className="text-[11px] sm:text-xs font-black shrink-0"
+                              style={{ color: 'var(--accent)' }}
+                            >
+                              {wind}
+                            </span>
+                            <span
+                              className="text-xs sm:text-sm font-bold truncate"
+                              style={{ color: 'var(--text-primary)' }}
+                            >
+                              {p.name}
+                            </span>
+                          </button>
+                        ) : (
+                          <div className="inline-flex items-center justify-center gap-1 px-0.5 sm:px-2 py-0.5 max-w-full">
+                            <span
+                              className="text-[11px] sm:text-xs font-black shrink-0"
+                              style={{ color: 'var(--accent)' }}
+                            >
+                              {wind}
+                            </span>
+                            <span
+                              className="text-xs sm:text-sm font-bold truncate"
+                              style={{ color: 'var(--text-primary)' }}
+                            >
+                              {p.name}
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-center gap-1 min-h-[16px]">
+                          {isDealer && (
+                            <span
+                              className="rounded-full px-1.5 text-[9px] font-black leading-tight"
+                              style={{
+                                background: 'var(--cta-bg)',
+                                color: 'var(--cta-text)',
+                              }}
+                            >
+                              {t.mj.dealerTag}
+                              {game.dealerStreak > 0 ? ` ${t.mj.streakTag(game.dealerStreak)}` : ''}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </th>
+                  );
+                })}
+                {canEdit && (
+                  <th
+                    className="w-8 sm:w-12 px-0.5 sm:px-2 py-2 sm:py-3 text-center text-[10px]"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    <span className="sr-only">{t.actions}</span>
+                  </th>
+                )}
+              </tr>
+            </thead>
+
+            <tbody>
+              {hasOverflow && (
+                <tr style={{ borderTop: '1px solid var(--border-subtle)' }}>
+                  <td colSpan={canEdit ? 6 : 5} className="px-2 py-1.5 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setShowAll((prev) => !prev)}
+                      className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold cursor-pointer"
+                      style={{
+                        background: 'var(--accent-soft)',
+                        color: 'var(--accent)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      {showAll ? (
+                        <>
+                          <ChevronUp className="w-3.5 h-3.5" />
+                          {t.showLatestRounds(MAX_VISIBLE_HANDS)}
+                        </>
+                      ) : (
+                        <>
+                          <ChevronDown className="w-3.5 h-3.5" />
+                          {t.showEarlierRounds(hiddenCount, hiddenCount)}
+                        </>
+                      )}
+                    </button>
+                  </td>
+                </tr>
+              )}
+
+              {game.hands.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={canEdit ? 6 : 5}
+                    className="pt-8 pb-5 px-4 text-center text-sm"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    <div className="text-lg mb-1 opacity-60 tracking-widest">東 南 西 北</div>
+                    {t.mj.noHandsYet}
+                  </td>
+                </tr>
+              ) : (
+                visibleHands.map((hand) => (
+                  <tr
+                    key={hand.id}
+                    style={{ borderTop: '1px solid var(--border-subtle)' }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = 'var(--surface-hover)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = 'transparent';
+                    }}
+                  >
+                    <td className="px-0.5 sm:px-2 py-2 text-center">
+                      <div className="flex flex-col items-center gap-0.5 tabular-nums leading-tight">
+                        <span
+                          className="text-[10px] sm:text-xs font-bold"
+                          style={{ color: 'var(--text-secondary)' }}
+                        >
+                          {windLabel(hand.prevailingWind)}
+                          {hand.handNumber}
+                        </span>
+                        {renderHandBadge(hand)}
+                      </div>
+                    </td>
+
+                    {game.players.map((p) => {
+                      const d = hand.deltas[p.id] ?? 0;
+                      const isWinner = hand.winnerId === p.id;
+                      const isLoser = hand.loserId === p.id;
+                      return (
+                        <td
+                          key={p.id}
+                          className="px-0.5 sm:px-2 py-2 text-center tabular-nums"
+                        >
+                          {d === 0 ? (
+                            <span
+                              className="text-xs sm:text-sm opacity-45"
+                              style={{ color: 'var(--text-muted)' }}
+                            >
+                              —
+                            </span>
+                          ) : (
+                            <span
+                              className="text-sm sm:text-base font-extrabold"
+                              style={{
+                                color: isWinner
+                                  ? 'var(--winner-text)'
+                                  : isLoser
+                                    ? 'var(--suit-red)'
+                                    : d > 0
+                                      ? 'var(--winner-text)'
+                                      : 'var(--text-primary)',
+                              }}
+                            >
+                              {d > 0 ? `+${d}` : d}
+                            </span>
+                          )}
+                        </td>
+                      );
+                    })}
+
+                    {canEdit && (
+                      <td className="px-0.5 sm:px-2 py-2 text-center">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => onDeleteHand(hand.id)}
+                          className="rounded-lg p-1 opacity-55 hover:opacity-100 disabled:opacity-25 cursor-pointer"
+                          style={{ color: 'var(--danger-text)' }}
+                          title={t.mj.deleteHand}
+                          aria-label={t.mj.deleteHand}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))
+              )}
+
+              {canEdit && (
+                <tr style={{ borderTop: '1px solid var(--border-subtle)' }}>
+                  <td colSpan={6} className="p-2">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={onOpenAddHand}
+                      className="w-full flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-40"
+                      style={{
+                        background: 'var(--accent-soft)',
+                        color: 'var(--accent)',
+                        border: '1px dashed var(--border-accent)',
+                      }}
+                    >
+                      <Plus className="w-4 h-4" />
+                      {t.mj.addHandBtn(game.hands.length + 1)}
+                    </button>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+
+            <tfoot
+              style={{
+                background: 'var(--surface-footer)',
+                borderTop: '2px solid var(--border-accent)',
+              }}
+            >
+              <tr>
+                <td
+                  className="px-0.5 sm:px-2 py-2.5 sm:py-3 text-center font-display text-[10px] sm:text-[11px] font-bold uppercase tracking-wider"
+                  style={{ color: 'var(--accent)' }}
+                >
+                  {t.total}
+                </td>
+                {game.players.map((p) => {
+                  const st = stats[p.id];
+                  const net = st?.netScore ?? 0;
+                  return (
+                    <td
+                      key={p.id}
+                      className="px-0.5 sm:px-2 py-2.5 sm:py-3 text-center tabular-nums"
+                    >
+                      <div
+                        className="text-base sm:text-2xl font-extrabold leading-none"
+                        style={{
+                          color:
+                            net > 0
+                              ? 'var(--winner-text)'
+                              : net < 0
+                                ? 'var(--suit-red)'
+                                : 'var(--text-primary)',
+                        }}
+                      >
+                        {net > 0 ? `+${net}` : net}
+                      </div>
+                      <div
+                        className="text-[9px] sm:text-[11px] mt-1 flex flex-wrap items-center justify-center gap-x-1"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        <span>{t.mj.winsShort(st?.wins ?? 0)}</span>
+                        {(st?.selfDraws ?? 0) > 0 && (
+                          <span style={{ color: 'var(--accent)' }}>
+                            {t.mj.selfDrawShort(st.selfDraws)}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                  );
+                })}
+                {canEdit && <td />}
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      {/* Settlement Transfers */}
+      {game.hands.length > 0 && (
+        <div className="theme-panel p-4 space-y-2.5">
+          <h3
+            className="font-display text-xs font-bold uppercase tracking-wider"
+            style={{ color: 'var(--accent)' }}
+          >
+            {t.mj.transfersTitle}
+          </h3>
+          {transfers.length === 0 ? (
+            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+              {t.mj.allEven}
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {transfers.map((tr, idx) => {
+                const from = game.players.find((p) => p.id === tr.fromId);
+                const to = game.players.find((p) => p.id === tr.toId);
+                if (!from || !to) return null;
+                return (
+                  <div
+                    key={idx}
+                    className="theme-subcard rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs tabular-nums"
+                  >
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="font-bold truncate" style={{ color: 'var(--suit-red)' }}>
+                        {from.name}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5 shrink-0 opacity-60" />
+                      <span className="font-bold truncate" style={{ color: 'var(--winner-text)' }}>
+                        {to.name}
+                      </span>
+                    </div>
+                    <span
+                      className="text-sm font-extrabold shrink-0"
+                      style={{ color: 'var(--accent)' }}
+                    >
+                      {tr.amount}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

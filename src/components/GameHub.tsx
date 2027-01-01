@@ -13,11 +13,17 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { GameSummary, StorageBackend } from '../../shared/types.ts';
+import type { MahjongGameSummary } from '../../shared/mahjong.ts';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
 import { GAME_CATALOG, type GameSlug } from '../lib/gamesCatalog.ts';
 import { useI18n } from '../lib/i18n.tsx';
 import { deleteLocalGame, isLocalGameId, listLocalGames } from '../lib/localGames.ts';
+import {
+  deleteLocalMahjongGame,
+  isLocalMahjongId,
+  listLocalMahjongGames,
+} from '../lib/localMahjong.ts';
 import { type ThemeId } from '../lib/themes.ts';
 import { formatDateTime, formatDuration } from '../lib/time.ts';
 import { AuthModal } from './AuthModal.tsx';
@@ -31,25 +37,45 @@ interface GameHubProps {
   onOpenGame: (slug: GameSlug, gameId?: string) => void;
 }
 
+type UnifiedSummary =
+  | { slug: 'big-two'; item: GameSummary }
+  | { slug: 'mahjong'; item: MahjongGameSummary };
+
 export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
   const { user, logout } = useAuth();
   const { lang, setLang, t } = useI18n();
-  const [hostedGames, setHostedGames] = useState<GameSummary[]>([]);
-  const [savedGames, setSavedGames] = useState<GameSummary[]>([]);
-  const [localGames, setLocalGames] = useState<GameSummary[]>([]);
+  const [hostedTables, setHostedTables] = useState<UnifiedSummary[]>([]);
+  const [savedTables, setSavedTables] = useState<UnifiedSummary[]>([]);
+  const [localTables, setLocalTables] = useState<UnifiedSummary[]>([]);
   const [pendingFriendsCount, setPendingFriendsCount] = useState(0);
   const [backend, setBackend] = useState<StorageBackend>('memory');
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showFriendsModal, setShowFriendsModal] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
 
+  const loadLocalTables = useCallback(() => {
+    const merged: UnifiedSummary[] = [
+      ...listLocalGames().map((item) => ({ slug: 'big-two' as const, item })),
+      ...listLocalMahjongGames().map((item) => ({ slug: 'mahjong' as const, item })),
+    ].sort((a, b) => b.item.updatedAt.localeCompare(a.item.updatedAt));
+    setLocalTables(merged);
+  }, []);
+
   const loadHubData = useCallback(async () => {
-    setLocalGames(listLocalGames());
+    loadLocalTables();
     try {
-      const res = await api.listGames();
-      setHostedGames(res.hosted);
-      setSavedGames(res.saved);
-      setBackend(res.storageBackend);
+      const [btRes, mjRes] = await Promise.all([api.listGames(), api.mahjongList()]);
+      const hosted: UnifiedSummary[] = [
+        ...btRes.hosted.map((item) => ({ slug: 'big-two' as const, item })),
+        ...mjRes.hosted.map((item) => ({ slug: 'mahjong' as const, item })),
+      ].sort((a, b) => b.item.updatedAt.localeCompare(a.item.updatedAt));
+      const saved: UnifiedSummary[] = [
+        ...btRes.saved.map((item) => ({ slug: 'big-two' as const, item })),
+        ...mjRes.saved.map((item) => ({ slug: 'mahjong' as const, item })),
+      ].sort((a, b) => b.item.updatedAt.localeCompare(a.item.updatedAt));
+      setHostedTables(hosted);
+      setSavedTables(saved);
+      setBackend(btRes.storageBackend);
     } catch {
       // Keep hub usable if fetch fails.
     }
@@ -61,11 +87,11 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
         setPendingFriendsCount(0);
       }
     } else {
-      setHostedGames([]);
-      setSavedGames([]);
+      setHostedTables([]);
+      setSavedTables([]);
       setPendingFriendsCount(0);
     }
-  }, [user]);
+  }, [user, loadLocalTables]);
 
   useEffect(() => {
     void loadHubData();
@@ -75,30 +101,45 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
     onOpenGame(slug);
   }
 
-  function handleDeleteLocalGame(id: string) {
-    deleteLocalGame(id);
-    setLocalGames(listLocalGames());
+  function handleDeleteLocalTable(entry: UnifiedSummary) {
+    if (entry.slug === 'mahjong') deleteLocalMahjongGame(entry.item.id);
+    else deleteLocalGame(entry.item.id);
+    loadLocalTables();
   }
 
-  function renderGameSummaryCard(item: GameSummary, isSavedSection = false) {
+  function renderGameSummaryCard(entry: UnifiedSummary, isSavedSection = false) {
+    const { slug, item } = entry;
     const isEnded = item.status === 'ended';
-    const isLocal = isLocalGameId(item.id);
+    const isLocal = slug === 'mahjong' ? isLocalMahjongId(item.id) : isLocalGameId(item.id);
+    const totalPlayers = slug === 'mahjong' ? 4 : item.totalPlayers;
+    const countLabel =
+      slug === 'mahjong' ? t.mj.handCountMeta(item.handCount) : t.roundsPlayed(item.roundCount);
     return (
       <div
-        key={item.id}
+        key={`${slug}:${item.id}`}
         role="button"
         tabIndex={0}
-        onClick={() => onOpenGame('big-two', item.id)}
+        onClick={() => onOpenGame(slug, item.id)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            onOpenGame('big-two', item.id);
+            onOpenGame(slug, item.id);
           }
         }}
         className="theme-panel p-4 flex items-center justify-between gap-3 text-left cursor-pointer transition-transform hover:-translate-y-0.5"
       >
         <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
+            <span
+              className="rounded-md px-1.5 py-0.5 text-[10px] font-bold shrink-0"
+              style={{
+                background: 'var(--surface-control)',
+                color: 'var(--accent)',
+                border: '1px solid var(--border-panel)',
+              }}
+            >
+              {t.catalog[slug].name}
+            </span>
             <span
               className="text-sm font-bold truncate"
               style={{ color: 'var(--text-primary)' }}
@@ -149,9 +190,9 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
               </>
             )}
             <Users className="w-3 h-3 shrink-0" />
-            <span>{item.totalPlayers}</span>
+            <span>{totalPlayers}</span>
             <span>·</span>
-            <span>{t.roundsPlayed(item.roundCount)}</span>
+            <span>{countLabel}</span>
           </div>
 
           <div
@@ -175,7 +216,7 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                handleDeleteLocalGame(item.id);
+                handleDeleteLocalTable(entry);
               }}
               className="theme-btn-secondary inline-flex items-center justify-center rounded-lg p-1.5 opacity-75 hover:opacity-100 cursor-pointer"
               title={t.deleteLocalTableAria}
@@ -520,9 +561,9 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
                 className="font-display text-sm font-bold uppercase tracking-wider"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                {t.hostedTablesTitle} ({hostedGames.length})
+                {t.hostedTablesTitle} ({hostedTables.length})
               </h3>
-              {hostedGames.length === 0 ? (
+              {hostedTables.length === 0 ? (
                 <div
                   className="rounded-xl px-4 py-6 text-center text-xs"
                   style={{
@@ -534,54 +575,54 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {hostedGames.map((item) => renderGameSummaryCard(item, false))}
+                  {hostedTables.map((entry) => renderGameSummaryCard(entry, false))}
                 </div>
               )}
             </section>
 
-            {savedGames.length > 0 && (
+            {savedTables.length > 0 && (
               <section className="space-y-3">
                 <h3
                   className="font-display text-sm font-bold uppercase tracking-wider flex items-center gap-1.5"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   <Bookmark className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-                  {t.savedTablesTitle} ({savedGames.length})
+                  {t.savedTablesTitle} ({savedTables.length})
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {savedGames.map((item) => renderGameSummaryCard(item, true))}
+                  {savedTables.map((entry) => renderGameSummaryCard(entry, true))}
                 </div>
               </section>
             )}
 
-            {localGames.length > 0 && (
+            {localTables.length > 0 && (
               <section className="space-y-3">
                 <h3
                   className="font-display text-sm font-bold uppercase tracking-wider flex items-center gap-1.5"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   <HardDrive className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-                  {t.localTablesTitle} ({localGames.length})
+                  {t.localTablesTitle} ({localTables.length})
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {localGames.map((item) => renderGameSummaryCard(item, false))}
+                  {localTables.map((entry) => renderGameSummaryCard(entry, false))}
                 </div>
               </section>
             )}
           </div>
         ) : (
           <div className="space-y-6">
-            {localGames.length > 0 && (
+            {localTables.length > 0 && (
               <section className="space-y-3">
                 <h3
                   className="font-display text-sm font-bold uppercase tracking-wider flex items-center gap-1.5"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   <HardDrive className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-                  {t.localTablesTitle} ({localGames.length})
+                  {t.localTablesTitle} ({localTables.length})
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {localGames.map((item) => renderGameSummaryCard(item, false))}
+                  {localTables.map((entry) => renderGameSummaryCard(entry, false))}
                 </div>
               </section>
             )}

@@ -1,0 +1,417 @@
+import { Flame, HardDrive, Users, X } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import {
+  DEFAULT_MAHJONG_RULES,
+  WIND_LABEL_EN,
+  WIND_LABEL_ZH,
+  WIND_ORDER,
+  validateMahjongRules,
+  type CreateMahjongInput,
+  type MahjongRules,
+} from '../../shared/mahjong.ts';
+import { useI18n } from '../lib/i18n.tsx';
+
+interface NewMahjongModalProps {
+  mode: 'card' | 'modal';
+  isLocalMode?: boolean;
+  isSubmitting: boolean;
+  onCreate: (input: CreateMahjongInput) => Promise<void>;
+  onCancel?: () => void;
+}
+
+export function NewMahjongModal({
+  mode,
+  isLocalMode = false,
+  isSubmitting,
+  onCreate,
+  onCancel,
+}: NewMahjongModalProps) {
+  const { lang, t } = useI18n();
+  const [title, setTitle] = useState(t.mj.defaultTableName);
+  const [names, setNames] = useState<[string, string, string, string]>([
+    t.defaultPlayerName(1),
+    t.defaultPlayerName(2),
+    t.defaultPlayerName(3),
+    t.defaultPlayerName(4),
+  ]);
+  const [rules, setRules] = useState<MahjongRules>({ ...DEFAULT_MAHJONG_RULES });
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    const err = validateMahjongRules(rules);
+    if (err) {
+      setError(err);
+      return;
+    }
+    setError(null);
+    await onCreate({
+      title: title.trim() || t.mj.defaultTableName,
+      playerNames: names.map((n, i) => n.trim() || t.defaultPlayerName(i + 1)) as [
+        string,
+        string,
+        string,
+        string,
+      ],
+      rules,
+    });
+  }
+
+  const content = (
+    <form onSubmit={handleSubmit} className="theme-panel w-full max-w-2xl overflow-hidden">
+      <div
+        className="flex items-center justify-between px-6 py-4"
+        style={{
+          borderBottom: '1px solid var(--border-panel)',
+          background: 'var(--surface-footer)',
+        }}
+      >
+        <div>
+          <h2
+            className="font-display text-lg font-bold flex items-center gap-2"
+            style={{ color: 'var(--text-primary)' }}
+          >
+            <span className="text-emerald-500">發</span>
+            <span>{t.mj.setupTitle}</span>
+          </h2>
+          <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+            {t.mj.setupSubtitle}
+          </p>
+        </div>
+        {mode === 'modal' && onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-lg p-1.5 opacity-70 hover:opacity-100 cursor-pointer"
+            style={{ color: 'var(--text-secondary)' }}
+            aria-label={t.close}
+          >
+            <X className="w-5 h-5" />
+          </button>
+        )}
+      </div>
+
+      <div className="p-5 sm:p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+        {isLocalMode && (
+          <div
+            className="rounded-xl px-4 py-2.5 text-xs flex items-start gap-2"
+            style={{
+              background: 'var(--accent-soft)',
+              border: '1px solid var(--border-accent)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            <HardDrive className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--accent)' }} />
+            <span>{t.localModeBanner}</span>
+          </div>
+        )}
+
+        {error && <div className="theme-danger-box rounded-xl px-4 py-2.5 text-sm">{error}</div>}
+
+        <div>
+          <label
+            htmlFor="mj-title"
+            className="block text-xs font-semibold uppercase tracking-wider mb-1.5"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            {t.tableNameLabel}
+          </label>
+          <input
+            id="mj-title"
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            maxLength={60}
+            className="theme-input w-full rounded-xl px-3.5 py-2.5 text-sm"
+          />
+        </div>
+
+        {/* Scoring Preset */}
+        <section className="space-y-2.5">
+          <div className="flex items-center gap-2">
+            <Flame className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+            <h3
+              className="text-xs font-semibold uppercase tracking-wider"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              {t.mj.presetLabel}
+            </h3>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {(
+              [
+                { id: 'half_spicy' as const, label: t.mj.halfSpicy, desc: t.mj.halfSpicyDesc },
+                { id: 'full_spicy' as const, label: t.mj.fullSpicy, desc: t.mj.fullSpicyDesc },
+              ]
+            ).map((opt) => {
+              const active = rules.preset === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setRules((prev) => ({ ...prev, preset: opt.id }))}
+                  className="rounded-xl px-3.5 py-2.5 text-left cursor-pointer"
+                  style={{
+                    background: active ? 'var(--accent-soft)' : 'var(--surface-subtle)',
+                    border: active
+                      ? '1px solid var(--border-accent)'
+                      : '1px solid var(--border-subtle)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <div className="text-xs font-bold">{opt.label}</div>
+                  <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                    {opt.desc}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Shooter Rule */}
+        <section className="space-y-2">
+          <div
+            className="text-xs font-semibold uppercase tracking-wider"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            {t.mj.shooterLabel}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {(
+              [
+                { id: 'full_shooter' as const, label: t.mj.fullShooter, desc: t.mj.fullShooterDesc },
+                { id: 'half_shooter' as const, label: t.mj.halfShooter, desc: t.mj.halfShooterDesc },
+              ]
+            ).map((opt) => {
+              const active = rules.shooterRule === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setRules((prev) => ({ ...prev, shooterRule: opt.id }))}
+                  className="rounded-xl px-3.5 py-2 text-left cursor-pointer"
+                  style={{
+                    background: active ? 'var(--accent-soft)' : 'var(--surface-subtle)',
+                    border: active
+                      ? '1px solid var(--border-accent)'
+                      : '1px solid var(--border-subtle)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <div className="text-xs font-bold">{opt.label}</div>
+                  <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                    {opt.desc}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Fan Bounds & Stake */}
+        <section className="theme-subcard rounded-xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="space-y-1.5">
+            <div className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+              {t.mj.minFanLabel}
+            </div>
+            <div className="flex gap-1.5">
+              {[0, 1, 3].map((val) => {
+                const active = rules.minFan === val;
+                return (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() =>
+                      setRules((prev) => ({
+                        ...prev,
+                        minFan: val,
+                        maxFan: Math.max(val, prev.maxFan),
+                      }))
+                    }
+                    className="flex-1 rounded-lg py-1.5 text-xs font-bold tabular-nums cursor-pointer"
+                    style={
+                      active
+                        ? { background: 'var(--cta-bg)', color: 'var(--cta-text)' }
+                        : {
+                            background: 'var(--surface-input)',
+                            color: 'var(--text-primary)',
+                            border: '1px solid var(--border-subtle)',
+                          }
+                    }
+                  >
+                    {val}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+              {t.mj.maxFanLabel}
+            </div>
+            <div className="flex gap-1.5">
+              {[8, 10, 13].map((val) => {
+                const active = rules.maxFan === val;
+                return (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() =>
+                      setRules((prev) => ({
+                        ...prev,
+                        maxFan: val,
+                        minFan: Math.min(prev.minFan, val),
+                      }))
+                    }
+                    className="flex-1 rounded-lg py-1.5 text-xs font-bold tabular-nums cursor-pointer"
+                    style={
+                      active
+                        ? { background: 'var(--cta-bg)', color: 'var(--cta-text)' }
+                        : {
+                            background: 'var(--surface-input)',
+                            color: 'var(--text-primary)',
+                            border: '1px solid var(--border-subtle)',
+                          }
+                    }
+                  >
+                    {val}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+              {t.mj.stakeLabel}
+            </div>
+            <div className="flex gap-1.5">
+              {[0.5, 1, 2].map((val) => {
+                const active = rules.stakeMultiplier === val;
+                return (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setRules((prev) => ({ ...prev, stakeMultiplier: val }))}
+                    className="flex-1 rounded-lg py-1.5 text-xs font-bold tabular-nums cursor-pointer"
+                    style={
+                      active
+                        ? { background: 'var(--cta-bg)', color: 'var(--cta-text)' }
+                        : {
+                            background: 'var(--surface-input)',
+                            color: 'var(--text-primary)',
+                            border: '1px solid var(--border-subtle)',
+                          }
+                    }
+                  >
+                    {val}×
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <label
+            className="sm:col-span-3 inline-flex items-center gap-2 text-xs cursor-pointer select-none pt-1"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            <input
+              type="checkbox"
+              checked={rules.drawKeepsDealer}
+              onChange={(e) => setRules((prev) => ({ ...prev, drawKeepsDealer: e.target.checked }))}
+              style={{ accentColor: 'var(--accent)' }}
+            />
+            {t.mj.drawKeepsDealer}
+          </label>
+        </section>
+
+        {/* 4 Seats */}
+        <section className="space-y-2.5">
+          <div className="flex items-center gap-2">
+            <Users className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+            <h3
+              className="text-xs font-semibold uppercase tracking-wider"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              {t.mj.seatsLabel}
+            </h3>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {WIND_ORDER.map((wind, idx) => (
+              <div
+                key={wind}
+                className="theme-subcard flex items-center gap-2.5 rounded-xl px-3 py-2"
+              >
+                <span
+                  className="shrink-0 h-7 w-7 rounded-lg font-display text-sm font-black inline-flex items-center justify-center"
+                  style={{
+                    background: 'var(--accent-soft)',
+                    color: 'var(--accent)',
+                    border: '1px solid var(--border-accent)',
+                  }}
+                >
+                  {lang === 'zh' ? WIND_LABEL_ZH[wind] : WIND_LABEL_EN[wind]}
+                </span>
+                <input
+                  type="text"
+                  value={names[idx]}
+                  onChange={(e) => {
+                    const next = [...names] as [string, string, string, string];
+                    next[idx] = e.target.value;
+                    setNames(next);
+                  }}
+                  maxLength={24}
+                  placeholder={t.defaultPlayerName(idx + 1)}
+                  className="flex-1 min-w-0 bg-transparent text-sm focus:outline-none"
+                  style={{ color: 'var(--text-primary)' }}
+                />
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <div
+        className="flex items-center justify-end gap-2.5 px-6 py-4"
+        style={{
+          borderTop: '1px solid var(--border-panel)',
+          background: 'var(--surface-footer)',
+        }}
+      >
+        {mode === 'modal' && onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="theme-btn-secondary rounded-xl px-4 py-2 text-sm font-medium cursor-pointer"
+          >
+            {t.cancel}
+          </button>
+        )}
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className="theme-btn-primary rounded-xl px-5 py-2 text-sm font-bold cursor-pointer disabled:opacity-40"
+        >
+          {isSubmitting ? t.starting : t.mj.startTable}
+        </button>
+      </div>
+    </form>
+  );
+
+  if (mode === 'card') {
+    return <div className="flex justify-center py-4">{content}</div>;
+  }
+
+  return (
+    <div
+      className="theme-backdrop fixed inset-0 z-50 backdrop-blur-sm flex items-center justify-center p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && onCancel) onCancel();
+      }}
+    >
+      {content}
+    </div>
+  );
+}

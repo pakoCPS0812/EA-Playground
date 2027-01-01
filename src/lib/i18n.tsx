@@ -246,6 +246,68 @@ export interface Translations {
   nukeDismissHint: string;
   sfxOnTitle: string;
   sfxOffTitle: string;
+  // Mahjong
+  mj: {
+    title: string;
+    defaultTableName: string;
+    setupTitle: string;
+    setupSubtitle: string;
+    presetLabel: string;
+    halfSpicy: string;
+    halfSpicyDesc: string;
+    fullSpicy: string;
+    fullSpicyDesc: string;
+    shooterLabel: string;
+    fullShooter: string;
+    fullShooterDesc: string;
+    halfShooter: string;
+    halfShooterDesc: string;
+    minFanLabel: string;
+    maxFanLabel: string;
+    stakeLabel: string;
+    drawKeepsDealer: string;
+    seatsLabel: string;
+    startTable: string;
+    windCircle: (wind: string) => string;
+    dealerTag: string;
+    streakTag: (n: number) => string;
+    handCountMeta: (n: number) => string;
+    addHandBtn: (next: number) => string;
+    recordHandTitle: (n: number) => string;
+    winTypes: {
+      discard: string;
+      self_draw: string;
+      bao_self_draw: string;
+      draw: string;
+      false_win: string;
+    };
+    winnerLabel: string;
+    loserDiscardLabel: string;
+    loserBaoLabel: string;
+    loserFalseWinLabel: string;
+    fanLabel: string;
+    fanUnit: (n: number) => string;
+    limitBadge: string;
+    fanHelperToggle: string;
+    clearFanHelper: string;
+    previewLabel: string;
+    notePlaceholder: string;
+    confirmHand: string;
+    noHandsYet: string;
+    resetHands: string;
+    confirmResetHands: string;
+    transfersTitle: string;
+    allEven: string;
+    limitAlert: (name: string, fan: number) => string;
+    seatActionsTitle: string;
+    setAsDealer: string;
+    winsShort: (n: number) => string;
+    selfDrawShort: (n: number) => string;
+    drawHandShort: string;
+    falseWinShort: string;
+    deleteHand: string;
+    formatSummary: (preset: string, shooter: string, minFan: number, maxFan: number) => string;
+  };
 }
 
 const ZH: Translations = {
@@ -268,8 +330,8 @@ const ZH: Translations = {
     },
     mahjong: {
       name: '廣東麻雀',
-      subtitle: '計番、自摸、包自摸與拉踢記分',
-      tags: ['籌備中'],
+      subtitle: '半辣上 / 辣辣上 · 全銃 / 半銃 · 計番幫手 · 埋單過數',
+      tags: ['4人', '半辣上/辣辣上', '自動過數'],
     },
     'texas-holdem': {
       name: '德州撲克',
@@ -535,6 +597,68 @@ const ZH: Translations = {
   nukeDismissHint: '撳任何位置跳過',
   sfxOnTitle: '核爆音效：開（撳一下靜音）',
   sfxOffTitle: '核爆音效：靜音（撳一下開啟）',
+  mj: {
+    title: '廣東麻雀',
+    defaultTableName: '廣東麻雀開枱',
+    setupTitle: '廣東麻雀 開新枱',
+    setupSubtitle: '先 set 好半辣上/辣辣上、全銃/半銃、起糊封頂同東南西北位。',
+    presetLabel: '計分制式',
+    halfSpicy: '半辣上',
+    halfSpicyDesc: '3番 8/16 · 4番 16/32 · 5番 24/48 · 6番 32/64',
+    fullSpicy: '辣辣上',
+    fullSpicyDesc: '每加 1 番就雙倍（2 的次方）',
+    shooterLabel: '出銃計法',
+    fullShooter: '全銃',
+    fullShooterDesc: '出銃者獨自賠全數（2×半份）',
+    halfShooter: '半銃',
+    halfShooterDesc: '出銃者賠一半，另外兩家夾一半',
+    minFanLabel: '起糊',
+    maxFanLabel: '封頂 (爆棚)',
+    stakeLabel: '倍數',
+    drawKeepsDealer: '流局連莊',
+    seatsLabel: '東南西北四位',
+    startTable: '開枱打牌',
+    windCircle: (wind) => `${wind}圈`,
+    dealerTag: '莊',
+    streakTag: (n) => `連${n}`,
+    handCountMeta: (n) => `${n} 局`,
+    addHandBtn: (next) => `記第 ${next} 局`,
+    recordHandTitle: (n) => `記第 ${n} 局`,
+    winTypes: {
+      discard: '出銃',
+      self_draw: '自摸',
+      bao_self_draw: '包自摸',
+      draw: '流局',
+      false_win: '詐糊',
+    },
+    winnerLabel: '邊位食糊？',
+    loserDiscardLabel: '邊位出銃？',
+    loserBaoLabel: '邊位包自摸？',
+    loserFalseWinLabel: '邊位詐糊？',
+    fanLabel: '番數',
+    fanUnit: (n) => `${n} 番`,
+    limitBadge: '爆棚',
+    fanHelperToggle: '計番幫手',
+    clearFanHelper: '清零',
+    previewLabel: '本局各家上落',
+    notePlaceholder: '備註（可留空，例如：清一色）',
+    confirmHand: '確認記分',
+    noHandsYet: '未開局，撳下面掣記第一局。',
+    resetHands: '重設局數',
+    confirmResetHands: '確定清空所有局數？',
+    transfersTitle: '埋單過數表',
+    allEven: '四家打和，唔使過數。',
+    limitAlert: (name, fan) => `爆棚！${name} 食出 ${fan} 番！`,
+    seatActionsTitle: '座位設定',
+    setAsDealer: '設為莊家',
+    winsShort: (n) => `食${n}`,
+    selfDrawShort: (n) => `摸${n}`,
+    drawHandShort: '流',
+    falseWinShort: '詐',
+    deleteHand: '刪除呢局',
+    formatSummary: (preset, shooter, minFan, maxFan) =>
+      `${preset} · ${shooter} · ${minFan}–${maxFan}番`,
+  },
 };
 
 const EN: Translations = {
@@ -557,8 +681,8 @@ const EN: Translations = {
     },
     mahjong: {
       name: 'HK Mahjong',
-      subtitle: 'Fan calculator, self-draw & payout tracking',
-      tags: ['Planned'],
+      subtitle: 'Half/Full-spicy · Full/Half shooter · Fan helper · Auto settle',
+      tags: ['4 Players', 'Fan Calc', 'Auto Settle'],
     },
     'texas-holdem': {
       name: "Texas Hold'em",
@@ -825,6 +949,68 @@ const EN: Translations = {
   nukeDismissHint: 'Tap anywhere to skip',
   sfxOnTitle: 'Nuke SFX: On (click to mute)',
   sfxOffTitle: 'Nuke SFX: Muted (click to unmute)',
+  mj: {
+    title: 'HK Mahjong',
+    defaultTableName: 'Mahjong Night',
+    setupTitle: 'New HK Mahjong Table',
+    setupSubtitle: 'Pick half-spicy/full-spicy, shooter rule, fan range, and E/S/W/N seats.',
+    presetLabel: 'Scoring Preset',
+    halfSpicy: 'Half-Spicy',
+    halfSpicyDesc: '3F 8/16 · 4F 16/32 · 5F 24/48 · 6F 32/64',
+    fullSpicy: 'Full-Spicy',
+    fullSpicyDesc: 'Doubles every single fan (2^fan)',
+    shooterLabel: 'Discard Rule',
+    fullShooter: 'Full Shooter',
+    fullShooterDesc: 'Discarder pays full amount alone',
+    halfShooter: 'Half Shooter',
+    halfShooterDesc: 'Discarder pays half; others split half',
+    minFanLabel: 'Min Fan',
+    maxFanLabel: 'Max Fan (Limit)',
+    stakeLabel: 'Stake Scale',
+    drawKeepsDealer: 'Draw keeps dealer',
+    seatsLabel: 'Seats (E / S / W / N)',
+    startTable: 'Start Table',
+    windCircle: (wind) => `${wind} Round`,
+    dealerTag: 'Dealer',
+    streakTag: (n) => `×${n}`,
+    handCountMeta: (n) => `${n} hand${n === 1 ? '' : 's'}`,
+    addHandBtn: (next) => `Record Hand #${next}`,
+    recordHandTitle: (n) => `Record Hand #${n}`,
+    winTypes: {
+      discard: 'Discard',
+      self_draw: 'Self-Draw',
+      bao_self_draw: 'Bao (Pay All)',
+      draw: 'Draw',
+      false_win: 'False Win',
+    },
+    winnerLabel: 'Winner',
+    loserDiscardLabel: 'Discarder',
+    loserBaoLabel: 'Responsible Player (Bao)',
+    loserFalseWinLabel: 'Offender (False Win)',
+    fanLabel: 'Fan',
+    fanUnit: (n) => `${n}F`,
+    limitBadge: 'Limit',
+    fanHelperToggle: 'Fan Helper',
+    clearFanHelper: 'Reset',
+    previewLabel: 'Payout Preview',
+    notePlaceholder: 'Note (optional, e.g. Pure Flush)',
+    confirmHand: 'Confirm Hand',
+    noHandsYet: 'No hands recorded yet. Tap below to record the first hand.',
+    resetHands: 'Reset Hands',
+    confirmResetHands: 'Clear all hands?',
+    transfersTitle: 'Settlement Transfers',
+    allEven: 'Everyone is even — no transfers needed.',
+    limitAlert: (name, fan) => `LIMIT HAND! ${name} wins ${fan}F!`,
+    seatActionsTitle: 'Seat Settings',
+    setAsDealer: 'Set as Dealer',
+    winsShort: (n) => `W${n}`,
+    selfDrawShort: (n) => `SD${n}`,
+    drawHandShort: 'D',
+    falseWinShort: 'FW',
+    deleteHand: 'Delete hand',
+    formatSummary: (preset, shooter, minFan, maxFan) =>
+      `${preset} · ${shooter} · ${minFan}–${maxFan}F`,
+  },
 };
 
 const TRANSLATIONS: Record<Lang, Translations> = { zh: ZH, en: EN };

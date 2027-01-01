@@ -10,6 +10,12 @@ import type {
   SettleRequest,
   UpdateGameInput,
 } from '../../shared/types.ts';
+import type {
+  CreateMahjongInput,
+  MahjongGameResponse,
+  MahjongListResponse,
+  MahjongPatchInput,
+} from '../../shared/mahjong.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -214,5 +220,40 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+  },
+
+  // Mahjong
+  mahjongList(): Promise<MahjongListResponse> {
+    return requestJson<MahjongListResponse>('/api/mahjong');
+  },
+
+  mahjongGet(id: string, inviteToken?: string | null): Promise<MahjongGameResponse> {
+    const params = new URLSearchParams({ id });
+    if (inviteToken) params.set('invite', inviteToken);
+    return requestJson<MahjongGameResponse>(`/api/mahjong?${params.toString()}`);
+  },
+
+  mahjongCreate(input: CreateMahjongInput): Promise<MahjongGameResponse> {
+    return requestJson<MahjongGameResponse>('/api/mahjong', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  mahjongPatch(
+    id: string,
+    patch: MahjongPatchInput,
+  ): Promise<MahjongGameResponse | { ok: true; isSaved: false; storageBackend: string }> {
+    return requestJson(`/api/mahjong?id=${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+  },
+
+  mahjongDelete(id: string): Promise<{ ok: true; deletedId: string }> {
+    return requestJson<{ ok: true; deletedId: string }>(
+      `/api/mahjong?id=${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    );
   },
 };
