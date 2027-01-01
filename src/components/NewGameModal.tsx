@@ -80,13 +80,21 @@ export function NewGameModal({
     });
   }
 
+  const isCard = mode === 'card';
+
   const content = (
     <form
       onSubmit={handleSubmit}
-      className="theme-panel w-full max-w-2xl overflow-hidden"
+      className={
+        isCard
+          ? 'theme-panel w-full max-w-4xl'
+          : 'theme-panel w-full max-w-2xl overflow-hidden flex flex-col max-h-[88dvh]'
+      }
     >
       <div
-        className="flex items-center justify-between px-6 py-4"
+        className={`flex items-center justify-between px-5 sm:px-6 py-4 ${
+          isCard ? 'rounded-t-[var(--panel-radius)]' : ''
+        }`}
         style={{
           borderBottom: '1px solid var(--border-panel)',
           background: 'var(--surface-footer)',
@@ -122,10 +130,18 @@ export function NewGameModal({
         )}
       </div>
 
-      <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
+      <div
+        className={
+          isCard
+            ? 'p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 items-start'
+            : 'p-5 sm:p-6 space-y-6 flex-1 min-h-0 overflow-y-auto overscroll-contain'
+        }
+      >
         {isLocalMode && (
           <div
-            className="rounded-xl px-4 py-2.5 text-xs flex items-start gap-2"
+            className={`rounded-xl px-4 py-2.5 text-xs flex items-start gap-2 ${
+              isCard ? 'lg:col-span-2' : ''
+            }`}
             style={{
               background: 'var(--accent-soft)',
               border: '1px solid var(--border-accent)',
@@ -138,11 +154,16 @@ export function NewGameModal({
         )}
 
         {error && (
-          <div className="theme-danger-box rounded-xl px-4 py-2.5 text-sm">
+          <div
+            className={`theme-danger-box rounded-xl px-4 py-2.5 text-sm ${
+              isCard ? 'lg:col-span-2' : ''
+            }`}
+          >
             {error}
           </div>
         )}
 
+        <div className="space-y-6">
         <div>
           <label
             htmlFor="game-title"
@@ -446,6 +467,8 @@ export function NewGameModal({
           )}
         </section>
 
+        </div>
+
         {/* Players List */}
         <section className="space-y-3">
           <div className="flex items-center justify-between">
@@ -527,7 +550,11 @@ export function NewGameModal({
       </div>
 
       <div
-        className="flex items-center justify-end gap-2.5 px-6 py-4"
+        className={`flex items-center justify-end gap-2.5 px-5 sm:px-6 py-3.5 ${
+          isCard
+            ? 'sticky bottom-0 z-10 rounded-b-[var(--panel-radius)] pb-[max(0.875rem,env(safe-area-inset-bottom))] shadow-[0_-8px_20px_rgba(0,0,0,0.18)]'
+            : ''
+        }`}
         style={{
           borderTop: '1px solid var(--border-panel)',
           background: 'var(--surface-footer)',
@@ -561,5 +588,5 @@ export function NewGameModal({
     );
   }
 
-  return <div className="flex items-center justify-center py-8 px-4">{content}</div>;
+  return <div className="flex justify-center py-2 sm:py-4">{content}</div>;
 }

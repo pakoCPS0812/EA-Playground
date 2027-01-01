@@ -1687,7 +1687,7 @@ export function MahjongPage({
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-4 overflow-y-auto">
+            <div className="p-4 overflow-y-auto overscroll-contain">
               <MahjongPayoutPreview rules={game.rules} />
             </div>
           </div>

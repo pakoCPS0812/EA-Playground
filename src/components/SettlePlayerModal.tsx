@@ -204,7 +204,7 @@ export function SettlePlayerModal({
         </div>
 
         {/* Body */}
-        <div className="p-5 space-y-4 overflow-y-auto">
+        <div className="p-5 space-y-4 overflow-y-auto overscroll-contain">
           {/* Balance Summary */}
           <div className="theme-subcard rounded-xl flex items-center justify-between px-4 py-3">
             <div>
@@ -302,7 +302,7 @@ export function SettlePlayerModal({
               >
                 {t.crossOutByRound}
               </div>
-              <div className="space-y-1 max-h-48 overflow-y-auto pr-1">
+              <div className="space-y-1">
                 {nonZeroRounds.map((round) => {
                   const cell = round.entries[player.id];
                   const effective = getRoundCellEffective(round, player.id, rules);

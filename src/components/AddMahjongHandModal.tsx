@@ -164,7 +164,7 @@ export function AddMahjongHandModal({
           </button>
         </div>
 
-        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto">
+        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto overscroll-contain">
           {error && <div className="theme-danger-box rounded-xl px-4 py-2 text-xs">{error}</div>}
 
           {/* 5 Win Type Tabs */}

@@ -97,10 +97,21 @@ export function NewMahjongModal({
     });
   }
 
+  const isCard = mode === 'card';
+
   const content = (
-    <form onSubmit={handleSubmit} className="theme-panel w-full max-w-2xl overflow-hidden">
+    <form
+      onSubmit={handleSubmit}
+      className={
+        isCard
+          ? 'theme-panel w-full max-w-5xl'
+          : 'theme-panel w-full max-w-2xl overflow-hidden flex flex-col max-h-[88dvh]'
+      }
+    >
       <div
-        className="flex items-center justify-between px-6 py-4"
+        className={`flex items-center justify-between px-5 sm:px-6 py-4 ${
+          isCard ? 'rounded-t-[var(--panel-radius)]' : ''
+        }`}
         style={{
           borderBottom: '1px solid var(--border-panel)',
           background: 'var(--surface-footer)',
@@ -131,10 +142,18 @@ export function NewMahjongModal({
         )}
       </div>
 
-      <div className="p-5 sm:p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+      <div
+        className={
+          isCard
+            ? 'p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 items-start'
+            : 'p-5 sm:p-6 space-y-5 flex-1 min-h-0 overflow-y-auto overscroll-contain'
+        }
+      >
         {isLocalMode && (
           <div
-            className="rounded-xl px-4 py-2.5 text-xs flex items-start gap-2"
+            className={`rounded-xl px-4 py-2.5 text-xs flex items-start gap-2 ${
+              isCard ? 'lg:col-span-2' : ''
+            }`}
             style={{
               background: 'var(--accent-soft)',
               border: '1px solid var(--border-accent)',
@@ -146,8 +165,17 @@ export function NewMahjongModal({
           </div>
         )}
 
-        {error && <div className="theme-danger-box rounded-xl px-4 py-2.5 text-sm">{error}</div>}
+        {error && (
+          <div
+            className={`theme-danger-box rounded-xl px-4 py-2.5 text-sm ${
+              isCard ? 'lg:col-span-2' : ''
+            }`}
+          >
+            {error}
+          </div>
+        )}
 
+        <div className="space-y-5">
         <div>
           <label
             htmlFor="mj-title"
@@ -363,8 +391,6 @@ export function NewMahjongModal({
             </p>
           </div>
 
-          <MahjongPayoutPreview rules={effectiveRules} compact />
-
           <label
             className="inline-flex items-center gap-2 text-xs cursor-pointer select-none pt-0.5"
             style={{ color: 'var(--text-secondary)' }}
@@ -378,9 +404,13 @@ export function NewMahjongModal({
             {t.mj.drawKeepsDealer}
           </label>
         </section>
+        </div>
 
-        {/* Players (4–12: first 4 E/S/W/N, extras on bench) */}
-        <section className="space-y-2.5">
+        <div className="space-y-5">
+          <MahjongPayoutPreview rules={effectiveRules} compact={!isCard} />
+
+          {/* Players (4–12: first 4 E/S/W/N, extras on bench) */}
+          <section className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Users className="w-4 h-4" style={{ color: 'var(--accent)' }} />
@@ -465,10 +495,15 @@ export function NewMahjongModal({
             {t.mj.benchNote}
           </p>
         </section>
+        </div>
       </div>
 
       <div
-        className="flex items-center justify-end gap-2.5 px-6 py-4"
+        className={`flex items-center justify-end gap-2.5 px-5 sm:px-6 py-3.5 ${
+          isCard
+            ? 'sticky bottom-0 z-10 rounded-b-[var(--panel-radius)] pb-[max(0.875rem,env(safe-area-inset-bottom))] shadow-[0_-8px_20px_rgba(0,0,0,0.18)]'
+            : ''
+        }`}
         style={{
           borderTop: '1px solid var(--border-panel)',
           background: 'var(--surface-footer)',
@@ -495,7 +530,7 @@ export function NewMahjongModal({
   );
 
   if (mode === 'card') {
-    return <div className="flex justify-center py-4">{content}</div>;
+    return <div className="flex justify-center py-2 sm:py-4">{content}</div>;
   }
 
   return (

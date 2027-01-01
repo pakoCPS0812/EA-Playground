@@ -160,7 +160,7 @@ export function AddRoundModal({
         </div>
 
         {/* Body: 2x2 Player Picker Grid */}
-        <div className="p-4 sm:p-5 overflow-y-auto space-y-3">
+        <div className="p-4 sm:p-5 overflow-y-auto overscroll-contain space-y-3">
           {error && (
             <div className="theme-danger-box rounded-xl px-4 py-2.5 text-sm">
               {error}

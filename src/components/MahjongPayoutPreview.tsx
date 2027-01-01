@@ -32,10 +32,9 @@ export function MahjongPayoutPreview({ rules, compact = false }: MahjongPayoutPr
         </span>
       </div>
 
-      <div className={compact ? 'max-h-56 overflow-y-auto' : 'max-h-[60vh] overflow-y-auto'}>
+      <div>
         <table className="w-full table-fixed border-collapse text-xs tabular-nums">
           <thead
-            className="sticky top-0 z-10"
             style={{
               background: 'var(--surface-control)',
               borderBottom: '1px solid var(--border-subtle)',
@@ -57,7 +56,7 @@ export function MahjongPayoutPreview({ rules, compact = false }: MahjongPayoutPr
                   background: row.isStart ? 'var(--accent-soft)' : undefined,
                 }}
               >
-                <td className="px-2.5 py-2 text-left">
+                <td className={compact ? 'px-2.5 py-1.5 text-left' : 'px-2.5 py-2 text-left'}>
                   <div className="flex items-center gap-1 flex-wrap">
                     <span className="font-bold" style={{ color: 'var(--text-primary)' }}>
                       {t.mj.fanUnit(row.fan)}
@@ -82,7 +81,11 @@ export function MahjongPayoutPreview({ rules, compact = false }: MahjongPayoutPr
                   </div>
                 </td>
 
-                <td className="px-2 py-2 text-right align-middle">
+                <td
+                  className={
+                    compact ? 'px-2 py-1.5 text-right align-middle' : 'px-2 py-2 text-right align-middle'
+                  }
+                >
                   <div className="font-extrabold" style={{ color: 'var(--text-primary)' }}>
                     {row.discardWin}
                   </div>
@@ -93,7 +96,13 @@ export function MahjongPayoutPreview({ rules, compact = false }: MahjongPayoutPr
                   )}
                 </td>
 
-                <td className="px-2.5 py-2 text-right align-middle">
+                <td
+                  className={
+                    compact
+                      ? 'px-2.5 py-1.5 text-right align-middle'
+                      : 'px-2.5 py-2 text-right align-middle'
+                  }
+                >
                   <span style={{ color: 'var(--text-secondary)' }}>{row.selfDrawEachPays}</span>
                   <span className="mx-1 opacity-55">→</span>
                   <span className="font-extrabold" style={{ color: 'var(--winner-text)' }}>

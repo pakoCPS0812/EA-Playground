@@ -152,7 +152,7 @@ export function AdminModal({ onClose }: AdminModalProps) {
           </button>
         </div>
 
-        <div className="p-5 space-y-4 overflow-y-auto">
+        <div className="p-5 space-y-4 overflow-y-auto overscroll-contain">
           {error && (
             <div className="theme-danger-box rounded-xl px-3.5 py-2 text-xs">{error}</div>
           )}
