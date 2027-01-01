@@ -10,7 +10,9 @@ import {
   DEFAULT_TEXAS_RULES,
   cashToChips,
   chipsToCash,
+  getAdjacentActivePlayerId,
   normalizeTexasGame,
+  shufflePlayerOrder,
   toTexasSummary,
   validateTexasRules,
 } from '../../shared/texas.ts';
@@ -131,6 +133,8 @@ export function createLocalTexasGame(input: CreateTexasInput): TexasGameState {
     players,
     entries,
     rules,
+    dealerPlayerId: players[0]?.id ?? null,
+    handNumber: 1,
     createdAt: now,
     updatedAt: now,
   });
@@ -322,6 +326,81 @@ export function patchLocalTexasGame(
       ...game,
       players: nextPlayers,
       entries: nextEntries,
+      updatedAt: now,
+    });
+  }
+
+  if (patch.action === 'advanceDealer') {
+    const dir = patch.direction === 'prev' ? 'prev' : 'next';
+    const nextDealer = getAdjacentActivePlayerId(game.players, game.dealerPlayerId, dir);
+    if (!nextDealer) {
+      throw new Error('No active players seated at the table.');
+    }
+    const nextHand = dir === 'prev' ? Math.max(1, game.handNumber - 1) : game.handNumber + 1;
+    return saveLocalTexasGame({
+      ...game,
+      dealerPlayerId: nextDealer,
+      handNumber: nextHand,
+      updatedAt: now,
+    });
+  }
+
+  if (patch.action === 'setDealer') {
+    const player = game.players.find((p) => p.id === patch.playerId);
+    if (!player) throw new Error('Player not found.');
+    if (player.status !== 'playing') {
+      throw new Error('Cannot assign dealer button to a cashed-out player.');
+    }
+    return saveLocalTexasGame({
+      ...game,
+      dealerPlayerId: player.id,
+      updatedAt: now,
+    });
+  }
+
+  if (patch.action === 'swapSeats') {
+    if (patch.playerIdA === patch.playerIdB) {
+      throw new Error('Select two different seats to swap.');
+    }
+    const idxA = game.players.findIndex((p) => p.id === patch.playerIdA);
+    const idxB = game.players.findIndex((p) => p.id === patch.playerIdB);
+    if (idxA === -1 || idxB === -1) throw new Error('Player not found.');
+    const nextPlayers = [...game.players];
+    const tmp = nextPlayers[idxA];
+    nextPlayers[idxA] = nextPlayers[idxB];
+    nextPlayers[idxB] = tmp;
+    return saveLocalTexasGame({
+      ...game,
+      players: nextPlayers,
+      updatedAt: now,
+    });
+  }
+
+  if (patch.action === 'shuffleSeats') {
+    const byId = new Map(game.players.map((p) => [p.id, p]));
+    let nextOrder: string[];
+    if (Array.isArray(patch.order)) {
+      if (patch.order.length !== game.players.length) {
+        throw new Error('Invalid seat permutation.');
+      }
+      const seen = new Set<string>();
+      for (const id of patch.order) {
+        if (!byId.has(id) || seen.has(id)) {
+          throw new Error('Invalid seat permutation.');
+        }
+        seen.add(id);
+      }
+      nextOrder = patch.order;
+    } else {
+      nextOrder = shufflePlayerOrder(game.players.map((p) => p.id));
+    }
+    const nextPlayers = nextOrder.map((id) => byId.get(id)!);
+    const dealerPlayerId =
+      nextPlayers.find((p) => p.status === 'playing')?.id ?? nextPlayers[0]?.id ?? null;
+    return saveLocalTexasGame({
+      ...game,
+      players: nextPlayers,
+      dealerPlayerId,
       updatedAt: now,
     });
   }

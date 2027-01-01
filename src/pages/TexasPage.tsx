@@ -7,6 +7,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  CircleDot,
   ClipboardList,
   Clock,
   Coins,
@@ -14,6 +15,7 @@ import {
   Database,
   Flag,
   HardDrive,
+  LayoutList,
   Lock,
   LogIn,
   LogOut,
@@ -31,6 +33,8 @@ import {
   computeTexasStats,
   computeTexasTableTotals,
   computeTexasTransfers,
+  getAdjacentActivePlayerId,
+  shufflePlayerOrder,
   type CreateTexasInput,
   type TexasGameResponse,
   type TexasGameState,
@@ -45,6 +49,7 @@ import { FriendsModal } from '../components/FriendsModal.tsx';
 import { TableLoadingSkeleton, TopLoadingBar } from '../components/LoadingSkeleton.tsx';
 import { NewTexasModal } from '../components/NewTexasModal.tsx';
 import { TexasPlayerModal } from '../components/TexasPlayerModal.tsx';
+import { TexasTableView } from '../components/TexasTableView.tsx';
 import { ThemePicker } from '../components/ThemePicker.tsx';
 import { ApiError, api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
@@ -163,6 +168,13 @@ export function TexasPage({
   const [showNewModal, setShowNewModal] = useState(false);
   const [editingPlayerId, setEditingPlayerId] = useState<string | null>(null);
   const [showLedger, setShowLedger] = useState(false);
+  const [playTableMode, setPlayTableMode] = useState<boolean>(() => {
+    try {
+      return window.sessionStorage.getItem('texas:playTableMode') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [newPlayerName, setNewPlayerName] = useState('');
   const [newPlayerBuyIn, setNewPlayerBuyIn] = useState(true);
   const [chipDrafts, setChipDrafts] = useState<Record<string, string>>({});
@@ -187,6 +199,15 @@ export function TexasPage({
     window.setTimeout(() => {
       setNotice((prev) => (prev === msg ? null : prev));
     }, 2800);
+  }, []);
+
+  const togglePlayTableMode = useCallback((next: boolean) => {
+    setPlayTableMode(next);
+    try {
+      window.sessionStorage.setItem('texas:playTableMode', next ? '1' : '0');
+    } catch {
+      // Ignore storage restrictions.
+    }
   }, []);
 
   useEffect(() => {
@@ -677,6 +698,60 @@ export function TexasPage({
     await runOptimisticPatch(
       { ...game, entries: nextEntries, updatedAt: new Date().toISOString() },
       { action: 'deleteEntry', entryId },
+    );
+  }
+
+  async function handleAdvanceDealer(direction: 'next' | 'prev') {
+    if (!game || !canEdit) return;
+    const nextDealer = getAdjacentActivePlayerId(game.players, game.dealerPlayerId, direction);
+    if (!nextDealer) return;
+    const nextHand = direction === 'prev' ? Math.max(1, game.handNumber - 1) : game.handNumber + 1;
+    const dealerName = game.players.find((p) => p.id === nextDealer)?.name ?? '';
+    await runOptimisticPatch(
+      { ...game, dealerPlayerId: nextDealer, handNumber: nextHand, updatedAt: new Date().toISOString() },
+      { action: 'advanceDealer', direction },
+      dealerName ? t.tx.dealerMovedNotice(dealerName) : undefined,
+    );
+  }
+
+  async function handleSetDealer(playerId: string) {
+    if (!game || !canEdit) return;
+    const player = game.players.find((p) => p.id === playerId);
+    if (!player || player.status !== 'playing') return;
+    await runOptimisticPatch(
+      { ...game, dealerPlayerId: player.id, updatedAt: new Date().toISOString() },
+      { action: 'setDealer', playerId },
+      t.tx.dealerMovedNotice(player.name),
+    );
+  }
+
+  async function handleSwapSeats(playerIdA: string, playerIdB: string) {
+    if (!game || !canEdit || playerIdA === playerIdB) return;
+    const idxA = game.players.findIndex((p) => p.id === playerIdA);
+    const idxB = game.players.findIndex((p) => p.id === playerIdB);
+    if (idxA === -1 || idxB === -1) return;
+    const nextPlayers = [...game.players];
+    const tmp = nextPlayers[idxA];
+    nextPlayers[idxA] = nextPlayers[idxB];
+    nextPlayers[idxB] = tmp;
+    await runOptimisticPatch(
+      { ...game, players: nextPlayers, updatedAt: new Date().toISOString() },
+      { action: 'swapSeats', playerIdA, playerIdB },
+      t.tx.swappedNotice(game.players[idxA].name, game.players[idxB].name),
+    );
+  }
+
+  async function handleShuffleSeats() {
+    if (!game || !canEdit || game.players.length < 2) return;
+    const byId = new Map(game.players.map((p) => [p.id, p]));
+    const order = shufflePlayerOrder(game.players.map((p) => p.id));
+    const nextPlayers = order.map((id) => byId.get(id)!);
+    const dealerPlayerId =
+      nextPlayers.find((p) => p.status === 'playing')?.id ?? nextPlayers[0]?.id ?? null;
+    await runOptimisticPatch(
+      { ...game, players: nextPlayers, dealerPlayerId, updatedAt: new Date().toISOString() },
+      { action: 'shuffleSeats', order },
+      t.tx.shuffledNotice,
     );
   }
 
@@ -1195,9 +1270,47 @@ export function TexasPage({
                 </span>
               </div>
 
-              {isHost && (
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {isEnded ? (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {/* Play Table / Ledger Mode Switch */}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={playTableMode}
+                  aria-label={t.tx.playTableToggleAria}
+                  onClick={() => togglePlayTableMode(!playTableMode)}
+                  className="inline-flex items-center rounded-lg overflow-hidden cursor-pointer shrink-0"
+                  style={{
+                    background: 'var(--surface-control)',
+                    border: '1px solid var(--border-panel)',
+                  }}
+                >
+                  <span
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold transition-colors"
+                    style={
+                      playTableMode
+                        ? { background: 'var(--cta-bg)', color: 'var(--cta-text)' }
+                        : { color: 'var(--text-secondary)' }
+                    }
+                  >
+                    <CircleDot className="w-3 h-3" />
+                    {t.tx.viewPlayTable}
+                  </span>
+                  <span
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold transition-colors"
+                    style={
+                      !playTableMode
+                        ? { background: 'var(--cta-bg)', color: 'var(--cta-text)' }
+                        : { color: 'var(--text-secondary)' }
+                    }
+                  >
+                    <LayoutList className="w-3 h-3" />
+                    {t.tx.viewLedger}
+                  </span>
+                </button>
+
+                {isHost && (
+                  <>
+                    {isEnded ? (
                     <button
                       type="button"
                       disabled={isBusy}
@@ -1282,8 +1395,9 @@ export function TexasPage({
                       {t.deleteTableBtn}
                     </button>
                   )}
-                </div>
-              )}
+                  </>
+                )}
+              </div>
             </div>
 
             {isLocalGame && (
@@ -1380,8 +1494,23 @@ export function TexasPage({
               </div>
             </section>
 
-            {/* Players Ledger */}
+            {/* Players Ledger / Play Table */}
             <section className="theme-panel p-3.5 sm:p-4 space-y-3">
+              {playTableMode ? (
+                <TexasTableView
+                  game={game}
+                  stats={stats}
+                  totals={totals}
+                  canEdit={canEdit}
+                  isBusy={isBusy}
+                  onAdvanceDealer={(dir) => void handleAdvanceDealer(dir)}
+                  onSetDealer={(id) => void handleSetDealer(id)}
+                  onSwapSeats={(a, b) => void handleSwapSeats(a, b)}
+                  onShuffleSeats={() => void handleShuffleSeats()}
+                  onQuickRebuy={(id) => void handleAddRebuy(id)}
+                  onOpenPlayerModal={(id) => setEditingPlayerId(id)}
+                />
+              ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 {game.players.map((p) => {
                   const st = stats[p.id];
@@ -1526,6 +1655,7 @@ export function TexasPage({
                   );
                 })}
               </div>
+              )}
 
               {/* Add Player */}
               {canEdit && game.players.length < 12 && (

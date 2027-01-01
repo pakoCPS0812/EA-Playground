@@ -421,6 +421,31 @@ export interface Translations {
     allEven: string;
     noCountedPlayers: string;
     addPlayerInitialBuyIn: string;
+    viewPlayTable: string;
+    viewLedger: string;
+    playTableToggleAria: string;
+    handLabel: (n: number) => string;
+    nextHandBtn: string;
+    prevHandBtn: string;
+    swapSeatsBtn: string;
+    cancelSwapBtn: string;
+    shuffleSeatsBtn: string;
+    confirmShuffle: string;
+    seatNumber: (n: number) => string;
+    dealerBadge: string;
+    sbBadge: string;
+    bbBadge: string;
+    utgBadge: string;
+    setDealerBtn: string;
+    swapWithOtherBtn: string;
+    managePlayerBtn: string;
+    swapPickFirst: string;
+    swapPickSecond: (name: string) => string;
+    swappedNotice: (a: string, b: string) => string;
+    shuffledNotice: string;
+    dealerMovedNotice: (name: string) => string;
+    tapSeatHint: string;
+    headsUpNote: string;
   };
 }
 
@@ -898,6 +923,31 @@ const ZH: Translations = {
     allEven: '已點碼玩家打和，唔使過數。',
     noCountedPlayers: '輸入玩家剩餘籌碼後會自動計算過數表。',
     addPlayerInitialBuyIn: '自動計 1 手買入',
+    viewPlayTable: '牌枱座位',
+    viewLedger: '帳目列表',
+    playTableToggleAria: '切換牌枱座位模式',
+    handLabel: (n) => `第 ${n} 手`,
+    nextHandBtn: '下一手',
+    prevHandBtn: '上一手',
+    swapSeatsBtn: '換位',
+    cancelSwapBtn: '取消換位',
+    shuffleSeatsBtn: '隨機抽位',
+    confirmShuffle: '隨機重排所有座位？',
+    seatNumber: (n) => `#${n}`,
+    dealerBadge: 'D',
+    sbBadge: 'SB',
+    bbBadge: 'BB',
+    utgBadge: 'UTG',
+    setDealerBtn: '設為莊家 (D)',
+    swapWithOtherBtn: '換位',
+    managePlayerBtn: '詳細 / 離枱',
+    swapPickFirst: '點擊第一位要換位嘅玩家',
+    swapPickSecond: (name) => `點擊要同「${name}」交換座位嘅玩家`,
+    swappedNotice: (a, b) => `已交換 ${a} 同 ${b} 嘅座位`,
+    shuffledNotice: '已隨機重新安排座位',
+    dealerMovedNotice: (name) => `莊家 (D) 轉去 ${name}`,
+    tapSeatHint: '點擊任何座位可快速補碼、設莊家或管理籌碼',
+    headsUpNote: '單挑規則：莊家 = 細盲 (D·SB)',
   },
 };
 
@@ -1377,6 +1427,31 @@ const EN: Translations = {
     allEven: 'Everyone counted is even — no transfers needed.',
     noCountedPlayers: 'Enter remaining chips to generate settlement transfers.',
     addPlayerInitialBuyIn: 'Include 1 buy-in',
+    viewPlayTable: 'Play Table',
+    viewLedger: 'Ledger',
+    playTableToggleAria: 'Toggle Play Table view',
+    handLabel: (n) => `Hand #${n}`,
+    nextHandBtn: 'Next Hand',
+    prevHandBtn: 'Prev',
+    swapSeatsBtn: 'Swap Seats',
+    cancelSwapBtn: 'Cancel Swap',
+    shuffleSeatsBtn: 'Shuffle Seats',
+    confirmShuffle: 'Shuffle all seats?',
+    seatNumber: (n) => `#${n}`,
+    dealerBadge: 'D',
+    sbBadge: 'SB',
+    bbBadge: 'BB',
+    utgBadge: 'UTG',
+    setDealerBtn: 'Set Dealer (D)',
+    swapWithOtherBtn: 'Swap Seat',
+    managePlayerBtn: 'Manage',
+    swapPickFirst: 'Tap the first player to swap',
+    swapPickSecond: (name) => `Tap a seat to swap with ${name}`,
+    swappedNotice: (a, b) => `Swapped seats: ${a} ↔ ${b}`,
+    shuffledNotice: 'Seats shuffled randomly',
+    dealerMovedNotice: (name) => `Dealer (D) moved to ${name}`,
+    tapSeatHint: 'Tap any seat to quick-rebuy, move Dealer, or manage stack',
+    headsUpNote: 'Heads-up: Dealer posts SB (D·SB)',
   },
 };
 

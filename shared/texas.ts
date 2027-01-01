@@ -46,8 +46,18 @@ export interface TexasGameState {
   players: TexasPlayer[];
   entries: TexasLedgerEntry[];
   rules: TexasRules;
+  dealerPlayerId: string | null;
+  handNumber: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface TexasSeatPositions {
+  dealerId: string | null;
+  smallBlindId: string | null;
+  bigBlindId: string | null;
+  utgId: string | null;
+  activeCount: number;
 }
 
 export interface TexasGameSummary {
@@ -111,6 +121,10 @@ export type TexasPatchInput =
   | { action: 'reenterPlayer'; playerId: string; addBuyIn?: boolean }
   | { action: 'addPlayer'; name: string; initialBuyIn?: boolean }
   | { action: 'renamePlayer'; playerId: string; name: string }
+  | { action: 'advanceDealer'; direction?: 'next' | 'prev' }
+  | { action: 'setDealer'; playerId: string }
+  | { action: 'swapSeats'; playerIdA: string; playerIdB: string }
+  | { action: 'shuffleSeats'; order?: string[] }
   | { action: 'endSession' }
   | { action: 'reopenSession' }
   | { action: 'rotateInvite' }
@@ -200,12 +214,119 @@ export function normalizeTexasGame(raw: TexasGameState): TexasGameState {
         : DEFAULT_TEXAS_RULES.currency,
   };
 
+  const handNumber =
+    typeof raw.handNumber === 'number' && Number.isFinite(raw.handNumber) && raw.handNumber >= 1
+      ? Math.floor(raw.handNumber)
+      : 1;
+
+  const hasValidDealer =
+    typeof raw.dealerPlayerId === 'string' && players.some((p) => p.id === raw.dealerPlayerId);
+  const dealerPlayerId = hasValidDealer
+    ? raw.dealerPlayerId
+    : (players.find((p) => p.status === 'playing')?.id ?? players[0]?.id ?? null);
+
   return {
     ...raw,
     players,
     entries,
     rules,
+    dealerPlayerId,
+    handNumber,
   };
+}
+
+export function computeTexasSeatPositions(game: TexasGameState): TexasSeatPositions {
+  const active = game.players.filter((p) => p.status === 'playing');
+  const activeCount = active.length;
+  if (activeCount === 0) {
+    return {
+      dealerId: null,
+      smallBlindId: null,
+      bigBlindId: null,
+      utgId: null,
+      activeCount: 0,
+    };
+  }
+
+  let anchorIdx = game.dealerPlayerId
+    ? game.players.findIndex((p) => p.id === game.dealerPlayerId)
+    : -1;
+  if (anchorIdx === -1) anchorIdx = 0;
+
+  let resolvedDealerId: string | null = null;
+  for (let step = 0; step < game.players.length; step += 1) {
+    const candidate = game.players[(anchorIdx + step) % game.players.length];
+    if (candidate.status === 'playing') {
+      resolvedDealerId = candidate.id;
+      break;
+    }
+  }
+
+  const dealerIdxInActive = Math.max(
+    0,
+    active.findIndex((p) => p.id === resolvedDealerId),
+  );
+  const dealerId = active[dealerIdxInActive].id;
+
+  if (activeCount === 1) {
+    return {
+      dealerId,
+      smallBlindId: null,
+      bigBlindId: null,
+      utgId: null,
+      activeCount: 1,
+    };
+  }
+
+  if (activeCount === 2) {
+    return {
+      dealerId,
+      smallBlindId: dealerId,
+      bigBlindId: active[(dealerIdxInActive + 1) % 2].id,
+      utgId: dealerId,
+      activeCount: 2,
+    };
+  }
+
+  return {
+    dealerId,
+    smallBlindId: active[(dealerIdxInActive + 1) % activeCount].id,
+    bigBlindId: active[(dealerIdxInActive + 2) % activeCount].id,
+    utgId: active[(dealerIdxInActive + 3) % activeCount].id,
+    activeCount,
+  };
+}
+
+export function getAdjacentActivePlayerId(
+  players: readonly TexasPlayer[],
+  currentDealerId: string | null,
+  direction: 'next' | 'prev',
+): string | null {
+  if (players.length === 0) return null;
+  const startIdx = currentDealerId ? players.findIndex((p) => p.id === currentDealerId) : -1;
+  if (startIdx === -1) {
+    return players.find((p) => p.status === 'playing')?.id ?? null;
+  }
+
+  for (let step = 1; step <= players.length; step += 1) {
+    const idx =
+      (startIdx + (direction === 'prev' ? -step : step) + players.length * 2) % players.length;
+    if (players[idx].status === 'playing') {
+      return players[idx].id;
+    }
+  }
+  return null;
+}
+
+export function shufflePlayerOrder(playerIds: readonly string[]): string[] {
+  const copy = [...playerIds];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy;
 }
 
 export function computeTexasStats(game: TexasGameState): Record<string, TexasPlayerStats> {

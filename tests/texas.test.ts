@@ -12,11 +12,14 @@ import {
   DEFAULT_TEXAS_RULES,
   cashToChips,
   chipsToCash,
+  computeTexasSeatPositions,
   computeTexasStats,
   computeTexasTableTotals,
   computeTexasTransfers,
+  normalizeTexasGame,
   validateTexasRules,
   type TexasGameResponse,
+  type TexasGameState,
   type TexasListResponse,
 } from '../shared/texas.ts';
 import {
@@ -428,5 +431,230 @@ describe('localTexas & /api/texas', () => {
       await txGet(new Request('http://localhost/api/texas', { headers: { cookie: guestCookie } }))
     ).json()) as TexasListResponse;
     expect(guestList.saved.some((g) => g.id === id)).toBe(false);
+  });
+
+  it('computes D/SB/BB/UTG positions accurately for 2, 3, 6, cashed-out, and legacy games', () => {
+    const base = createLocalTexasGame({
+      title: 'Positions',
+      playerNames: ['A', 'B', 'C', 'D', 'E', 'F'],
+    });
+
+    // 6 active players
+    expect(computeTexasSeatPositions(base)).toEqual({
+      dealerId: 'p0',
+      smallBlindId: 'p1',
+      bigBlindId: 'p2',
+      utgId: 'p3',
+      activeCount: 6,
+    });
+
+    // Skip cashed-out p1 (SB) and p2 (BB)
+    const skipped: TexasGameState = {
+      ...base,
+      players: base.players.map((p) =>
+        p.id === 'p1' || p.id === 'p2' ? { ...p, status: 'cashed_out', finalChips: 1000 } : p,
+      ),
+    };
+    expect(computeTexasSeatPositions(skipped)).toEqual({
+      dealerId: 'p0',
+      smallBlindId: 'p3',
+      bigBlindId: 'p4',
+      utgId: 'p5',
+      activeCount: 4,
+    });
+
+    // 3 active players
+    const three = createLocalTexasGame({ title: '3P', playerNames: ['A', 'B', 'C'] });
+    expect(computeTexasSeatPositions(three)).toEqual({
+      dealerId: 'p0',
+      smallBlindId: 'p1',
+      bigBlindId: 'p2',
+      utgId: 'p0',
+      activeCount: 3,
+    });
+
+    // 2 active players (Heads-Up: Dealer = SB = UTG)
+    const hu = createLocalTexasGame({ title: 'HU', playerNames: ['A', 'B'] });
+    expect(computeTexasSeatPositions(hu)).toEqual({
+      dealerId: 'p0',
+      smallBlindId: 'p0',
+      bigBlindId: 'p1',
+      utgId: 'p0',
+      activeCount: 2,
+    });
+
+    // All cashed out
+    const none: TexasGameState = {
+      ...hu,
+      players: hu.players.map((p) => ({ ...p, status: 'cashed_out', finalChips: 1000 })),
+    };
+    expect(computeTexasSeatPositions(none)).toEqual({
+      dealerId: null,
+      smallBlindId: null,
+      bigBlindId: null,
+      utgId: null,
+      activeCount: 0,
+    });
+
+    // Legacy normalization missing dealerPlayerId / handNumber
+    const legacy = {
+      ...three,
+      dealerPlayerId: undefined,
+      handNumber: undefined,
+    } as unknown as TexasGameState;
+    const normalized = normalizeTexasGame(legacy);
+    expect(normalized.dealerPlayerId).toBe('p0');
+    expect(normalized.handNumber).toBe(1);
+  });
+
+  it('supports advanceDealer, setDealer, swapSeats, and shuffleSeats locally and via /api/texas with RBAC', async () => {
+    // Local seat & dealer lifecycle
+    let local = createLocalTexasGame({
+      title: 'Local Seats',
+      playerNames: ['A', 'B', 'C', 'D'],
+    });
+    expect(local.dealerPlayerId).toBe('p0');
+    expect(local.handNumber).toBe(1);
+
+    // Cash out p1 so advanceDealer skips p1
+    local = patchLocalTexasGame(local.id, {
+      action: 'setChips',
+      playerId: 'p1',
+      chips: 800,
+      markCashedOut: true,
+    });
+    local = patchLocalTexasGame(local.id, { action: 'advanceDealer', direction: 'next' });
+    expect(local.dealerPlayerId).toBe('p2');
+    expect(local.handNumber).toBe(2);
+
+    local = patchLocalTexasGame(local.id, { action: 'advanceDealer', direction: 'prev' });
+    expect(local.dealerPlayerId).toBe('p0');
+    expect(local.handNumber).toBe(1);
+
+    // Prev at hand 1 stays floored at 1
+    local = patchLocalTexasGame(local.id, { action: 'advanceDealer', direction: 'prev' });
+    expect(local.dealerPlayerId).toBe('p3');
+    expect(local.handNumber).toBe(1);
+
+    // setDealer rejects cashed-out player
+    expect(() =>
+      patchLocalTexasGame(local.id, { action: 'setDealer', playerId: 'p1' }),
+    ).toThrow();
+    local = patchLocalTexasGame(local.id, { action: 'setDealer', playerId: 'p2' });
+    expect(local.dealerPlayerId).toBe('p2');
+
+    // swapSeats swaps players and preserves dealerPlayerId
+    local = patchLocalTexasGame(local.id, {
+      action: 'swapSeats',
+      playerIdA: 'p0',
+      playerIdB: 'p3',
+    });
+    expect(local.players.map((p) => p.id)).toEqual(['p3', 'p1', 'p2', 'p0']);
+    expect(local.dealerPlayerId).toBe('p2');
+    expect(() =>
+      patchLocalTexasGame(local.id, { action: 'swapSeats', playerIdA: 'p0', playerIdB: 'p0' }),
+    ).toThrow();
+
+    // shuffleSeats explicit order
+    local = patchLocalTexasGame(local.id, {
+      action: 'shuffleSeats',
+      order: ['p1', 'p3', 'p0', 'p2'],
+    });
+    expect(local.players.map((p) => p.id)).toEqual(['p1', 'p3', 'p0', 'p2']);
+    // First playing player is p3 (since p1 is cashed_out)
+    expect(local.dealerPlayerId).toBe('p3');
+
+    // shuffleSeats rejects bad permutation
+    expect(() =>
+      patchLocalTexasGame(local.id, { action: 'shuffleSeats', order: ['p0', 'p0', 'p1', 'p2'] }),
+    ).toThrow();
+
+    // Cloud API RBAC & validation
+    const hostCookie = await registerUser('txseat_host', 'pass1234');
+    const guestCookie = await registerUser('txseat_guest', 'pass1234');
+
+    const createRes = await txCreate(
+      jsonReq(
+        'http://localhost/api/texas',
+        'POST',
+        { title: 'Cloud Seats', playerNames: ['A', 'B', 'C', 'D'] },
+        hostCookie,
+      ),
+    );
+    expect(createRes.status).toBe(201);
+    const created = (await createRes.json()) as TexasGameResponse;
+    const id = created.game.id;
+
+    // Guest blocked with 403
+    for (const payload of [
+      { action: 'advanceDealer', direction: 'next' },
+      { action: 'setDealer', playerId: 'p1' },
+      { action: 'swapSeats', playerIdA: 'p0', playerIdB: 'p1' },
+      { action: 'shuffleSeats' },
+    ]) {
+      const r = await txPatch(
+        jsonReq(`http://localhost/api/texas?id=${id}`, 'PATCH', payload, guestCookie),
+      );
+      expect(r.status).toBe(403);
+    }
+
+    // Host advances, swaps, shuffles
+    const advRes = await txPatch(
+      jsonReq(
+        `http://localhost/api/texas?id=${id}`,
+        'PATCH',
+        { action: 'advanceDealer', direction: 'next' },
+        hostCookie,
+      ),
+    );
+    expect(advRes.status).toBe(200);
+    const advBody = (await advRes.json()) as TexasGameResponse;
+    expect(advBody.game.dealerPlayerId).toBe('p1');
+    expect(advBody.game.handNumber).toBe(2);
+
+    const swapRes = await txPatch(
+      jsonReq(
+        `http://localhost/api/texas?id=${id}`,
+        'PATCH',
+        { action: 'swapSeats', playerIdA: 'p0', playerIdB: 'p2' },
+        hostCookie,
+      ),
+    );
+    expect(swapRes.status).toBe(200);
+    const swapBody = (await swapRes.json()) as TexasGameResponse;
+    expect(swapBody.game.players.map((p) => p.id)).toEqual(['p2', 'p1', 'p0', 'p3']);
+
+    // Invalid shuffle permutation -> 400
+    const badShuffle = await txPatch(
+      jsonReq(
+        `http://localhost/api/texas?id=${id}`,
+        'PATCH',
+        { action: 'shuffleSeats', order: ['p0', 'p1'] },
+        hostCookie,
+      ),
+    );
+    expect(badShuffle.status).toBe(400);
+
+    // Random shuffle (omitted order) -> 200 preserving all player IDs
+    const randShuffle = await txPatch(
+      jsonReq(`http://localhost/api/texas?id=${id}`, 'PATCH', { action: 'shuffleSeats' }, hostCookie),
+    );
+    expect(randShuffle.status).toBe(200);
+    const randBody = (await randShuffle.json()) as TexasGameResponse;
+    expect(randBody.game.players.map((p) => p.id).sort()).toEqual(['p0', 'p1', 'p2', 'p3']);
+
+    // End session -> 400 on seat/button mutations
+    await txPatch(
+      jsonReq(`http://localhost/api/texas?id=${id}`, 'PATCH', { action: 'endSession' }, hostCookie),
+    );
+    const endedAdv = await txPatch(
+      jsonReq(
+        `http://localhost/api/texas?id=${id}`,
+        'PATCH',
+        { action: 'advanceDealer', direction: 'next' },
+        hostCookie,
+      ),
+    );
+    expect(endedAdv.status).toBe(400);
   });
 });
