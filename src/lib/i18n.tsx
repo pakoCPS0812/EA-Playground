@@ -237,6 +237,11 @@ export interface Translations {
   adminHostedCount: (n: number) => string;
   adminJoinedAt: (date: string) => string;
   adminNoUsers: string;
+  adminResetGamesTitle: string;
+  adminResetGamesDesc: string;
+  adminResetGamesBtn: string;
+  adminResetGamesConfirm: string;
+  adminResetGamesSuccess: (count: number) => string;
   // Nuke Explosion FX
   nukeTitle2x: string;
   nukeTitle3x: string;
@@ -526,6 +531,11 @@ const ZH: Translations = {
   adminHostedCount: (n) => `${n} 枱`,
   adminJoinedAt: (date) => `註冊於 ${date}`,
   adminNoUsers: '搵唔到符合條件嘅用戶。',
+  adminResetGamesTitle: '重置雲端測試牌局',
+  adminResetGamesDesc: '清空 Upstash 內所有牌局及記錄，保留所有用戶帳號、登入狀態同好友名單。',
+  adminResetGamesBtn: '清空所有牌局',
+  adminResetGamesConfirm: '確定清空所有雲端牌局？無法復原',
+  adminResetGamesSuccess: (count) => `已清空 ${count} 個雲端牌局（帳號及好友已保留）`,
   // Nuke Explosion FX
   nukeTitle2x: '💥 雙炒核爆 2×！',
   nukeTitle3x: '☢️ 三炒超新星核爆 3×！！',
@@ -816,6 +826,11 @@ const EN: Translations = {
   adminHostedCount: (n) => `${n} tables`,
   adminJoinedAt: (date) => `Joined ${date}`,
   adminNoUsers: 'No matching users found.',
+  adminResetGamesTitle: 'Reset Cloud Test Games',
+  adminResetGamesDesc: 'Delete all games & records in Upstash while keeping all user accounts, sessions, and friends.',
+  adminResetGamesBtn: 'Reset All Games',
+  adminResetGamesConfirm: 'Delete all cloud games? Cannot be undone',
+  adminResetGamesSuccess: (count) => `Cleared ${count} cloud game(s) (accounts & friends kept)`,
   // Nuke Explosion FX
   nukeTitle2x: '💥 DOUBLE NUKE 2×!',
   nukeTitle3x: '☢️ TRIPLE MEGA-NUKE 3×!!',

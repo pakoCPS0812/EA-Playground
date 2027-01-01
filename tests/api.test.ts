@@ -411,6 +411,49 @@ describe('Big Two Scoreboard API — auth, permissions, friends, end session, ad
       }),
     );
     expect(newLogin.status).toBe(200);
+
+    // Create a cloud game as member1
+    const memberCookie = newLogin.headers.get('set-cookie')!.split(';')[0];
+    const gRes = await createGame(
+      jsonReq(
+        'http://localhost/api/games',
+        'POST',
+        {
+          title: 'Temp Test Table',
+          playerNames: ['A', 'B', 'C', 'D'],
+          rules: { enabled: true, doubleAt: 10, tripleAt: 13 },
+        },
+        memberCookie,
+      ),
+    );
+    expect(gRes.status).toBe(201);
+
+    // Non-admin cannot reset all games
+    const memberReset = await adminUserAction(
+      jsonReq('http://localhost/api/admin/users', 'POST', { action: 'resetGames' }, memberCookie),
+    );
+    expect(memberReset.status).toBe(403);
+
+    // Admin resets all games while keeping user accounts & sessions
+    const adminReset = await adminUserAction(
+      jsonReq('http://localhost/api/admin/users', 'POST', { action: 'resetGames' }, admin.cookie),
+    );
+    expect(adminReset.status).toBe(200);
+    const resetData = (await adminReset.json()) as AdminUsersResponse;
+    expect(resetData.deletedGames).toBeGreaterThanOrEqual(1);
+    expect(resetData.users).toHaveLength(2);
+
+    // Games list is now empty for member1, while session still works
+    const afterList = (await (
+      await listGames(new Request('http://localhost/api/games', { headers: { cookie: memberCookie } }))
+    ).json()) as GamesListResponse;
+    expect(afterList.hosted).toHaveLength(0);
+    expect(afterList.saved).toHaveLength(0);
+
+    const stillLoggedIn = (await (
+      await authMe(new Request('http://localhost/api/auth/me', { headers: { cookie: memberCookie } }))
+    ).json()) as AuthResponse;
+    expect(stillLoggedIn.user?.username).toBe('member1');
   });
 
   it('resolves Upstash credentials from both UPSTASH_REDIS_REST_* and KV_REST_API_*', () => {

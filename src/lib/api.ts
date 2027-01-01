@@ -121,6 +121,13 @@ export const api = {
     });
   },
 
+  adminResetGames(): Promise<AdminUsersResponse> {
+    return requestJson<AdminUsersResponse>('/api/admin/users', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'resetGames' }),
+    });
+  },
+
   // Games
   listGames(): Promise<GamesListResponse> {
     return requestJson<GamesListResponse>('/api/games');

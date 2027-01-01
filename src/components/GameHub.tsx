@@ -619,7 +619,10 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
       )}
 
       {showAdminModal && (
-        <AdminModal onClose={() => setShowAdminModal(false)} />
+        <AdminModal
+          onGamesReset={() => void loadHubData()}
+          onClose={() => setShowAdminModal(false)}
+        />
       )}
     </div>
   );

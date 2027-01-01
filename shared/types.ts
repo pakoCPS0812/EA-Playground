@@ -203,6 +203,7 @@ export interface FriendGamesResponse {
 
 export interface AdminUsersResponse {
   users: AdminUserRecord[];
+  deletedGames?: number;
   storageBackend: StorageBackend;
 }
 
@@ -216,4 +217,7 @@ export type AdminUserActionRequest =
       action: 'setRole';
       userId: string;
       isAdmin: boolean;
+    }
+  | {
+      action: 'resetGames';
     };
