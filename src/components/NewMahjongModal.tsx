@@ -1,15 +1,21 @@
 import { Flame, HardDrive, Plus, Trash2, Users, X } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import {
   DEFAULT_MAHJONG_RULES,
   WIND_LABEL_EN,
   WIND_LABEL_ZH,
   WIND_ORDER,
+  computeStakeMultiplierFromStartingScore,
+  getHalfShare,
   validateMahjongRules,
   type CreateMahjongInput,
   type MahjongRules,
 } from '../../shared/mahjong.ts';
 import { useI18n } from '../lib/i18n.tsx';
+import { MahjongPayoutPreview } from './MahjongPayoutPreview.tsx';
+
+const STARTING_SCORE_PRESETS = [4, 8, 16, 32, 64, 100] as const;
+const FAN_VALUES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] as const;
 
 interface NewMahjongModalProps {
   mode: 'card' | 'modal';
@@ -35,7 +41,28 @@ export function NewMahjongModal({
     t.defaultPlayerName(4),
   ]);
   const [rules, setRules] = useState<MahjongRules>({ ...DEFAULT_MAHJONG_RULES });
+  const [startingScoreDraft, setStartingScoreDraft] = useState('16');
   const [error, setError] = useState<string | null>(null);
+
+  const parsedStartingScore = Number(startingScoreDraft);
+  const validStartingScore =
+    Number.isFinite(parsedStartingScore) && parsedStartingScore > 0 ? parsedStartingScore : 16;
+
+  const effectiveRules = useMemo<MahjongRules>(
+    () => ({
+      ...rules,
+      stakeMultiplier: computeStakeMultiplierFromStartingScore(
+        validStartingScore,
+        rules.minFan,
+        rules.preset,
+      ),
+    }),
+    [rules, validStartingScore],
+  );
+
+  const startHalfShare = getHalfShare(effectiveRules.minFan, effectiveRules);
+  const startDiscard = Math.round(startHalfShare * 2 * 100) / 100;
+  const startSelfDrawWin = Math.round(startHalfShare * 3 * 100) / 100;
 
   function addPlayer() {
     if (names.length >= 12) return;
@@ -49,7 +76,15 @@ export function NewMahjongModal({
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    const err = validateMahjongRules(rules);
+    if (!Number.isFinite(parsedStartingScore) || parsedStartingScore <= 0) {
+      setError(
+        lang === 'zh'
+          ? '請輸入大於 0 嘅起糊分數。'
+          : 'Starting score must be a positive number.',
+      );
+      return;
+    }
+    const err = validateMahjongRules(effectiveRules);
     if (err) {
       setError(err);
       return;
@@ -58,7 +93,7 @@ export function NewMahjongModal({
     await onCreate({
       title: title.trim() || t.mj.defaultTableName,
       playerNames: names.map((n, i) => n.trim() || t.defaultPlayerName(i + 1)),
-      rules,
+      rules: effectiveRules,
     });
   }
 
@@ -214,27 +249,84 @@ export function NewMahjongModal({
           </div>
         </section>
 
-        {/* Fan Bounds & Stake */}
-        <section className="theme-subcard rounded-xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="space-y-1.5">
-            <div className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
-              {t.mj.minFanLabel}
+        {/* Fan Range, Starting Score & Live Payout Preview */}
+        <section className="theme-subcard rounded-xl p-4 space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="mj-min-fan"
+                className="block text-xs font-semibold"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                {t.mj.minFanLabel}
+              </label>
+              <select
+                id="mj-min-fan"
+                value={rules.minFan}
+                onChange={(e) => {
+                  const nextMin = Number(e.target.value);
+                  setRules((prev) => ({
+                    ...prev,
+                    minFan: nextMin,
+                    maxFan: Math.max(nextMin, prev.maxFan),
+                  }));
+                }}
+                className="theme-input w-full rounded-lg px-2.5 py-2 text-sm font-bold tabular-nums"
+              >
+                {FAN_VALUES.map((val) => (
+                  <option key={val} value={val}>
+                    {t.mj.fanUnit(val)}
+                  </option>
+                ))}
+              </select>
             </div>
-            <div className="flex gap-1.5">
-              {[0, 1, 3].map((val) => {
-                const active = rules.minFan === val;
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="mj-max-fan"
+                className="block text-xs font-semibold"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                {t.mj.maxFanLabel}
+              </label>
+              <select
+                id="mj-max-fan"
+                value={rules.maxFan}
+                onChange={(e) => {
+                  const nextMax = Number(e.target.value);
+                  setRules((prev) => ({
+                    ...prev,
+                    maxFan: Math.max(prev.minFan, nextMax),
+                  }));
+                }}
+                className="theme-input w-full rounded-lg px-2.5 py-2 text-sm font-bold tabular-nums"
+              >
+                {FAN_VALUES.filter((val) => val >= rules.minFan).map((val) => (
+                  <option key={val} value={val}>
+                    {t.mj.fanUnit(val)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <label
+              htmlFor="mj-starting-score"
+              className="block text-xs font-semibold"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              {t.mj.startingScoreLabel}
+            </label>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {STARTING_SCORE_PRESETS.map((val) => {
+                const active = Number(startingScoreDraft) === val;
                 return (
                   <button
                     key={val}
                     type="button"
-                    onClick={() =>
-                      setRules((prev) => ({
-                        ...prev,
-                        minFan: val,
-                        maxFan: Math.max(val, prev.maxFan),
-                      }))
-                    }
-                    className="flex-1 rounded-lg py-1.5 text-xs font-bold tabular-nums cursor-pointer"
+                    onClick={() => setStartingScoreDraft(String(val))}
+                    className="rounded-lg px-2.5 py-1.5 text-xs font-bold tabular-nums cursor-pointer"
                     style={
                       active
                         ? { background: 'var(--cta-bg)', color: 'var(--cta-text)' }
@@ -249,77 +341,32 @@ export function NewMahjongModal({
                   </button>
                 );
               })}
+              <input
+                id="mj-starting-score"
+                type="number"
+                inputMode="decimal"
+                min="0.1"
+                step="any"
+                value={startingScoreDraft}
+                onChange={(e) => setStartingScoreDraft(e.target.value)}
+                placeholder={t.mj.customScorePlaceholder}
+                className="theme-input w-24 rounded-lg px-2.5 py-1.5 text-xs font-bold tabular-nums"
+              />
             </div>
+            <p className="text-[11px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
+              {t.mj.startingScoreHint(
+                effectiveRules.minFan,
+                startDiscard,
+                startHalfShare,
+                startSelfDrawWin,
+              )}
+            </p>
           </div>
 
-          <div className="space-y-1.5">
-            <div className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
-              {t.mj.maxFanLabel}
-            </div>
-            <div className="flex gap-1.5">
-              {[8, 10, 13].map((val) => {
-                const active = rules.maxFan === val;
-                return (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={() =>
-                      setRules((prev) => ({
-                        ...prev,
-                        maxFan: val,
-                        minFan: Math.min(prev.minFan, val),
-                      }))
-                    }
-                    className="flex-1 rounded-lg py-1.5 text-xs font-bold tabular-nums cursor-pointer"
-                    style={
-                      active
-                        ? { background: 'var(--cta-bg)', color: 'var(--cta-text)' }
-                        : {
-                            background: 'var(--surface-input)',
-                            color: 'var(--text-primary)',
-                            border: '1px solid var(--border-subtle)',
-                          }
-                    }
-                  >
-                    {val}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
-              {t.mj.stakeLabel}
-            </div>
-            <div className="flex gap-1.5">
-              {[0.5, 1, 2].map((val) => {
-                const active = rules.stakeMultiplier === val;
-                return (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={() => setRules((prev) => ({ ...prev, stakeMultiplier: val }))}
-                    className="flex-1 rounded-lg py-1.5 text-xs font-bold tabular-nums cursor-pointer"
-                    style={
-                      active
-                        ? { background: 'var(--cta-bg)', color: 'var(--cta-text)' }
-                        : {
-                            background: 'var(--surface-input)',
-                            color: 'var(--text-primary)',
-                            border: '1px solid var(--border-subtle)',
-                          }
-                    }
-                  >
-                    {val}×
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <MahjongPayoutPreview rules={effectiveRules} compact />
 
           <label
-            className="sm:col-span-3 inline-flex items-center gap-2 text-xs cursor-pointer select-none pt-1"
+            className="inline-flex items-center gap-2 text-xs cursor-pointer select-none pt-0.5"
             style={{ color: 'var(--text-secondary)' }}
           >
             <input

@@ -207,24 +207,76 @@ export function validateMahjongRules(rules: MahjongRules): string | null {
   if (!Number.isInteger(rules.maxFan) || rules.maxFan < rules.minFan || rules.maxFan > 13) {
     return 'Max fan must be an integer between minFan and 13.';
   }
-  if (!Number.isFinite(rules.stakeMultiplier) || rules.stakeMultiplier <= 0 || rules.stakeMultiplier > 1000) {
+  if (!Number.isFinite(rules.stakeMultiplier) || rules.stakeMultiplier <= 0 || rules.stakeMultiplier > 100_000) {
     return 'Stake multiplier must be a positive number.';
   }
   return null;
 }
 
+function roundMoney(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+export function getBaseHalfShare(fan: number, preset: MahjongScoringPreset): number {
+  const maxIdx = HALF_SPICY_HALF_SHARE.length - 1;
+  const clamped = Math.max(0, Math.min(maxIdx, Math.floor(fan)));
+  return preset === 'half_spicy' ? HALF_SPICY_HALF_SHARE[clamped] : 2 ** clamped;
+}
+
 export function getHalfShare(fan: number, rules: MahjongRules): number {
   const maxIdx = Math.min(HALF_SPICY_HALF_SHARE.length - 1, Math.max(0, rules.maxFan));
   const clamped = Math.max(0, Math.min(maxIdx, Math.floor(fan)));
-  const base =
-    rules.preset === 'half_spicy'
-      ? HALF_SPICY_HALF_SHARE[clamped]
-      : 2 ** clamped;
-  return base * rules.stakeMultiplier;
+  const base = getBaseHalfShare(clamped, rules.preset);
+  return roundMoney(base * rules.stakeMultiplier);
 }
 
-function roundMoney(value: number): number {
-  return Math.round(value * 100) / 100;
+export function computeStakeMultiplierFromStartingScore(
+  startingScore: number,
+  minFan: number,
+  preset: MahjongScoringPreset,
+): number {
+  const baseHalf = getBaseHalfShare(minFan, preset);
+  if (!Number.isFinite(startingScore) || startingScore <= 0 || baseHalf <= 0) {
+    return 1;
+  }
+  return startingScore / (2 * baseHalf);
+}
+
+export function getStartingScore(rules: MahjongRules): number {
+  return roundMoney(2 * getHalfShare(rules.minFan, rules));
+}
+
+export interface MahjongFanPayoutRow {
+  fan: number;
+  discardWin: number;
+  discardShooterPays: number;
+  discardOtherPays: number;
+  selfDrawEachPays: number;
+  selfDrawWin: number;
+  isStart: boolean;
+  isLimit: boolean;
+}
+
+export function getMahjongPayoutTable(rules: MahjongRules): MahjongFanPayoutRow[] {
+  const rows: MahjongFanPayoutRow[] = [];
+  for (let fan = rules.minFan; fan <= rules.maxFan; fan++) {
+    const halfShare = getHalfShare(fan, rules);
+    const discardWin = roundMoney(2 * halfShare);
+    const otherPay = rules.shooterRule === 'half_shooter' ? roundMoney(halfShare / 2) : 0;
+    const shooterPay =
+      rules.shooterRule === 'half_shooter' ? roundMoney(discardWin - 2 * otherPay) : discardWin;
+    rows.push({
+      fan,
+      discardWin,
+      discardShooterPays: shooterPay,
+      discardOtherPays: otherPay,
+      selfDrawEachPays: halfShare,
+      selfDrawWin: roundMoney(3 * halfShare),
+      isStart: fan === rules.minFan,
+      isLimit: fan === rules.maxFan,
+    });
+  }
+  return rows;
 }
 
 export function validateMahjongHandInput(
@@ -297,16 +349,18 @@ export function computeMahjongHandDeltas(
   }
 
   if (input.winType === 'discard' && input.winnerId && input.loserId) {
-    const winTotal = 2 * halfShare;
+    const winTotal = roundMoney(2 * halfShare);
     if (rules.shooterRule === 'full_shooter') {
-      deltas[input.winnerId] = roundMoney(winTotal);
-      deltas[input.loserId] = roundMoney(-winTotal);
+      deltas[input.winnerId] = winTotal;
+      deltas[input.loserId] = -winTotal;
     } else {
-      deltas[input.winnerId] = roundMoney(winTotal);
-      deltas[input.loserId] = roundMoney(-halfShare);
+      const otherPay = roundMoney(halfShare / 2);
+      const shooterPay = roundMoney(winTotal - 2 * otherPay);
+      deltas[input.winnerId] = winTotal;
+      deltas[input.loserId] = -shooterPay;
       for (const p of players) {
         if (p.id !== input.winnerId && p.id !== input.loserId) {
-          deltas[p.id] = roundMoney(-halfShare / 2);
+          deltas[p.id] = -otherPay;
         }
       }
     }

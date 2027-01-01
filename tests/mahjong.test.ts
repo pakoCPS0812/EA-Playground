@@ -14,9 +14,12 @@ import {
   computeMahjongHandDeltas,
   computeMahjongStats,
   computeMinTransfers,
+  computeStakeMultiplierFromStartingScore,
   getActiveMahjongPlayers,
   getBenchMahjongPlayers,
   getHalfShare,
+  getMahjongPayoutTable,
+  getStartingScore,
   normalizeMahjongGame,
   type MahjongGameResponse,
   type MahjongGameState,
@@ -188,6 +191,62 @@ describe('HK Mahjong scoring math', () => {
     expect(computeDealerStateAfterHands(PLAYERS, [], DEFAULT_MAHJONG_RULES).prevailingWind).toBe(
       'east',
     );
+  });
+
+  it('derives custom starting scores, renders payout tables matching deltas, and keeps odd half-shooter zero-sum', () => {
+    const cases = [
+      { minFan: 3, maxFan: 10, startScore: 16, preset: 'half_spicy' as const, shooterRule: 'full_shooter' as const },
+      { minFan: 3, maxFan: 8, startScore: 20, preset: 'half_spicy' as const, shooterRule: 'full_shooter' as const },
+      { minFan: 1, maxFan: 6, startScore: 10, preset: 'full_spicy' as const, shooterRule: 'full_shooter' as const },
+      { minFan: 5, maxFan: 13, startScore: 15, preset: 'half_spicy' as const, shooterRule: 'half_shooter' as const },
+    ];
+
+    for (const c of cases) {
+      const stakeMultiplier = computeStakeMultiplierFromStartingScore(
+        c.startScore,
+        c.minFan,
+        c.preset,
+      );
+      const rules = {
+        ...DEFAULT_MAHJONG_RULES,
+        preset: c.preset,
+        shooterRule: c.shooterRule,
+        minFan: c.minFan,
+        maxFan: c.maxFan,
+        stakeMultiplier,
+      };
+      expect(getStartingScore(rules)).toBe(c.startScore);
+
+      const table = getMahjongPayoutTable(rules);
+      expect(table).toHaveLength(c.maxFan - c.minFan + 1);
+      expect(table[0].isStart).toBe(true);
+      expect(table[table.length - 1].isLimit).toBe(true);
+      expect(table[0].discardWin).toBe(c.startScore);
+
+      for (const row of table) {
+        const discardDeltas = computeMahjongHandDeltas(
+          PLAYERS,
+          { winType: 'discard', fan: row.fan, winnerId: 's0', loserId: 's1' },
+          rules,
+        );
+        expect(discardDeltas.s0).toBe(row.discardWin);
+        expect(discardDeltas.s1).toBe(-row.discardShooterPays);
+        if (c.shooterRule === 'half_shooter') {
+          expect(discardDeltas.s2).toBe(-row.discardOtherPays);
+          expect(discardDeltas.s3).toBe(-row.discardOtherPays);
+        }
+        expect(sumDeltas(discardDeltas)).toBe(0);
+
+        const sdDeltas = computeMahjongHandDeltas(
+          PLAYERS,
+          { winType: 'self_draw', fan: row.fan, winnerId: 's2', loserId: null },
+          rules,
+        );
+        expect(sdDeltas.s2).toBe(row.selfDrawWin);
+        expect(sdDeltas.s0).toBe(-row.selfDrawEachPays);
+        expect(sumDeltas(sdDeltas)).toBe(0);
+      }
+    }
   });
 });
 

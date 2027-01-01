@@ -270,6 +270,21 @@ export interface Translations {
     halfShooterDesc: string;
     minFanLabel: string;
     maxFanLabel: string;
+    startingScoreLabel: string;
+    startingScoreHint: (
+      minFan: number,
+      discard: number,
+      selfDrawEach: number,
+      selfDrawWin: number,
+    ) => string;
+    customScorePlaceholder: string;
+    payoutPreviewTitle: string;
+    payoutTableBtn: string;
+    colFan: string;
+    colDiscard: string;
+    colSelfDraw: string;
+    startBadge: string;
+    halfShooterBreakdown: (shooter: number, other: number) => string;
     stakeLabel: string;
     drawKeepsDealer: string;
     seatsLabel: string;
@@ -663,8 +678,19 @@ const ZH: Translations = {
     fullShooterDesc: '出銃者獨自賠全數（2×半份）',
     halfShooter: '半銃',
     halfShooterDesc: '出銃者賠一半，另外兩家夾一半',
-    minFanLabel: '起糊',
-    maxFanLabel: '封頂 (爆棚)',
+    minFanLabel: '起糊番數',
+    maxFanLabel: '封頂番數 (爆棚)',
+    startingScoreLabel: '起糊分數 (出銃)',
+    startingScoreHint: (minFan, discard, selfDrawEach, selfDrawWin) =>
+      `${minFan} 番：出銃 ${discard} · 自摸每家 ${selfDrawEach} (總收 ${selfDrawWin})`,
+    customScorePlaceholder: '自訂',
+    payoutPreviewTitle: '分數預覽表',
+    payoutTableBtn: '分數表',
+    colFan: '番數',
+    colDiscard: '出銃',
+    colSelfDraw: '自摸 (每家 → 總收)',
+    startBadge: '起糊',
+    halfShooterBreakdown: (shooter, other) => `銃${shooter} / 閒${other}`,
     stakeLabel: '倍數',
     drawKeepsDealer: '流局連莊',
     seatsLabel: '東南西北四位',
@@ -1073,8 +1099,19 @@ const EN: Translations = {
     fullShooterDesc: 'Discarder pays full amount alone',
     halfShooter: 'Half Shooter',
     halfShooterDesc: 'Discarder pays half; others split half',
-    minFanLabel: 'Min Fan',
-    maxFanLabel: 'Max Fan (Limit)',
+    minFanLabel: 'Starting Fan',
+    maxFanLabel: 'Ending Fan (Limit)',
+    startingScoreLabel: 'Starting Score (Discard)',
+    startingScoreHint: (minFan, discard, selfDrawEach, selfDrawWin) =>
+      `${minFan}F: Discard ${discard} · Self-Draw ${selfDrawEach} each (${selfDrawWin} total)`,
+    customScorePlaceholder: 'Custom',
+    payoutPreviewTitle: 'Score Preview Table',
+    payoutTableBtn: 'Payouts',
+    colFan: 'Fan',
+    colDiscard: 'Discard',
+    colSelfDraw: 'Self-Draw (Each → Total)',
+    startBadge: 'Start',
+    halfShooterBreakdown: (shooter, other) => `S:${shooter} / O:${other}`,
     stakeLabel: 'Stake Scale',
     drawKeepsDealer: 'Draw keeps dealer',
     seatsLabel: 'Seats (E / S / W / N)',

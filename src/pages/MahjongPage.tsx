@@ -18,6 +18,7 @@ import {
   RotateCw,
   Server,
   Shield,
+  TableProperties,
   Trash2,
   Undo2,
   Users,
@@ -34,6 +35,7 @@ import {
   computeMahjongHandDeltas,
   computeMahjongStats,
   getActiveMahjongPlayers,
+  getStartingScore,
   normalizeMahjongGame,
   validateMahjongHandInput,
   type AddMahjongHandInput,
@@ -66,6 +68,7 @@ import { AuthModal } from '../components/AuthModal.tsx';
 import { FriendsModal } from '../components/FriendsModal.tsx';
 import { TableLoadingSkeleton, TopLoadingBar } from '../components/LoadingSkeleton.tsx';
 import { MahjongBenchPanel } from '../components/MahjongBenchPanel.tsx';
+import { MahjongPayoutPreview } from '../components/MahjongPayoutPreview.tsx';
 import { MahjongScoreboardTable } from '../components/MahjongScoreboardTable.tsx';
 import { NewMahjongModal } from '../components/NewMahjongModal.tsx';
 import { ThemePicker } from '../components/ThemePicker.tsx';
@@ -167,6 +170,7 @@ export function MahjongPage({
 
   const [showNewModal, setShowNewModal] = useState(false);
   const [showAddHandModal, setShowAddHandModal] = useState(false);
+  const [showPayoutModal, setShowPayoutModal] = useState(false);
   const [editingPlayerId, setEditingPlayerId] = useState<string | null>(null);
   const [seatNameDraft, setSeatNameDraft] = useState('');
   const [benchMinimized, setBenchMinimized] = useState<boolean>(() => {
@@ -1318,6 +1322,15 @@ export function MahjongPage({
                     </>
                   )}
                 </span>
+
+                <button
+                  type="button"
+                  onClick={() => setShowPayoutModal(true)}
+                  className="theme-btn-secondary inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold cursor-pointer"
+                >
+                  <TableProperties className="w-3 h-3" style={{ color: 'var(--accent)' }} />
+                  {t.mj.payoutTableBtn}
+                </button>
               </div>
 
               {isHost && (
@@ -1625,6 +1638,57 @@ export function MahjongPage({
               >
                 {t.save}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showPayoutModal && game && (
+        <div
+          className="theme-backdrop fixed inset-0 z-50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowPayoutModal(false);
+          }}
+        >
+          <div className="theme-panel w-full max-w-md overflow-hidden flex flex-col max-h-[88vh]">
+            <div
+              className="flex items-center justify-between gap-2 px-5 py-3.5"
+              style={{
+                borderBottom: '1px solid var(--border-panel)',
+                background: 'var(--surface-footer)',
+              }}
+            >
+              <div>
+                <h3
+                  className="font-display text-base font-bold"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  {t.mj.payoutPreviewTitle}
+                </h3>
+                <p className="text-[11px] mt-0.5 tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+                  {t.mj.formatSummary(
+                    game.rules.preset === 'half_spicy' ? t.mj.halfSpicy : t.mj.fullSpicy,
+                    game.rules.shooterRule === 'full_shooter'
+                      ? t.mj.fullShooter
+                      : t.mj.halfShooter,
+                    game.rules.minFan,
+                    game.rules.maxFan,
+                  )}{' '}
+                  · {t.mj.startingScoreLabel}: {getStartingScore(game.rules)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPayoutModal(false)}
+                className="rounded-lg p-1.5 opacity-70 hover:opacity-100 cursor-pointer"
+                style={{ color: 'var(--text-secondary)' }}
+                aria-label={t.close}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 overflow-y-auto">
+              <MahjongPayoutPreview rules={game.rules} />
             </div>
           </div>
         </div>
