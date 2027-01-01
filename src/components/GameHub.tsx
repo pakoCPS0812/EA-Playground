@@ -30,6 +30,7 @@ import { formatDateTime, formatDuration } from '../lib/time.ts';
 import { AuthModal } from './AuthModal.tsx';
 import { FriendsModal } from './FriendsModal.tsx';
 import { AdminModal } from './AdminModal.tsx';
+import { HubTablesSkeleton, TopLoadingBar } from './LoadingSkeleton.tsx';
 import { ThemePicker } from './ThemePicker.tsx';
 
 interface GameHubProps {
@@ -56,6 +57,7 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
+  const [isHubLoading, setIsHubLoading] = useState(false);
   const [hubError, setHubError] = useState<string | null>(null);
   const [hubNotice, setHubNotice] = useState<string | null>(null);
 
@@ -76,6 +78,7 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
 
   const loadHubData = useCallback(async () => {
     loadLocalTables();
+    if (user) setIsHubLoading(true);
     try {
       const [btRes, mjRes] = await Promise.all([api.listGames(), api.mahjongList()]);
       const hosted: UnifiedSummary[] = [
@@ -91,6 +94,8 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
       setBackend(btRes.storageBackend);
     } catch {
       // Keep hub usable if fetch fails.
+    } finally {
+      setIsHubLoading(false);
     }
     if (user) {
       try {
@@ -155,7 +160,7 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
     }
   }
 
-  function renderGameSummaryCard(entry: UnifiedSummary, isSavedSection = false) {
+  function renderGameSummaryCard(entry: UnifiedSummary, isSavedSection = false, idx = 0) {
     const { slug, item } = entry;
     const cardKey = `${slug}:${item.id}`;
     const isEnded = item.status === 'ended';
@@ -183,7 +188,8 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
             onOpenGame(slug, item.id);
           }
         }}
-        className="theme-panel p-4 flex items-center justify-between gap-3 text-left cursor-pointer transition-transform hover:-translate-y-0.5"
+        className="theme-panel card-enter p-4 flex items-center justify-between gap-3 text-left cursor-pointer hover:-translate-y-0.5"
+        style={{ animationDelay: `${Math.min(idx, 5) * 35}ms` }}
       >
         <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
@@ -336,6 +342,7 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
 
   return (
     <div className="min-h-screen flex flex-col">
+      <TopLoadingBar active={isHubLoading} />
       <header className="theme-header backdrop-blur sticky top-0 z-20 shadow-md">
         <div className="mx-auto max-w-6xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -490,7 +497,7 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
 
       <main className="flex-1 mx-auto w-full max-w-6xl px-4 py-8 sm:py-10 space-y-10">
         {hubError && (
-          <div className="theme-danger-box rounded-xl px-4 py-2.5 text-sm flex items-center justify-between gap-3">
+          <div className="theme-danger-box toast-enter rounded-xl px-4 py-2.5 text-sm flex items-center justify-between gap-3">
             <span>{hubError}</span>
             <button
               type="button"
@@ -504,7 +511,7 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
 
         {hubNotice && (
           <div
-            className="theme-panel px-4 py-2 text-xs font-bold"
+            className="theme-panel toast-enter px-4 py-2 text-xs font-bold"
             style={{ color: 'var(--accent)', borderColor: 'var(--border-accent)' }}
           >
             {hubNotice}
@@ -532,7 +539,7 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
 
         {/* Game Catalog Grid */}
         <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {GAME_CATALOG.map((entry) => {
+          {GAME_CATALOG.map((entry, idx) => {
             const copy = t.catalog[entry.slug];
 
             if (entry.available) {
@@ -548,7 +555,8 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
                       handleSelectCatalogGame(entry.slug);
                     }
                   }}
-                  className="theme-panel p-5 flex flex-col justify-between gap-5 cursor-pointer transition-transform hover:-translate-y-0.5"
+                  className="theme-panel card-enter p-5 flex flex-col justify-between gap-5 cursor-pointer hover:-translate-y-0.5"
+                  style={{ animationDelay: `${Math.min(idx, 5) * 35}ms` }}
                 >
                   <div className="space-y-4">
                     <div className="flex items-start justify-between gap-3">
@@ -629,8 +637,12 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
             return (
               <div
                 key={entry.slug}
-                className="theme-subcard rounded-2xl p-5 flex flex-col justify-between gap-5 opacity-65 select-none"
-                style={{ borderStyle: 'dashed', borderColor: 'var(--border-panel)' }}
+                className="theme-subcard card-enter rounded-2xl p-5 flex flex-col justify-between gap-5 opacity-65 select-none"
+                style={{
+                  borderStyle: 'dashed',
+                  borderColor: 'var(--border-panel)',
+                  animationDelay: `${Math.min(idx, 5) * 35}ms`,
+                }}
               >
                 <div className="space-y-4">
                   <div className="flex items-start justify-between gap-3">
@@ -717,7 +729,9 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
                   <ArrowRight className="w-3 h-3" />
                 </button>
               </div>
-              {hostedTables.length === 0 ? (
+              {isHubLoading && hostedTables.length === 0 ? (
+                <HubTablesSkeleton />
+              ) : hostedTables.length === 0 ? (
                 <div
                   className="rounded-xl px-4 py-6 text-center text-xs"
                   style={{
@@ -729,7 +743,7 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {hostedTables.map((entry) => renderGameSummaryCard(entry, false))}
+                  {hostedTables.map((entry, idx) => renderGameSummaryCard(entry, false, idx))}
                 </div>
               )}
             </section>
@@ -744,7 +758,7 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
                   {t.savedTablesTitle} ({savedTables.length})
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {savedTables.map((entry) => renderGameSummaryCard(entry, true))}
+                  {savedTables.map((entry, idx) => renderGameSummaryCard(entry, true, idx))}
                 </div>
               </section>
             )}
@@ -759,7 +773,7 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
                   {t.localTablesTitle} ({localTables.length})
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {localTables.map((entry) => renderGameSummaryCard(entry, false))}
+                  {localTables.map((entry, idx) => renderGameSummaryCard(entry, false, idx))}
                 </div>
               </section>
             )}
@@ -787,7 +801,7 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
                   </button>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {localTables.map((entry) => renderGameSummaryCard(entry, false))}
+                  {localTables.map((entry, idx) => renderGameSummaryCard(entry, false, idx))}
                 </div>
               </section>
             )}

@@ -79,19 +79,15 @@ export function App() {
     setRoute({ page: 'records' });
   }, []);
 
-  if (route.page === 'records') {
-    return (
+  const content =
+    route.page === 'records' ? (
       <RecordsPage
         theme={theme}
         onChangeTheme={setTheme}
         onBackToHub={backToHub}
         onOpenGame={openGame}
       />
-    );
-  }
-
-  if (route.page === 'big-two') {
-    return (
+    ) : route.page === 'big-two' ? (
       <BigTwoPage
         theme={theme}
         initialGameId={route.gameId}
@@ -100,11 +96,7 @@ export function App() {
         onBackToHub={backToHub}
         onOpenRecords={openRecords}
       />
-    );
-  }
-
-  if (route.page === 'mahjong') {
-    return (
+    ) : route.page === 'mahjong' ? (
       <MahjongPage
         theme={theme}
         initialGameId={route.gameId}
@@ -114,15 +106,18 @@ export function App() {
         onOpenRecords={openRecords}
         onOpenBigTwoGame={(id) => openGame('big-two', id)}
       />
+    ) : (
+      <GameHub
+        theme={theme}
+        onChangeTheme={setTheme}
+        onOpenGame={openGame}
+        onOpenRecords={openRecords}
+      />
     );
-  }
 
   return (
-    <GameHub
-      theme={theme}
-      onChangeTheme={setTheme}
-      onOpenGame={openGame}
-      onOpenRecords={openRecords}
-    />
+    <div key={route.page} className="page-enter">
+      {content}
+    </div>
   );
 }

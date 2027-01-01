@@ -1,5 +1,5 @@
 import { ArrowLeftRight, ArrowRight, ChevronDown, ChevronUp, Plus, Trash2, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   WIND_LABEL_EN,
   WIND_LABEL_ZH,
@@ -49,6 +49,81 @@ export function MahjongScoreboardTable({
   const benchPlayers = getBenchMahjongPlayers(game);
   const stats = computeMahjongStats(game);
   const transfers = computeMinTransfers(game.players, stats);
+
+  const seenHandIdsRef = useRef<{ gameId: string; ids: Set<string> }>({
+    gameId: game.id,
+    ids: new Set(game.hands.map((h) => h.id)),
+  });
+  const [recentHandIds, setRecentHandIds] = useState<Set<string>>(() => new Set());
+  const handTimerRef = useRef<number | null>(null);
+
+  const prevNetRef = useRef<{ gameId: string; scores: Record<string, number> } | null>(null);
+  const [bumpedPlayerIds, setBumpedPlayerIds] = useState<Set<string>>(() => new Set());
+  const bumpTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (handTimerRef.current !== null) window.clearTimeout(handTimerRef.current);
+      if (bumpTimerRef.current !== null) window.clearTimeout(bumpTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (seenHandIdsRef.current.gameId !== game.id) {
+      seenHandIdsRef.current = {
+        gameId: game.id,
+        ids: new Set(game.hands.map((h) => h.id)),
+      };
+      setRecentHandIds(new Set());
+      return;
+    }
+    const added: string[] = [];
+    for (const h of game.hands) {
+      if (!seenHandIdsRef.current.ids.has(h.id)) {
+        added.push(h.id);
+        seenHandIdsRef.current.ids.add(h.id);
+      }
+    }
+    if (added.length > 0) {
+      setRecentHandIds((prev) => {
+        const next = new Set(prev);
+        for (const id of added) next.add(id);
+        return next;
+      });
+      if (handTimerRef.current !== null) window.clearTimeout(handTimerRef.current);
+      handTimerRef.current = window.setTimeout(() => {
+        setRecentHandIds(new Set());
+        handTimerRef.current = null;
+      }, 1000);
+    }
+  }, [game.id, game.hands]);
+
+  useEffect(() => {
+    const nextScores: Record<string, number> = {};
+    for (const p of game.players) {
+      nextScores[p.id] = stats[p.id]?.netScore ?? 0;
+    }
+    if (!prevNetRef.current || prevNetRef.current.gameId !== game.id) {
+      prevNetRef.current = { gameId: game.id, scores: nextScores };
+      setBumpedPlayerIds(new Set());
+      return;
+    }
+    const changed: string[] = [];
+    for (const [id, val] of Object.entries(nextScores)) {
+      if (prevNetRef.current.scores[id] !== undefined && prevNetRef.current.scores[id] !== val) {
+        changed.push(id);
+      }
+    }
+    prevNetRef.current = { gameId: game.id, scores: nextScores };
+    if (changed.length > 0) {
+      setBumpedPlayerIds(new Set(changed));
+      if (bumpTimerRef.current !== null) window.clearTimeout(bumpTimerRef.current);
+      bumpTimerRef.current = window.setTimeout(() => {
+        setBumpedPlayerIds(new Set());
+        bumpTimerRef.current = null;
+      }, 380);
+    }
+  }, [game.id, game.hands, game.players]);
   const hasOverflow = game.hands.length > MAX_VISIBLE_HANDS;
   const hiddenCount = hasOverflow && !showAll ? game.hands.length - MAX_VISIBLE_HANDS : 0;
   const visibleHands = hasOverflow && !showAll ? game.hands.slice(-MAX_VISIBLE_HANDS) : game.hands;
@@ -292,6 +367,7 @@ export function MahjongScoreboardTable({
                 visibleHands.map((hand) => (
                   <tr
                     key={hand.id}
+                    className={`transition-colors ${recentHandIds.has(hand.id) ? 'row-enter-new' : ''}`}
                     style={{ borderTop: '1px solid var(--border-subtle)' }}
                     onMouseEnter={(e) => {
                       e.currentTarget.style.background = 'var(--surface-hover)';
@@ -413,7 +489,9 @@ export function MahjongScoreboardTable({
                       className="px-0.5 sm:px-2 py-2.5 sm:py-3 text-center tabular-nums"
                     >
                       <div
-                        className="text-base sm:text-2xl font-extrabold leading-none"
+                        className={`text-base sm:text-2xl font-extrabold leading-none ${
+                          bumpedPlayerIds.has(p.id) ? 'score-bump' : ''
+                        }`}
                         style={{
                           color:
                             net > 0
@@ -448,7 +526,7 @@ export function MahjongScoreboardTable({
 
       {/* Settlement Transfers */}
       {game.hands.length > 0 && (
-        <div className="theme-panel p-4 space-y-2.5">
+        <div className="theme-panel card-enter p-4 space-y-2.5">
           <h3
             className="font-display text-xs font-bold uppercase tracking-wider"
             style={{ color: 'var(--accent)' }}

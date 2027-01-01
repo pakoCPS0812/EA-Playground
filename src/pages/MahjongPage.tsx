@@ -57,6 +57,7 @@ import { AddMahjongHandModal } from '../components/AddMahjongHandModal.tsx';
 import { AdminModal } from '../components/AdminModal.tsx';
 import { AuthModal } from '../components/AuthModal.tsx';
 import { FriendsModal } from '../components/FriendsModal.tsx';
+import { TableLoadingSkeleton, TopLoadingBar } from '../components/LoadingSkeleton.tsx';
 import { MahjongBenchPanel } from '../components/MahjongBenchPanel.tsx';
 import { MahjongScoreboardTable } from '../components/MahjongScoreboardTable.tsx';
 import { NewMahjongModal } from '../components/NewMahjongModal.tsx';
@@ -558,6 +559,7 @@ export function MahjongPage({
 
   return (
     <div className="min-h-screen flex flex-col">
+      <TopLoadingBar active={isBusy || isInitializing} />
       <header className="theme-header backdrop-blur sticky top-0 z-20 shadow-md">
         <div className="mx-auto max-w-7xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -867,7 +869,7 @@ export function MahjongPage({
 
       <main className="flex-1 mx-auto w-full max-w-7xl px-2 sm:px-4 py-3 sm:py-5 space-y-3 sm:space-y-4">
         {error && !showAddHandModal && (
-          <div className="theme-danger-box rounded-xl px-4 py-2.5 text-sm flex items-center justify-between gap-3">
+          <div className="theme-danger-box toast-enter rounded-xl px-4 py-2.5 text-sm flex items-center justify-between gap-3">
             <span>{error}</span>
             <button type="button" onClick={() => setError(null)} className="text-xs font-bold cursor-pointer">
               {t.dismiss}
@@ -877,7 +879,7 @@ export function MahjongPage({
 
         {notice && (
           <div
-            className="theme-panel px-4 py-2 text-xs font-bold"
+            className="theme-panel toast-enter px-4 py-2 text-xs font-bold"
             style={{ color: 'var(--accent)', borderColor: 'var(--border-accent)' }}
           >
             {notice}
@@ -885,9 +887,7 @@ export function MahjongPage({
         )}
 
         {isInitializing || isAuthLoading ? (
-          <div className="py-20 text-center text-sm" style={{ color: 'var(--text-secondary)' }}>
-            {t.loading}
-          </div>
+          <TableLoadingSkeleton />
         ) : accessDenied ? (
           <div className="max-w-md mx-auto my-12 theme-panel p-6 text-center space-y-4">
             <Lock className="w-8 h-8 mx-auto" style={{ color: 'var(--accent)' }} />
@@ -949,7 +949,7 @@ export function MahjongPage({
             onCreate={handleCreateGame}
           />
         ) : (
-          <div className="space-y-3">
+          <div key={game.id} className="page-enter space-y-3">
             {/* Wind/Dealer & Session Banner */}
             <div className="theme-panel px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-center gap-2.5 flex-wrap text-xs tabular-nums">

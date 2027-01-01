@@ -36,6 +36,7 @@ import { type ThemeId } from '../lib/themes.ts';
 import { useI18n } from '../lib/i18n.tsx';
 import { formatDateTime, formatDuration } from '../lib/time.ts';
 import { HeaderBar } from '../components/HeaderBar.tsx';
+import { TableLoadingSkeleton, TopLoadingBar } from '../components/LoadingSkeleton.tsx';
 import { NewGameModal } from '../components/NewGameModal.tsx';
 import { ScoreboardTable } from '../components/ScoreboardTable.tsx';
 import { AddRoundModal } from '../components/AddRoundModal.tsx';
@@ -897,6 +898,7 @@ export function BigTwoPage({
 
   return (
     <div className="min-h-screen flex flex-col">
+      <TopLoadingBar active={isBusy || isInitializing} />
       <HeaderBar
         game={game}
         role={role}
@@ -926,7 +928,7 @@ export function BigTwoPage({
 
       <main className="flex-1 mx-auto w-full max-w-7xl px-2 sm:px-4 py-3 sm:py-5 space-y-3 sm:space-y-4">
         {error && !showAddRoundModal && (
-          <div className="theme-danger-box rounded-xl px-4 py-2.5 text-sm flex items-center justify-between gap-3">
+          <div className="theme-danger-box toast-enter rounded-xl px-4 py-2.5 text-sm flex items-center justify-between gap-3">
             <span>{error}</span>
             <button
               type="button"
@@ -940,7 +942,7 @@ export function BigTwoPage({
 
         {notice && (
           <div
-            className="theme-panel px-4 py-2 text-xs font-medium"
+            className="theme-panel toast-enter px-4 py-2 text-xs font-medium"
             style={{ color: 'var(--accent)', borderColor: 'var(--border-accent)' }}
           >
             {notice}
@@ -948,9 +950,7 @@ export function BigTwoPage({
         )}
 
         {isInitializing || isAuthLoading ? (
-          <div className="py-20 text-center text-sm" style={{ color: 'var(--text-secondary)' }}>
-            {t.loading}
-          </div>
+          <TableLoadingSkeleton />
         ) : accessDenied ? (
           <div className="max-w-md mx-auto my-12 theme-panel p-6 text-center space-y-4">
             <Lock className="w-8 h-8 mx-auto" style={{ color: 'var(--accent)' }} />
@@ -1024,7 +1024,8 @@ export function BigTwoPage({
           />
         ) : (
           <div
-            className={`grid grid-cols-1 gap-4 items-start ${
+            key={game.id}
+            className={`page-enter grid grid-cols-1 gap-4 items-start ${
               benchMinimized ? 'lg:grid-cols-[1fr_auto]' : 'lg:grid-cols-[1fr_290px]'
             }`}
           >

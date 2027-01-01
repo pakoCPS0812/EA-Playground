@@ -10,7 +10,7 @@ import {
   Trophy,
   UserPlus,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { GameState, PlayerSummary } from '../../shared/types.ts';
 import {
   getRoundCellEffective,
@@ -63,6 +63,49 @@ export function BenchPanel({
     .map((id) => game.players.find((p) => p.id === id))
     .filter((p): p is NonNullable<typeof p> => Boolean(p));
 
+  const seenBenchRef = useRef<{ gameId: string; ids: Set<string> }>({
+    gameId: game.id,
+    ids: new Set(benchPlayers.map((p) => p.id)),
+  });
+  const [recentBenchIds, setRecentBenchIds] = useState<Set<string>>(() => new Set());
+  const benchTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (benchTimerRef.current !== null) window.clearTimeout(benchTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    const currentIds = game.players
+      .filter((p) => !game.activePlayerIds.includes(p.id))
+      .map((p) => p.id);
+    if (seenBenchRef.current.gameId !== game.id) {
+      seenBenchRef.current = { gameId: game.id, ids: new Set(currentIds) };
+      setRecentBenchIds(new Set());
+      return;
+    }
+    const added: string[] = [];
+    for (const id of currentIds) {
+      if (!seenBenchRef.current.ids.has(id)) {
+        added.push(id);
+        seenBenchRef.current.ids.add(id);
+      }
+    }
+    if (added.length > 0) {
+      setRecentBenchIds((prev) => {
+        const next = new Set(prev);
+        for (const id of added) next.add(id);
+        return next;
+      });
+      if (benchTimerRef.current !== null) window.clearTimeout(benchTimerRef.current);
+      benchTimerRef.current = window.setTimeout(() => {
+        setRecentBenchIds(new Set());
+        benchTimerRef.current = null;
+      }, 450);
+    }
+  }, [game.id, game.players, game.activePlayerIds]);
+
   async function handleAdd(e: FormEvent) {
     e.preventDefault();
     const trimmed = newPlayerName.trim();
@@ -74,7 +117,7 @@ export function BenchPanel({
   // Minimized compact button on the right end
   if (minimized) {
     return (
-      <aside className="justify-self-end lg:sticky lg:top-20">
+      <aside className="panel-expand justify-self-end lg:sticky lg:top-20">
         <button
           type="button"
           onClick={onToggleMinimize}
@@ -100,7 +143,7 @@ export function BenchPanel({
   }
 
   return (
-    <aside className="theme-panel p-4 flex flex-col gap-4 h-fit">
+    <aside className="theme-panel panel-expand p-4 flex flex-col gap-4 h-fit">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h2
@@ -157,7 +200,12 @@ export function BenchPanel({
             const playerRounds = game.rounds.filter((r) => Boolean(r.entries[player.id]));
 
             return (
-              <div key={player.id} className="theme-subcard rounded-xl p-3 space-y-2.5">
+              <div
+                key={player.id}
+                className={`theme-subcard rounded-xl p-3 space-y-2.5 ${
+                  recentBenchIds.has(player.id) ? 'card-enter' : ''
+                }`}
+              >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     {canEditScores ? (
@@ -259,7 +307,7 @@ export function BenchPanel({
                 </div>
 
                 {isSwapOpen && (
-                  <div className="theme-popover rounded-lg p-2 space-y-1.5">
+                  <div className="theme-popover panel-expand rounded-lg p-2 space-y-1.5">
                     <div
                       className="text-[11px] font-medium"
                       style={{ color: 'var(--accent)' }}
@@ -293,7 +341,7 @@ export function BenchPanel({
 
                 {isExpanded && playerRounds.length > 0 && (
                   <div
-                    className="rounded-lg p-2 space-y-1 max-h-48 overflow-y-auto"
+                    className="panel-expand rounded-lg p-2 space-y-1 max-h-48 overflow-y-auto"
                     style={{
                       background: 'var(--surface-input)',
                       border: '1px solid var(--border-subtle)',

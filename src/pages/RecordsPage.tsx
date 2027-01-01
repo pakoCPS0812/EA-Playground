@@ -24,6 +24,7 @@ import type { GameSummary, StorageBackend } from '../../shared/types.ts';
 import { AdminModal } from '../components/AdminModal.tsx';
 import { AuthModal } from '../components/AuthModal.tsx';
 import { FriendsModal } from '../components/FriendsModal.tsx';
+import { RecordsLoadingSkeleton, TopLoadingBar } from '../components/LoadingSkeleton.tsx';
 import { ThemePicker } from '../components/ThemePicker.tsx';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
@@ -284,6 +285,7 @@ export function RecordsPage({
 
   return (
     <div className="min-h-screen flex flex-col">
+      <TopLoadingBar active={isLoading || isMutating} />
       <header className="theme-header backdrop-blur sticky top-0 z-20 shadow-md">
         <div className="mx-auto max-w-6xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -444,7 +446,7 @@ export function RecordsPage({
         </section>
 
         {error && (
-          <div className="theme-danger-box rounded-xl px-4 py-2.5 text-sm flex items-center justify-between gap-3">
+          <div className="theme-danger-box toast-enter rounded-xl px-4 py-2.5 text-sm flex items-center justify-between gap-3">
             <span>{error}</span>
             <button
               type="button"
@@ -458,7 +460,7 @@ export function RecordsPage({
 
         {notice && (
           <div
-            className="theme-panel px-4 py-2 text-xs font-bold"
+            className="theme-panel toast-enter px-4 py-2 text-xs font-bold"
             style={{ color: 'var(--accent)', borderColor: 'var(--border-accent)' }}
           >
             {notice}
@@ -666,7 +668,7 @@ export function RecordsPage({
           {/* Quick-select controls in bulk manage mode */}
           {manageMode && (
             <div
-              className="pt-2.5 flex flex-wrap items-center gap-2"
+              className="panel-expand pt-2.5 flex flex-wrap items-center gap-2"
               style={{ borderTop: '1px solid var(--border-subtle)' }}
             >
               <button
@@ -709,7 +711,7 @@ export function RecordsPage({
         {/* Bulk Action Bar */}
         {manageMode && selectedKeys.size > 0 && (
           <section
-            className="theme-panel px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 sticky top-16 z-10 shadow-lg"
+            className="theme-panel panel-expand px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 sticky top-16 z-10 shadow-lg"
             style={{ borderColor: 'var(--border-accent)' }}
           >
             <div className="text-xs sm:text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
@@ -758,9 +760,7 @@ export function RecordsPage({
 
         {/* Record Cards */}
         {isLoading && allRecords.length === 0 ? (
-          <div className="py-16 text-center text-sm" style={{ color: 'var(--text-secondary)' }}>
-            {t.loading}
-          </div>
+          <RecordsLoadingSkeleton />
         ) : filteredRecords.length === 0 ? (
           <div
             className="theme-subcard rounded-2xl px-6 py-12 text-center space-y-3"
@@ -789,7 +789,7 @@ export function RecordsPage({
           </div>
         ) : (
           <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {filteredRecords.map((record) => {
+            {filteredRecords.map((record, idx) => {
               const { slug, scope: recScope, item } = record;
               const isEnded = item.status === 'ended';
               const isSelected = selectedKeys.has(record.key);
@@ -841,12 +841,16 @@ export function RecordsPage({
                       else onOpenGame(slug, item.id);
                     }
                   }}
-                  className="theme-panel p-4 flex flex-col justify-between gap-3 text-left cursor-pointer transition-all"
-                  style={
-                    manageMode && isSelected
-                      ? { borderColor: 'var(--border-accent)', boxShadow: '0 0 0 1px var(--border-accent)' }
-                      : undefined
-                  }
+                  className="theme-panel card-enter p-4 flex flex-col justify-between gap-3 text-left cursor-pointer"
+                  style={{
+                    animationDelay: `${Math.min(idx, 6) * 28}ms`,
+                    ...(manageMode && isSelected
+                      ? {
+                          borderColor: 'var(--border-accent)',
+                          boxShadow: '0 0 0 1px var(--border-accent)',
+                        }
+                      : {}),
+                  }}
                 >
                   <div className="flex items-start gap-3 min-w-0">
                     {manageMode && (

@@ -11,7 +11,7 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { GameState, PlayerSummary, RoundEntry } from '../../shared/types.ts';
 import {
   getRoundCellEffective,
@@ -58,9 +58,84 @@ export function ScoreboardTable({
   const [editingRoundValues, setEditingRoundValues] = useState<Record<string, string>>({});
   const [showAllRounds, setShowAllRounds] = useState(false);
 
+  const seenRoundIdsRef = useRef<{ gameId: string; ids: Set<string> }>({
+    gameId: game.id,
+    ids: new Set(game.rounds.map((r) => r.id)),
+  });
+  const [recentRoundIds, setRecentRoundIds] = useState<Set<string>>(() => new Set());
+  const roundTimerRef = useRef<number | null>(null);
+
+  const prevTotalsRef = useRef<{ gameId: string; totals: Record<string, number> } | null>(null);
+  const [bumpedPlayerIds, setBumpedPlayerIds] = useState<Set<string>>(() => new Set());
+  const bumpTimerRef = useRef<number | null>(null);
+
   useEffect(() => {
     setShowAllRounds(false);
   }, [game.id]);
+
+  useEffect(() => {
+    return () => {
+      if (roundTimerRef.current !== null) window.clearTimeout(roundTimerRef.current);
+      if (bumpTimerRef.current !== null) window.clearTimeout(bumpTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (seenRoundIdsRef.current.gameId !== game.id) {
+      seenRoundIdsRef.current = {
+        gameId: game.id,
+        ids: new Set(game.rounds.map((r) => r.id)),
+      };
+      setRecentRoundIds(new Set());
+      return;
+    }
+    const added: string[] = [];
+    for (const r of game.rounds) {
+      if (!seenRoundIdsRef.current.ids.has(r.id)) {
+        added.push(r.id);
+        seenRoundIdsRef.current.ids.add(r.id);
+      }
+    }
+    if (added.length > 0) {
+      setRecentRoundIds((prev) => {
+        const next = new Set(prev);
+        for (const id of added) next.add(id);
+        return next;
+      });
+      if (roundTimerRef.current !== null) window.clearTimeout(roundTimerRef.current);
+      roundTimerRef.current = window.setTimeout(() => {
+        setRecentRoundIds(new Set());
+        roundTimerRef.current = null;
+      }, 1000);
+    }
+  }, [game.id, game.rounds]);
+
+  useEffect(() => {
+    const nextTotals: Record<string, number> = {};
+    for (const p of game.players) {
+      nextTotals[p.id] = summaries[p.id]?.unpaidTotal ?? 0;
+    }
+    if (!prevTotalsRef.current || prevTotalsRef.current.gameId !== game.id) {
+      prevTotalsRef.current = { gameId: game.id, totals: nextTotals };
+      setBumpedPlayerIds(new Set());
+      return;
+    }
+    const changed: string[] = [];
+    for (const [id, val] of Object.entries(nextTotals)) {
+      if (prevTotalsRef.current.totals[id] !== undefined && prevTotalsRef.current.totals[id] !== val) {
+        changed.push(id);
+      }
+    }
+    prevTotalsRef.current = { gameId: game.id, totals: nextTotals };
+    if (changed.length > 0) {
+      setBumpedPlayerIds(new Set(changed));
+      if (bumpTimerRef.current !== null) window.clearTimeout(bumpTimerRef.current);
+      bumpTimerRef.current = window.setTimeout(() => {
+        setBumpedPlayerIds(new Set());
+        bumpTimerRef.current = null;
+      }, 380);
+    }
+  }, [game.id, game.players, summaries]);
 
   const hasOverflowRounds = game.rounds.length > MAX_VISIBLE_ROWS;
   const hiddenCount = hasOverflowRounds && !showAllRounds ? game.rounds.length - MAX_VISIBLE_ROWS : 0;
@@ -323,11 +398,12 @@ export function ScoreboardTable({
             ) : (
               visibleRounds.map((round) => {
                 const isEditingRow = editingRoundId === round.id;
+                const isNewRow = recentRoundIds.has(round.id);
 
                 return (
                   <tr
                     key={round.id}
-                    className="transition-colors"
+                    className={`transition-colors ${isNewRow ? 'row-enter-new' : ''}`}
                     style={{ borderTop: '1px solid var(--border-subtle)' }}
                     onMouseEnter={(e) => {
                       e.currentTarget.style.background = 'var(--surface-hover)';
@@ -589,7 +665,9 @@ export function ScoreboardTable({
                 return (
                   <td key={player.id} className="px-0.5 sm:px-2 py-2.5 sm:py-3 text-center tabular-nums">
                     <div
-                      className="text-lg sm:text-2xl font-extrabold leading-none"
+                      className={`text-lg sm:text-2xl font-extrabold leading-none ${
+                        bumpedPlayerIds.has(player.id) ? 'score-bump' : ''
+                      }`}
                       style={{ color: isLeader ? 'var(--accent)' : 'var(--text-primary)' }}
                     >
                       {summary?.unpaidTotal ?? 0}
