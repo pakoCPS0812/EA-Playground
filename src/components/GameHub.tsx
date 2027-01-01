@@ -1,6 +1,7 @@
 import {
   ArrowRight,
   Bookmark,
+  ClipboardList,
   Clock,
   Database,
   HardDrive,
@@ -35,13 +36,14 @@ interface GameHubProps {
   theme: ThemeId;
   onChangeTheme: (theme: ThemeId) => void;
   onOpenGame: (slug: GameSlug, gameId?: string) => void;
+  onOpenRecords: () => void;
 }
 
 type UnifiedSummary =
   | { slug: 'big-two'; item: GameSummary }
   | { slug: 'mahjong'; item: MahjongGameSummary };
 
-export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
+export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: GameHubProps) {
   const { user, logout } = useAuth();
   const { lang, setLang, t } = useI18n();
   const [hostedTables, setHostedTables] = useState<UnifiedSummary[]>([]);
@@ -414,6 +416,27 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
               labelBreakpoint="sm"
             />
 
+            <button
+              type="button"
+              onClick={onOpenRecords}
+              className="theme-btn-secondary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
+              title={t.records.pageTitle}
+            >
+              <ClipboardList className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+              <span>{t.records.navBtn}</span>
+              {hostedTables.length + savedTables.length + localTables.length > 0 && (
+                <span
+                  className="rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums leading-none"
+                  style={{
+                    background: 'var(--accent-soft)',
+                    color: 'var(--accent)',
+                  }}
+                >
+                  {hostedTables.length + savedTables.length + localTables.length}
+                </span>
+              )}
+            </button>
+
             {user && (
               <button
                 type="button"
@@ -677,12 +700,23 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
         {user ? (
           <div className="space-y-8">
             <section className="space-y-3">
-              <h3
-                className="font-display text-sm font-bold uppercase tracking-wider"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                {t.hostedTablesTitle} ({hostedTables.length})
-              </h3>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h3
+                  className="font-display text-sm font-bold uppercase tracking-wider"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  {t.hostedTablesTitle} ({hostedTables.length})
+                </h3>
+                <button
+                  type="button"
+                  onClick={onOpenRecords}
+                  className="inline-flex items-center gap-1 text-xs font-semibold cursor-pointer hover:opacity-80"
+                  style={{ color: 'var(--accent)' }}
+                >
+                  {t.records.manageAllLink}
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+              </div>
               {hostedTables.length === 0 ? (
                 <div
                   className="rounded-xl px-4 py-6 text-center text-xs"
@@ -734,13 +768,24 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
           <div className="space-y-6">
             {localTables.length > 0 && (
               <section className="space-y-3">
-                <h3
-                  className="font-display text-sm font-bold uppercase tracking-wider flex items-center gap-1.5"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  <HardDrive className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-                  {t.localTablesTitle} ({localTables.length})
-                </h3>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <h3
+                    className="font-display text-sm font-bold uppercase tracking-wider flex items-center gap-1.5"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    <HardDrive className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+                    {t.localTablesTitle} ({localTables.length})
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={onOpenRecords}
+                    className="inline-flex items-center gap-1 text-xs font-semibold cursor-pointer hover:opacity-80"
+                    style={{ color: 'var(--accent)' }}
+                  >
+                    {t.records.manageAllLink}
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {localTables.map((entry) => renderGameSummaryCard(entry, false))}
                 </div>

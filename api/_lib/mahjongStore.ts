@@ -451,8 +451,8 @@ class UpstashMahjongStore implements MahjongStore {
 
   async listUserGames(userId: string) {
     const [hostedIds, savedIds] = await Promise.all([
-      this.redis.zrange<string[]>(userGamesKey(userId), 0, 49, { rev: true }),
-      this.redis.zrange<string[]>(userSavedKey(userId), 0, 49, { rev: true }),
+      this.redis.zrange<string[]>(userGamesKey(userId), 0, 199, { rev: true }),
+      this.redis.zrange<string[]>(userSavedKey(userId), 0, 199, { rev: true }),
     ]);
 
     const hostedRaw = hostedIds.length

@@ -37,7 +37,7 @@ import {
 } from './auth.js';
 
 const GAME_TTL_SECONDS = 60 * 60 * 24 * 90; // 90 days sliding TTL
-const MAX_GAMES_PER_LIST = 50;
+const MAX_GAMES_PER_LIST = 200;
 const AUTH_RATE_LIMIT_WINDOW_SECONDS = 60;
 const AUTH_RATE_LIMIT_MAX = 25;
 

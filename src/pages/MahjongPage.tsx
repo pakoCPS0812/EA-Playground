@@ -3,6 +3,7 @@ import {
   Bookmark,
   BookmarkCheck,
   Check,
+  ClipboardList,
   Clock,
   Copy,
   Database,
@@ -81,6 +82,7 @@ interface MahjongPageProps {
   initialInviteToken?: string | null;
   onChangeTheme: (theme: ThemeId) => void;
   onBackToHub: () => void;
+  onOpenRecords?: () => void;
   onOpenBigTwoGame?: (gameId: string) => void;
 }
 
@@ -90,6 +92,7 @@ export function MahjongPage({
   initialInviteToken,
   onChangeTheme,
   onBackToHub,
+  onOpenRecords,
   onOpenBigTwoGame,
 }: MahjongPageProps) {
   const { user, isAuthLoading, logout } = useAuth();
@@ -790,6 +793,18 @@ export function MahjongPage({
                   className={`w-3.5 h-3.5 ${isBusy ? 'animate-spin' : ''}`}
                   style={{ color: 'var(--accent)' }}
                 />
+              </button>
+            )}
+
+            {onOpenRecords && (
+              <button
+                type="button"
+                onClick={onOpenRecords}
+                className="theme-btn-secondary inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold cursor-pointer"
+                title={t.records.pageTitle}
+                aria-label={t.records.pageTitle}
+              >
+                <ClipboardList className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
               </button>
             )}
 

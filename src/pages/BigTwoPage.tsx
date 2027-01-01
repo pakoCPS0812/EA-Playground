@@ -77,6 +77,7 @@ interface BigTwoPageProps {
   initialInviteToken?: string | null;
   onChangeTheme: (theme: ThemeId) => void;
   onBackToHub: () => void;
+  onOpenRecords?: () => void;
 }
 
 export function BigTwoPage({
@@ -85,6 +86,7 @@ export function BigTwoPage({
   initialInviteToken,
   onChangeTheme,
   onBackToHub,
+  onOpenRecords,
 }: BigTwoPageProps) {
   const { user, isAuthLoading } = useAuth();
   const { lang, t } = useI18n();
@@ -917,6 +919,7 @@ export function BigTwoPage({
         onToggleSave={() => void handleToggleSave()}
         onRotateInvite={() => void handleRotateInvite()}
         onOpenAuth={() => setShowAuthModal(true)}
+        onOpenRecords={onOpenRecords}
         onOpenFriends={() => setShowFriendsModal(true)}
         onOpenAdmin={() => setShowAdminModal(true)}
       />

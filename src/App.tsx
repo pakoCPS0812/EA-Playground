@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { GameHub } from './components/GameHub.tsx';
 import { BigTwoPage } from './pages/BigTwoPage.tsx';
 import { MahjongPage } from './pages/MahjongPage.tsx';
+import { RecordsPage } from './pages/RecordsPage.tsx';
 import type { GameSlug } from './lib/gamesCatalog.ts';
 import { applyTheme, getInitialTheme, type ThemeId } from './lib/themes.ts';
 
 type RouteState =
   | { page: 'hub' }
+  | { page: 'records' }
   | { page: 'big-two'; gameId: string | null; inviteToken: string | null }
   | { page: 'mahjong'; gameId: string | null; inviteToken: string | null };
 
@@ -16,6 +18,9 @@ function parseRoute(): RouteState {
     const params = new URLSearchParams(window.location.search);
     const gameId = params.get('game');
     const inviteToken = params.get('invite');
+    if (pathname.startsWith('/records')) {
+      return { page: 'records' };
+    }
     if (pathname.startsWith('/mahjong')) {
       return { page: 'mahjong', gameId, inviteToken };
     }
@@ -65,6 +70,26 @@ export function App() {
     setRoute({ page: 'hub' });
   }, []);
 
+  const openRecords = useCallback(() => {
+    try {
+      window.history.pushState({}, '', '/records');
+    } catch {
+      // Ignore history API restrictions.
+    }
+    setRoute({ page: 'records' });
+  }, []);
+
+  if (route.page === 'records') {
+    return (
+      <RecordsPage
+        theme={theme}
+        onChangeTheme={setTheme}
+        onBackToHub={backToHub}
+        onOpenGame={openGame}
+      />
+    );
+  }
+
   if (route.page === 'big-two') {
     return (
       <BigTwoPage
@@ -73,6 +98,7 @@ export function App() {
         initialInviteToken={route.inviteToken}
         onChangeTheme={setTheme}
         onBackToHub={backToHub}
+        onOpenRecords={openRecords}
       />
     );
   }
@@ -85,6 +111,7 @@ export function App() {
         initialInviteToken={route.inviteToken}
         onChangeTheme={setTheme}
         onBackToHub={backToHub}
+        onOpenRecords={openRecords}
         onOpenBigTwoGame={(id) => openGame('big-two', id)}
       />
     );
@@ -95,6 +122,7 @@ export function App() {
       theme={theme}
       onChangeTheme={setTheme}
       onOpenGame={openGame}
+      onOpenRecords={openRecords}
     />
   );
 }

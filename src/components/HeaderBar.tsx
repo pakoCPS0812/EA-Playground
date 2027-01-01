@@ -3,6 +3,7 @@ import {
   Bookmark,
   BookmarkCheck,
   Check,
+  ClipboardList,
   Copy,
   Database,
   HardDrive,
@@ -46,6 +47,7 @@ interface HeaderBarProps {
   onToggleSave: () => void;
   onRotateInvite: () => void;
   onOpenAuth: () => void;
+  onOpenRecords?: () => void;
   onOpenFriends: () => void;
   onOpenAdmin: () => void;
 }
@@ -72,6 +74,7 @@ export function HeaderBar({
   onToggleSave,
   onRotateInvite,
   onOpenAuth,
+  onOpenRecords,
   onOpenFriends,
   onOpenAdmin,
 }: HeaderBarProps) {
@@ -380,6 +383,19 @@ export function HeaderBar({
                 className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`}
                 style={{ color: 'var(--accent)' }}
               />
+            </button>
+          )}
+
+          {onOpenRecords && (
+            <button
+              type="button"
+              onClick={onOpenRecords}
+              className="theme-btn-secondary inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold cursor-pointer"
+              title={t.records.pageTitle}
+              aria-label={t.records.pageTitle}
+            >
+              <ClipboardList className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+              <span className="hidden lg:inline">{t.records.navBtn}</span>
             </button>
           )}
 

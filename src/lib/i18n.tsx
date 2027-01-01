@@ -317,6 +317,42 @@ export interface Translations {
     benchEmpty: string;
     benchNote: string;
   };
+  records: {
+    navBtn: string;
+    manageAllLink: string;
+    pageTitle: string;
+    pageSubtitle: string;
+    statTotal: string;
+    statHosted: string;
+    statLiveEnded: string;
+    statLocal: string;
+    scopeAll: string;
+    scopeHosted: string;
+    scopeSaved: string;
+    scopeLocal: string;
+    gameAll: string;
+    statusAll: string;
+    sortNewest: string;
+    sortOldest: string;
+    sortMostRounds: string;
+    searchPlaceholder: string;
+    bulkManageBtn: string;
+    doneManagingBtn: string;
+    selectAllFiltered: string;
+    selectEndedHosted: string;
+    clearSelection: string;
+    selectedSummary: (total: number, deleteCount: number, unsaveCount: number) => string;
+    removeSelectedBtn: (count: number) => string;
+    confirmBulkPrompt: (deleteCount: number, unsaveCount: number) => string;
+    bulkSuccessNotice: (count: number) => string;
+    bulkPartialError: (succeeded: number, failed: number) => string;
+    guestBanner: string;
+    emptyAll: string;
+    emptyFiltered: string;
+    resetFilters: string;
+    openBtn: string;
+    playersPreviewMore: (n: number) => string;
+  };
 }
 
 const ZH: Translations = {
@@ -676,6 +712,55 @@ const ZH: Translations = {
     benchSubtitle: '離座玩家唔會計入新局，埋單會一齊計數。',
     benchEmpty: '四個位坐滿晒，喺下面加多個人就可以輪住打。',
     benchNote: '前 4 個人入座東南西北；多出嘅人會擺喺側邊後備區，隨時可以換人。',
+  },
+  records: {
+    navBtn: '記錄',
+    manageAllLink: '管理全部記錄',
+    pageTitle: '我的記錄',
+    pageSubtitle: '查看所有開過、收藏同本地牌局，隨時管理或刪除你開嘅枱。',
+    statTotal: '全部記錄',
+    statHosted: '我開嘅雲端枱',
+    statLiveEnded: '開緊 / 已完',
+    statLocal: '本地牌枱',
+    scopeAll: '全部',
+    scopeHosted: '我開嘅枱',
+    scopeSaved: '已收藏',
+    scopeLocal: '本地枱',
+    gameAll: '全部遊戲',
+    statusAll: '全部狀態',
+    sortNewest: '最新更新',
+    sortOldest: '最舊優先',
+    sortMostRounds: '最多鋪/局',
+    searchPlaceholder: '搜尋枱名、玩家或枱主…',
+    bulkManageBtn: '批次管理',
+    doneManagingBtn: '完成管理',
+    selectAllFiltered: '全選顯示中',
+    selectEndedHosted: '只選已完嘅枱',
+    clearSelection: '取消全選',
+    selectedSummary: (total, deleteCount, unsaveCount) => {
+      const parts: string[] = [];
+      if (deleteCount > 0) parts.push(`永久刪除 ${deleteCount} 枱`);
+      if (unsaveCount > 0) parts.push(`移除收藏 ${unsaveCount} 枱`);
+      return `已選 ${total} 條記錄${parts.length > 0 ? `（${parts.join('・')}）` : ''}`;
+    },
+    removeSelectedBtn: (count) => `移除所選 (${count})`,
+    confirmBulkPrompt: (deleteCount, unsaveCount) => {
+      if (deleteCount > 0 && unsaveCount > 0) {
+        return `確定永久刪除 ${deleteCount} 枱及移除收藏 ${unsaveCount} 枱？`;
+      }
+      if (deleteCount > 0) {
+        return `確定永久刪除 ${deleteCount} 枱？（無法復原）`;
+      }
+      return `確定移除 ${unsaveCount} 枱收藏？`;
+    },
+    bulkSuccessNotice: (count) => `已處理 ${count} 條記錄`,
+    bulkPartialError: (succeeded, failed) => `成功 ${succeeded} 條，失敗 ${failed} 條（已保留選取）`,
+    guestBanner: '未登入：目前只顯示此裝置嘅本地記錄。登入後可查看及刪除你喺雲端開過嘅枱。',
+    emptyAll: '暫時未有任何牌局記錄，返大廳開第一張枱啦。',
+    emptyFiltered: '搵唔到符合篩選條件嘅記錄。',
+    resetFilters: '重設篩選',
+    openBtn: '入枱',
+    playersPreviewMore: (n) => `+${n}人`,
   },
 };
 
@@ -1037,6 +1122,55 @@ const EN: Translations = {
     benchSubtitle: 'Subbed-out players skip new hands; transfers settle everyone.',
     benchEmpty: 'All 4 seats are full. Add a 5th player below to enable swapping.',
     benchNote: 'First 4 players sit E/S/W/N. Additional players appear on the Rail Bench and can swap in anytime.',
+  },
+  records: {
+    navBtn: 'Records',
+    manageAllLink: 'Manage all records',
+    pageTitle: 'My Records',
+    pageSubtitle: 'View all hosted, saved, and local tables. Filter, manage, or remove hosted games anytime.',
+    statTotal: 'Total',
+    statHosted: 'Hosted Cloud',
+    statLiveEnded: 'Live / Ended',
+    statLocal: 'Local Device',
+    scopeAll: 'All',
+    scopeHosted: 'Hosted',
+    scopeSaved: 'Saved',
+    scopeLocal: 'Local',
+    gameAll: 'All Games',
+    statusAll: 'All Status',
+    sortNewest: 'Newest',
+    sortOldest: 'Oldest',
+    sortMostRounds: 'Most Rounds',
+    searchPlaceholder: 'Search table, player, or host...',
+    bulkManageBtn: 'Bulk Manage',
+    doneManagingBtn: 'Done',
+    selectAllFiltered: 'Select Shown',
+    selectEndedHosted: 'Select Ended Hosted',
+    clearSelection: 'Clear',
+    selectedSummary: (total, deleteCount, unsaveCount) => {
+      const parts: string[] = [];
+      if (deleteCount > 0) parts.push(`${deleteCount} permanent delete`);
+      if (unsaveCount > 0) parts.push(`${unsaveCount} unsave`);
+      return `${total} selected${parts.length > 0 ? ` (${parts.join(' · ')})` : ''}`;
+    },
+    removeSelectedBtn: (count) => `Remove (${count})`,
+    confirmBulkPrompt: (deleteCount, unsaveCount) => {
+      if (deleteCount > 0 && unsaveCount > 0) {
+        return `Permanently delete ${deleteCount} and unsave ${unsaveCount}?`;
+      }
+      if (deleteCount > 0) {
+        return `Permanently delete ${deleteCount} table${deleteCount === 1 ? '' : 's'}?`;
+      }
+      return `Remove ${unsaveCount} saved table${unsaveCount === 1 ? '' : 's'}?`;
+    },
+    bulkSuccessNotice: (count) => `Processed ${count} record${count === 1 ? '' : 's'}`,
+    bulkPartialError: (succeeded, failed) => `${succeeded} removed, ${failed} failed (kept selected)`,
+    guestBanner: 'Not signed in: showing local device tables only. Sign in to view and manage your cloud records.',
+    emptyAll: 'No game records yet. Head back to the Hub to start your first table.',
+    emptyFiltered: 'No records match your current filters.',
+    resetFilters: 'Reset Filters',
+    openBtn: 'Open',
+    playersPreviewMore: (n) => `+${n} more`,
   },
 };
 
