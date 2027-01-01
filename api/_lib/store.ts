@@ -171,7 +171,6 @@ export interface GameStore {
     targetUserId: string,
     isAdmin: boolean,
   ): Promise<AdminUserRecord>;
-  adminResetAllGames(): Promise<{ deletedGames: number; deletedKeys: number }>;
 
   // Friends
   listFriendsData(userId: string): Promise<{
@@ -864,16 +863,6 @@ class MemoryGameStore implements GameStore {
     };
   }
 
-  async adminResetAllGames(): Promise<{ deletedGames: number; deletedKeys: number }> {
-    const bucket = getMemoryBucket();
-    const deletedGames = bucket.games.size;
-    const deletedKeys = deletedGames + bucket.userGames.size + bucket.userSaved.size;
-    bucket.games.clear();
-    bucket.userGames.clear();
-    bucket.userSaved.clear();
-    return { deletedGames, deletedKeys };
-  }
-
   async areFriends(userA: string, userB: string): Promise<boolean> {
     if (!userA || !userB || userA === userB) return false;
     return getMemoryBucket().friends.get(userA)?.has(userB) ?? false;
@@ -1336,41 +1325,6 @@ class UpstashGameStore implements GameStore {
       createdAt: user.createdAt,
       hostedGamesCount,
     };
-  }
-
-  async adminResetAllGames(): Promise<{ deletedGames: number; deletedKeys: number }> {
-    const deletePatterns = [
-      /^bigtwo:game:/,
-      /^bigtwo:games:/,
-      /^bigtwo:user:[^:]+:(games|saved)$/,
-    ];
-    const matched = new Set<string>();
-    let cursor = '0';
-    do {
-      const [nextCursor, batch] = await this.redis.scan(cursor, {
-        match: 'bigtwo:*',
-        count: 200,
-      });
-      for (const rawKey of batch) {
-        const key = String(rawKey);
-        if (deletePatterns.some((re) => re.test(key))) {
-          matched.add(key);
-        }
-      }
-      cursor = String(nextCursor);
-    } while (cursor !== '0');
-
-    const keys = Array.from(matched);
-    const deletedGames = keys.filter((k) => k.startsWith('bigtwo:game:')).length;
-    const chunkSize = 50;
-    for (let i = 0; i < keys.length; i += chunkSize) {
-      const chunk = keys.slice(i, i + chunkSize);
-      if (chunk.length > 0) {
-        await this.redis.del(...chunk);
-      }
-    }
-
-    return { deletedGames, deletedKeys: keys.length };
   }
 
   async areFriends(userA: string, userB: string): Promise<boolean> {

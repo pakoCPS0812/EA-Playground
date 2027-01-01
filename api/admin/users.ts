@@ -41,28 +41,11 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const body = await parseJsonBody<AdminUserActionRequest>(request);
-    if (!body || !('action' in body)) {
+    if (!body || !('action' in body) || !body.userId) {
       return { backend, response: errorResponse('Invalid admin request.', 400) };
     }
 
     try {
-      if (body.action === 'resetGames') {
-        const res = await store.adminResetAllGames();
-        const users = await store.listAllUsers();
-        return {
-          backend,
-          response: jsonResponse({
-            deletedGames: res.deletedGames,
-            users,
-            storageBackend: backend,
-          }),
-        };
-      }
-
-      if (!('userId' in body) || !body.userId) {
-        return { backend, response: errorResponse('Missing userId.', 400) };
-      }
-
       if (body.action === 'resetPassword') {
         const updated = await store.adminResetPassword(body.userId, body.newPassword);
         const users = await store.listAllUsers();

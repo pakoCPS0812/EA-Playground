@@ -1260,16 +1260,7 @@ export function BigTwoPage({
       )}
 
       {showAdminModal && (
-        <AdminModal
-          onGamesReset={() => {
-            void refreshLists();
-            if (game && !isLocalGameId(game.id)) {
-              setGame(null);
-              setBigTwoUrl(null);
-            }
-          }}
-          onClose={() => setShowAdminModal(false)}
-        />
+        <AdminModal onClose={() => setShowAdminModal(false)} />
       )}
 
       {nukeEvent && (

@@ -1,4 +1,4 @@
-import { Check, Copy, KeyRound, Shield, ShieldOff, Sparkles, Trash2, X } from 'lucide-react';
+import { Check, Copy, KeyRound, Shield, ShieldOff, Sparkles, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { AdminUserRecord } from '../../shared/types.ts';
 import { api } from '../lib/api.ts';
@@ -7,7 +7,6 @@ import { useI18n } from '../lib/i18n.tsx';
 import { formatDateTime } from '../lib/time.ts';
 
 interface AdminModalProps {
-  onGamesReset?: () => void;
   onClose: () => void;
 }
 
@@ -20,7 +19,7 @@ function generateTempPassword(): string {
   return result;
 }
 
-export function AdminModal({ onGamesReset, onClose }: AdminModalProps) {
+export function AdminModal({ onClose }: AdminModalProps) {
   const { user: currentUser } = useAuth();
   const { lang, t } = useI18n();
   const [users, setUsers] = useState<AdminUserRecord[]>([]);
@@ -33,7 +32,6 @@ export function AdminModal({ onGamesReset, onClose }: AdminModalProps) {
   const [resetTargetId, setResetTargetId] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState('');
   const [copiedPw, setCopiedPw] = useState(false);
-  const [confirmResetGames, setConfirmResetGames] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -99,23 +97,6 @@ export function AdminModal({ onGamesReset, onClose }: AdminModalProps) {
       setUsers(res.users);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update role.');
-    } finally {
-      setIsBusy(false);
-    }
-  }
-
-  async function handleResetAllGames() {
-    setIsBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const res = await api.adminResetGames();
-      setUsers(res.users);
-      setConfirmResetGames(false);
-      setNotice(t.adminResetGamesSuccess(res.deletedGames ?? 0));
-      onGamesReset?.();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to reset games.');
     } finally {
       setIsBusy(false);
     }
@@ -187,49 +168,6 @@ export function AdminModal({ onGamesReset, onClose }: AdminModalProps) {
               {notice}
             </div>
           )}
-
-          {/* Danger zone: Reset Upstash test games only */}
-          <div className="theme-danger-box rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0 flex-1 space-y-0.5">
-              <div className="text-xs font-bold flex items-center gap-1.5">
-                <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                {t.adminResetGamesTitle}
-              </div>
-              <p className="text-[11px] opacity-85 leading-snug">
-                {t.adminResetGamesDesc}
-              </p>
-            </div>
-            {confirmResetGames ? (
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span className="text-[11px] font-semibold">{t.adminResetGamesConfirm}</span>
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => void handleResetAllGames()}
-                  className="rounded-lg bg-rose-600 hover:bg-rose-500 px-2.5 py-1 text-xs font-bold text-white cursor-pointer disabled:opacity-40"
-                >
-                  {t.yes}
-                </button>
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => setConfirmResetGames(false)}
-                  className="theme-btn-secondary rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer"
-                >
-                  {t.no}
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => setConfirmResetGames(true)}
-                className="shrink-0 rounded-lg bg-rose-600 hover:bg-rose-500 px-3 py-1.5 text-xs font-bold text-white cursor-pointer disabled:opacity-40"
-              >
-                {t.adminResetGamesBtn}
-              </button>
-            )}
-          </div>
 
           <input
             type="text"
