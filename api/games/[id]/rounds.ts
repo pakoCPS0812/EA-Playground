@@ -29,7 +29,10 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     try {
-      const game = await store.addRound(id, body.entries, user.id);
+      const game = await store.addRound(id, body.entries, user.id, {
+        lastManLoserId: body.lastManLoserId,
+        tieBreakDraw: body.tieBreakDraw,
+      });
       return {
         backend,
         response: jsonResponse(
@@ -66,7 +69,10 @@ export async function PATCH(request: Request): Promise<Response> {
     }
 
     try {
-      const game = await store.updateRound(id, body.roundId, body.entries, user.id);
+      const game = await store.updateRound(id, body.roundId, body.entries, user.id, {
+        lastManLoserId: body.lastManLoserId,
+        tieBreakDraw: body.tieBreakDraw,
+      });
       return {
         backend,
         response: jsonResponse({ game, role: 'host', isSaved: false, storageBackend: backend }),

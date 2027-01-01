@@ -131,6 +131,21 @@ export interface Translations {
   scoringModePlaceWinningDesc: string;
   scoringModeLastMan: string;
   scoringModeLastManDesc: string;
+  lastManTieRuleSection: string;
+  lastManTieDraw: string;
+  lastManTieDrawDesc: string;
+  lastManTieAll: string;
+  lastManTieAllDesc: string;
+  tieDrawBtnLabel: (roundNumber: number) => string;
+  tieDrawPendingTag: string;
+  tieDrawTitle: string;
+  tieDrawSubtitle: (count: number, cards: number) => string;
+  tieDrawTapCard: string;
+  tieDrawRevealAll: string;
+  tieDrawRedraw: string;
+  tieDrawLoserBadge: string;
+  tieDrawManualLabel: string;
+  tieDrawConfirm: string;
   safeCellTag: string;
   lastManTag: string;
   multiplierSection: string;
@@ -234,8 +249,8 @@ export interface Translations {
 }
 
 const ZH: Translations = {
-  docTitle: '鋤大Dee',
-  appTitle: '鋤大Dee',
+  docTitle: 'EA Playgound',
+  appTitle: 'EA Playgound',
   hubTitle: 'EA Playgound',
   hubSubtitle: '揀一款遊戲開枱記分，之後可以陸續加更多遊戲。',
   backToHub: '大廳',
@@ -296,7 +311,12 @@ const ZH: Translations = {
     mahjong: { name: '麻雀', tagline: '玉石綠・硃砂紅' },
   },
   formatRules: (rules) => {
-    const modeSuffix = rules.scoringMode === 'last_man_losing' ? ' · 包尾獨輸' : '';
+    const modeSuffix =
+      rules.scoringMode === 'last_man_losing'
+        ? rules.lastManTieRule === 'draw_card'
+          ? ' · 包尾獨輸(抽牌)'
+          : ' · 包尾獨輸'
+        : '';
     if (!rules.enabled) return `唔計炒 (1×)${modeSuffix}`;
     const dbl = `雙炒 ≥${rules.doubleAt}隻 (2×)`;
     if (rules.tripleAt === null) return `${dbl}${modeSuffix}`;
@@ -400,6 +420,21 @@ const ZH: Translations = {
   scoringModePlaceWinningDesc: '有人走晒牌後，其餘所有玩家都會計剩牌分數。',
   scoringModeLastMan: '包尾獨輸 (Last Man Losing)',
   scoringModeLastManDesc: '每鋪只計剩最多牌嘅玩家（同分一齊計），其餘免計。',
+  lastManTieRuleSection: '同最多牌時點計？',
+  lastManTieDraw: '抽啤牌定包尾 (Draw Card)',
+  lastManTieDrawDesc: '同最多牌嘅玩家抽啤牌，抽到最細牌嗰位獨輸（3♦ 最細 → 2♠ 最大）。',
+  lastManTieAll: '同分一齊計 (All Tied Count)',
+  lastManTieAllDesc: '所有同最多牌嘅玩家都會計分。',
+  tieDrawBtnLabel: (roundNumber) => `抽牌定包尾 · 第 ${roundNumber} 鋪`,
+  tieDrawPendingTag: '同分抽牌',
+  tieDrawTitle: '抽啤牌定包尾',
+  tieDrawSubtitle: (count, cards) => `${count} 位玩家同剩 ${cards} 隻牌 · 細牌包尾 (3♦ → 2♠)`,
+  tieDrawTapCard: '撳牌開牌',
+  tieDrawRevealAll: '一鍵開牌',
+  tieDrawRedraw: '重抽',
+  tieDrawLoserBadge: '包尾',
+  tieDrawManualLabel: '或者手動揀包尾（如用實體牌抽）：',
+  tieDrawConfirm: '確認結果並記分',
   safeCellTag: '免計',
   lastManTag: '包尾',
   multiplierSection: '雙炒 / 三炒 規則',
@@ -565,7 +600,12 @@ const EN: Translations = {
     mahjong: { name: 'Jade', tagline: 'Jade tile & cinnabar' },
   },
   formatRules: (rules) => {
-    const modeSuffix = rules.scoringMode === 'last_man_losing' ? ' · Last Man' : '';
+    const modeSuffix =
+      rules.scoringMode === 'last_man_losing'
+        ? rules.lastManTieRule === 'draw_card'
+          ? ' · Last Man (Draw)'
+          : ' · Last Man'
+        : '';
     if (!rules.enabled) return `Raw (1×)${modeSuffix}`;
     const dbl = `2× ≥${rules.doubleAt}`;
     if (rules.tripleAt === null) return `${dbl}${modeSuffix}`;
@@ -670,6 +710,21 @@ const EN: Translations = {
   scoringModePlaceWinningDesc: 'All other players count their remaining cards.',
   scoringModeLastMan: 'Last Man Losing',
   scoringModeLastManDesc: 'Only the player(s) with the most cards count; others score 0.',
+  lastManTieRuleSection: 'When Tied for Most Cards',
+  lastManTieDraw: 'Draw Card Tie-Breaker',
+  lastManTieDrawDesc: 'Tied players draw from a 52-card Big Two deck; lowest card loses (3♦ → 2♠).',
+  lastManTieAll: 'All Tied Count',
+  lastManTieAllDesc: 'Every player tied for the most cards counts.',
+  tieDrawBtnLabel: (roundNumber) => `Draw Card · Round #${roundNumber}`,
+  tieDrawPendingTag: 'Draw',
+  tieDrawTitle: 'Card Draw Tie-Breaker',
+  tieDrawSubtitle: (count, cards) => `${count} players tied at ${cards} cards · Lowest card loses (3♦ → 2♠)`,
+  tieDrawTapCard: 'Tap to flip',
+  tieDrawRevealAll: 'Reveal All',
+  tieDrawRedraw: 'Redraw',
+  tieDrawLoserBadge: 'Loser',
+  tieDrawManualLabel: 'Or pick loser manually (if drawing real cards):',
+  tieDrawConfirm: 'Confirm & Save Round',
   safeCellTag: 'Safe',
   lastManTag: 'Most',
   multiplierSection: 'Multiplier Rules',

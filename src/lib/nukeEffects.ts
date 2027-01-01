@@ -37,10 +37,13 @@ export function setSfxMuted(muted: boolean): void {
 export function extractNukedVictims(
   game: GameState,
   entries: Record<string, number>,
+  lastManLoserId?: string | null,
 ): NukedVictim[] {
   const victims: NukedVictim[] = [];
   for (const [playerId, cards] of Object.entries(entries)) {
-    if (!isPlayerCountedInRound(cards, entries, game.rules)) continue;
+    if (!isPlayerCountedInRound(cards, entries, game.rules, { playerId, lastManLoserId })) {
+      continue;
+    }
     const mult = getCardMultiplier(cards, game.rules);
     if (mult === 2 || mult === 3) {
       const player = game.players.find((p) => p.id === playerId);

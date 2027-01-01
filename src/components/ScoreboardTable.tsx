@@ -383,6 +383,7 @@ export function ScoreboardTable({
                       const fullySettled = isRoundCellFullySettled(round, player.id, game.rules);
                       const partiallySettled = isRoundCellPartiallySettled(round, player.id, game.rules);
                       const isSafeZero = cell.cards > 0 && effective === 0;
+                      const drawnCardLabel = round.tieBreakDraw?.[player.id];
                       const nukeHit =
                         recentNuke?.roundId === round.id
                           ? recentNuke.playerMultipliers[player.id]
@@ -402,7 +403,7 @@ export function ScoreboardTable({
                               <span>0</span>
                             </span>
                           ) : isSafeZero ? (
-                            <div className="inline-flex flex-col items-center justify-center px-0.5 sm:px-1.5 py-0.5 opacity-60">
+                            <div className="inline-flex flex-col items-center justify-center px-0.5 sm:px-1.5 py-0.5 opacity-65">
                               <span
                                 className="text-sm sm:text-base font-semibold leading-tight"
                                 style={{ color: 'var(--text-muted)' }}
@@ -413,7 +414,9 @@ export function ScoreboardTable({
                                 className="text-[8px] sm:text-[9px] leading-tight mt-0.5"
                                 style={{ color: 'var(--text-muted)' }}
                               >
-                                {cell.cards}·{t.safeCellTag}
+                                {drawnCardLabel
+                                  ? `${cell.cards}·${drawnCardLabel}`
+                                  : `${cell.cards}·${t.safeCellTag}`}
                               </span>
                             </div>
                           ) : (
@@ -453,6 +456,21 @@ export function ScoreboardTable({
                                     } rounded-full px-1 sm:px-1.5 text-[8px] sm:text-[9px] font-bold leading-tight`}
                                   >
                                     {cell.cards}×{mult}
+                                  </span>
+                                )}
+                                {drawnCardLabel && (
+                                  <span
+                                    className="rounded-full px-1 text-[8px] sm:text-[9px] font-bold leading-tight"
+                                    style={{
+                                      background: 'var(--surface-control)',
+                                      color:
+                                        drawnCardLabel.includes('♥') || drawnCardLabel.includes('♦')
+                                          ? 'var(--suit-red)'
+                                          : 'var(--text-primary)',
+                                      border: '1px solid var(--border-subtle)',
+                                    }}
+                                  >
+                                    {drawnCardLabel}
                                   </span>
                                 )}
                                 {fullySettled && (

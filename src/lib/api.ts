@@ -170,17 +170,35 @@ export const api = {
     });
   },
 
-  addRound(id: string, entries: Record<string, number>): Promise<GameResponse> {
+  addRound(
+    id: string,
+    entries: Record<string, number>,
+    tieBreak?: { lastManLoserId?: string | null; tieBreakDraw?: Record<string, string> | null },
+  ): Promise<GameResponse> {
     return requestJson<GameResponse>(`/api/games/${encodeURIComponent(id)}/rounds`, {
       method: 'POST',
-      body: JSON.stringify({ entries }),
+      body: JSON.stringify({
+        entries,
+        ...(tieBreak?.lastManLoserId !== undefined ? { lastManLoserId: tieBreak.lastManLoserId } : {}),
+        ...(tieBreak?.tieBreakDraw !== undefined ? { tieBreakDraw: tieBreak.tieBreakDraw } : {}),
+      }),
     });
   },
 
-  updateRound(id: string, roundId: string, entries: Record<string, number>): Promise<GameResponse> {
+  updateRound(
+    id: string,
+    roundId: string,
+    entries: Record<string, number>,
+    tieBreak?: { lastManLoserId?: string | null; tieBreakDraw?: Record<string, string> | null },
+  ): Promise<GameResponse> {
     return requestJson<GameResponse>(`/api/games/${encodeURIComponent(id)}/rounds`, {
       method: 'PATCH',
-      body: JSON.stringify({ roundId, entries }),
+      body: JSON.stringify({
+        roundId,
+        entries,
+        ...(tieBreak?.lastManLoserId !== undefined ? { lastManLoserId: tieBreak.lastManLoserId } : {}),
+        ...(tieBreak?.tieBreakDraw !== undefined ? { tieBreakDraw: tieBreak.tieBreakDraw } : {}),
+      }),
     });
   },
 

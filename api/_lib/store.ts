@@ -18,7 +18,9 @@ import {
   DEFAULT_RULES,
   applyAmountSettlement,
   clampRoundsSettlement,
+  getLastManTieRule,
   getRoundCellEffective,
+  getRoundTiedMaxPlayerIds,
   getScoringMode,
   validateRoundEntries,
   validateRules,
@@ -207,12 +209,18 @@ export interface GameStore {
   ): Promise<GameAccessResult>;
   unsaveGameForUser(userId: string, gameId: string): Promise<void>;
   updateGame(id: string, patch: UpdateGameInput, actorUserId: string): Promise<GameState>;
-  addRound(id: string, entries: Record<string, number>, actorUserId: string): Promise<GameState>;
+  addRound(
+    id: string,
+    entries: Record<string, number>,
+    actorUserId: string,
+    tieBreak?: { lastManLoserId?: string | null; tieBreakDraw?: Record<string, string> | null },
+  ): Promise<GameState>;
   updateRound(
     id: string,
     roundId: string,
     entries: Record<string, number>,
     actorUserId: string,
+    tieBreak?: { lastManLoserId?: string | null; tieBreakDraw?: Record<string, string> | null },
   ): Promise<GameState>;
   deleteRound(id: string, actorUserId: string, roundId?: string): Promise<GameState>;
   settleGame(id: string, req: SettleRequest, actorUserId: string): Promise<SettleResult>;
@@ -294,6 +302,7 @@ function buildInitialGame(input: CreateGameInput, hostUser: AuthUser): GameState
       doubleAt: rules.doubleAt,
       tripleAt: rules.tripleAt,
       scoringMode: getScoringMode(rules),
+      lastManTieRule: getLastManTieRule(rules),
     },
     rounds: [],
     createdAt: now,
@@ -378,6 +387,7 @@ function applyGamePatch(raw: GameState, patch: UpdateGameInput): GameState {
       doubleAt: patch.rules.doubleAt,
       tripleAt: patch.rules.tripleAt,
       scoringMode: getScoringMode(patch.rules),
+      lastManTieRule: getLastManTieRule(patch.rules),
     };
     next.rounds = clampRoundsSettlement(next.rounds, next.rules);
   }
@@ -385,11 +395,44 @@ function applyGamePatch(raw: GameState, patch: UpdateGameInput): GameState {
   return next;
 }
 
-function applyAddRound(raw: GameState, entries: Record<string, number>): GameState {
+function sanitizeTieBreakDraw(
+  draw: Record<string, string> | null | undefined,
+  tiedIds: readonly string[],
+): Record<string, string> | undefined {
+  if (!draw || typeof draw !== 'object') return undefined;
+  const cleaned: Record<string, string> = {};
+  for (const id of tiedIds) {
+    const val = draw[id];
+    if (typeof val === 'string' && val.trim().length > 0) {
+      cleaned[id] = val.trim().slice(0, 8);
+    }
+  }
+  return Object.keys(cleaned).length > 0 ? cleaned : undefined;
+}
+
+function applyAddRound(
+  raw: GameState,
+  entries: Record<string, number>,
+  tieBreak?: { lastManLoserId?: string | null; tieBreakDraw?: Record<string, string> | null },
+): GameState {
   const game = normalizeGame(raw);
   assertActiveForRounds(game);
   const err = validateRoundEntries(entries, game.activePlayerIds);
   if (err) throw new StoreError(err, 400);
+
+  const tiedIds = getRoundTiedMaxPlayerIds(entries);
+  let lastManLoserId: string | undefined;
+  let tieBreakDraw: Record<string, string> | undefined;
+
+  if (getScoringMode(game.rules) === 'last_man_losing' && tiedIds.length > 1) {
+    if (tieBreak?.lastManLoserId) {
+      if (!tiedIds.includes(tieBreak.lastManLoserId)) {
+        throw new StoreError('Tie-break loser must be one of the tied players.', 400);
+      }
+      lastManLoserId = tieBreak.lastManLoserId;
+      tieBreakDraw = sanitizeTieBreakDraw(tieBreak.tieBreakDraw, tiedIds);
+    }
+  }
 
   const cellEntries: Record<string, RoundCell> = {};
   for (const playerId of game.activePlayerIds) {
@@ -400,6 +443,8 @@ function applyAddRound(raw: GameState, entries: Record<string, number>): GameSta
     id: generateId('r'),
     roundNumber: game.rounds.length + 1,
     entries: cellEntries,
+    ...(lastManLoserId ? { lastManLoserId } : {}),
+    ...(tieBreakDraw ? { tieBreakDraw } : {}),
     createdAt: new Date().toISOString(),
   };
 
@@ -414,6 +459,7 @@ function applyUpdateRound(
   raw: GameState,
   roundId: string,
   entries: Record<string, number>,
+  tieBreak?: { lastManLoserId?: string | null; tieBreakDraw?: Record<string, string> | null },
 ): GameState {
   const game = normalizeGame(raw);
   assertActiveForRounds(game);
@@ -432,11 +478,34 @@ function applyUpdateRound(
       settledPoints: existingRound.entries[playerId].settledPoints,
     };
   }
+
+  const tiedIds = getRoundTiedMaxPlayerIds(entries);
+  let nextLoserId: string | undefined;
+  let nextDraw: Record<string, string> | undefined;
+  if (getScoringMode(game.rules) === 'last_man_losing' && tiedIds.length > 1) {
+    const candidate =
+      tieBreak?.lastManLoserId !== undefined
+        ? tieBreak.lastManLoserId
+        : existingRound.lastManLoserId;
+    if (candidate && tiedIds.includes(candidate)) {
+      nextLoserId = candidate;
+      const drawSource =
+        tieBreak?.tieBreakDraw !== undefined
+          ? tieBreak.tieBreakDraw
+          : existingRound.tieBreakDraw;
+      nextDraw = sanitizeTieBreakDraw(drawSource, tiedIds);
+    }
+  }
+
   const nextEntries: Record<string, RoundCell> = {};
   for (const playerId of originalPlayerIds) {
     const newCards = draftEntries[playerId].cards;
     const oldSettled = draftEntries[playerId].settledPoints;
-    const newEffective = getRoundCellEffective({ entries: draftEntries }, playerId, game.rules);
+    const newEffective = getRoundCellEffective(
+      { entries: draftEntries, lastManLoserId: nextLoserId },
+      playerId,
+      game.rules,
+    );
     nextEntries[playerId] = {
       cards: newCards,
       settledPoints: Math.min(Math.max(0, oldSettled), newEffective),
@@ -445,8 +514,12 @@ function applyUpdateRound(
 
   const nextRounds = [...game.rounds];
   nextRounds[roundIndex] = {
-    ...existingRound,
+    id: existingRound.id,
+    roundNumber: existingRound.roundNumber,
     entries: nextEntries,
+    ...(nextLoserId ? { lastManLoserId: nextLoserId } : {}),
+    ...(nextDraw ? { tieBreakDraw: nextDraw } : {}),
+    createdAt: existingRound.createdAt,
     updatedAt: new Date().toISOString(),
   };
 
@@ -1016,11 +1089,12 @@ class MemoryGameStore implements GameStore {
     id: string,
     entries: Record<string, number>,
     actorUserId: string,
+    tieBreak?: { lastManLoserId?: string | null; tieBreakDraw?: Record<string, string> | null },
   ): Promise<GameState> {
     const existing = await this.getRawGame(id);
     if (!existing) throw new StoreError('Game not found.', 404);
     assertHost(existing, actorUserId);
-    return this.saveGame(applyAddRound(existing, entries));
+    return this.saveGame(applyAddRound(existing, entries, tieBreak));
   }
 
   async updateRound(
@@ -1028,11 +1102,12 @@ class MemoryGameStore implements GameStore {
     roundId: string,
     entries: Record<string, number>,
     actorUserId: string,
+    tieBreak?: { lastManLoserId?: string | null; tieBreakDraw?: Record<string, string> | null },
   ): Promise<GameState> {
     const existing = await this.getRawGame(id);
     if (!existing) throw new StoreError('Game not found.', 404);
     assertHost(existing, actorUserId);
-    return this.saveGame(applyUpdateRound(existing, roundId, entries));
+    return this.saveGame(applyUpdateRound(existing, roundId, entries, tieBreak));
   }
 
   async deleteRound(id: string, actorUserId: string, roundId?: string): Promise<GameState> {
@@ -1508,11 +1583,12 @@ class UpstashGameStore implements GameStore {
     id: string,
     entries: Record<string, number>,
     actorUserId: string,
+    tieBreak?: { lastManLoserId?: string | null; tieBreakDraw?: Record<string, string> | null },
   ): Promise<GameState> {
     const existing = await this.getRawGame(id);
     if (!existing) throw new StoreError('Game not found.', 404);
     assertHost(existing, actorUserId);
-    return this.saveGame(applyAddRound(existing, entries));
+    return this.saveGame(applyAddRound(existing, entries, tieBreak));
   }
 
   async updateRound(
@@ -1520,11 +1596,12 @@ class UpstashGameStore implements GameStore {
     roundId: string,
     entries: Record<string, number>,
     actorUserId: string,
+    tieBreak?: { lastManLoserId?: string | null; tieBreakDraw?: Record<string, string> | null },
   ): Promise<GameState> {
     const existing = await this.getRawGame(id);
     if (!existing) throw new StoreError('Game not found.', 404);
     assertHost(existing, actorUserId);
-    return this.saveGame(applyUpdateRound(existing, roundId, entries));
+    return this.saveGame(applyUpdateRound(existing, roundId, entries, tieBreak));
   }
 
   async deleteRound(id: string, actorUserId: string, roundId?: string): Promise<GameState> {

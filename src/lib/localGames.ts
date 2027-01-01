@@ -12,7 +12,9 @@ import {
   DEFAULT_RULES,
   applyAmountSettlement,
   clampRoundsSettlement,
+  getLastManTieRule,
   getRoundCellEffective,
+  getRoundTiedMaxPlayerIds,
   getScoringMode,
   validateRoundEntries,
   validateRules,
@@ -142,6 +144,7 @@ export function createLocalGame(input: CreateGameInput): GameState {
       doubleAt: rules.doubleAt,
       tripleAt: rules.tripleAt,
       scoringMode: getScoringMode(rules),
+      lastManTieRule: getLastManTieRule(rules),
     },
     rounds: [],
     createdAt: now,
@@ -226,6 +229,7 @@ export function updateLocalGame(id: string, patch: UpdateGameInput): GameState {
       doubleAt: patch.rules.doubleAt,
       tripleAt: patch.rules.tripleAt,
       scoringMode: getScoringMode(patch.rules),
+      lastManTieRule: getLastManTieRule(patch.rules),
     };
     next.rounds = clampRoundsSettlement(next.rounds, next.rules);
   }
@@ -241,13 +245,46 @@ export function updateLocalGame(id: string, patch: UpdateGameInput): GameState {
   return saveLocalGame(next);
 }
 
-export function addLocalRound(id: string, entries: Record<string, number>): GameState {
+function sanitizeTieBreakDraw(
+  draw: Record<string, string> | null | undefined,
+  tiedIds: readonly string[],
+): Record<string, string> | undefined {
+  if (!draw || typeof draw !== 'object') return undefined;
+  const cleaned: Record<string, string> = {};
+  for (const id of tiedIds) {
+    const val = draw[id];
+    if (typeof val === 'string' && val.trim().length > 0) {
+      cleaned[id] = val.trim().slice(0, 8);
+    }
+  }
+  return Object.keys(cleaned).length > 0 ? cleaned : undefined;
+}
+
+export function addLocalRound(
+  id: string,
+  entries: Record<string, number>,
+  tieBreak?: { lastManLoserId?: string | null; tieBreakDraw?: Record<string, string> | null },
+): GameState {
   const game = requireLocalGame(id);
   assertNotEnded(game);
 
   const validationError = validateRoundEntries(entries, game.activePlayerIds);
   if (validationError) {
     throw new Error(validationError);
+  }
+
+  const tiedIds = getRoundTiedMaxPlayerIds(entries);
+  let lastManLoserId: string | undefined;
+  let tieBreakDraw: Record<string, string> | undefined;
+
+  if (getScoringMode(game.rules) === 'last_man_losing' && tiedIds.length > 1) {
+    if (tieBreak?.lastManLoserId) {
+      if (!tiedIds.includes(tieBreak.lastManLoserId)) {
+        throw new Error('Tie-break loser must be one of the tied players.');
+      }
+      lastManLoserId = tieBreak.lastManLoserId;
+      tieBreakDraw = sanitizeTieBreakDraw(tieBreak.tieBreakDraw, tiedIds);
+    }
   }
 
   const now = new Date().toISOString();
@@ -263,6 +300,8 @@ export function addLocalRound(id: string, entries: Record<string, number>): Game
     id: generateId('r_'),
     roundNumber: game.rounds.length + 1,
     entries: roundEntries,
+    ...(lastManLoserId ? { lastManLoserId } : {}),
+    ...(tieBreakDraw ? { tieBreakDraw } : {}),
     createdAt: now,
   };
 
@@ -277,6 +316,7 @@ export function updateLocalRound(
   id: string,
   roundId: string,
   entries: Record<string, number>,
+  tieBreak?: { lastManLoserId?: string | null; tieBreakDraw?: Record<string, string> | null },
 ): GameState {
   const game = requireLocalGame(id);
   assertNotEnded(game);
@@ -301,10 +341,29 @@ export function updateLocalRound(
       settledPoints: existing.entries[playerId]?.settledPoints ?? 0,
     };
   }
+
+  const tiedIds = getRoundTiedMaxPlayerIds(entries);
+  let nextLoserId: string | undefined;
+  let nextDraw: Record<string, string> | undefined;
+  if (getScoringMode(game.rules) === 'last_man_losing' && tiedIds.length > 1) {
+    const candidate =
+      tieBreak?.lastManLoserId !== undefined ? tieBreak.lastManLoserId : existing.lastManLoserId;
+    if (candidate && tiedIds.includes(candidate)) {
+      nextLoserId = candidate;
+      const drawSource =
+        tieBreak?.tieBreakDraw !== undefined ? tieBreak.tieBreakDraw : existing.tieBreakDraw;
+      nextDraw = sanitizeTieBreakDraw(drawSource, tiedIds);
+    }
+  }
+
   const nextEntries: Record<string, RoundCell> = {};
   for (const playerId of expectedIds) {
     const cards = draftEntries[playerId].cards;
-    const effective = getRoundCellEffective({ entries: draftEntries }, playerId, game.rules);
+    const effective = getRoundCellEffective(
+      { entries: draftEntries, lastManLoserId: nextLoserId },
+      playerId,
+      game.rules,
+    );
     const prevSettled = draftEntries[playerId].settledPoints;
     nextEntries[playerId] = {
       cards,
@@ -313,7 +372,17 @@ export function updateLocalRound(
   }
 
   const nextRounds = game.rounds.map((r, i) =>
-    i === roundIdx ? { ...r, entries: nextEntries, updatedAt: now } : r,
+    i === roundIdx
+      ? {
+          id: r.id,
+          roundNumber: r.roundNumber,
+          entries: nextEntries,
+          ...(nextLoserId ? { lastManLoserId: nextLoserId } : {}),
+          ...(nextDraw ? { tieBreakDraw: nextDraw } : {}),
+          createdAt: r.createdAt,
+          updatedAt: now,
+        }
+      : r,
   );
 
   return saveLocalGame({

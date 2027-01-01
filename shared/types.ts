@@ -2,6 +2,7 @@ export type StorageBackend = 'upstash' | 'memory';
 export type GameAccessRole = 'host' | 'viewer';
 export type GameStatus = 'active' | 'ended';
 export type ScoringMode = 'place_winning' | 'last_man_losing';
+export type LastManTieRule = 'all_tied' | 'draw_card';
 
 export interface AuthUser {
   id: string;
@@ -28,6 +29,8 @@ export interface MultiplierRules {
   tripleAt: number | null;
   /** Scoring mode: 'place_winning' (all non-winners count) or 'last_man_losing' (only max card holder(s) count). */
   scoringMode?: ScoringMode;
+  /** Sub-rule for last_man_losing when 2+ players tie for max cards. */
+  lastManTieRule?: LastManTieRule;
 }
 
 export interface RoundCell {
@@ -42,6 +45,10 @@ export interface RoundEntry {
   roundNumber: number;
   /** Only the 4 active players for this round have entries; benched players are omitted. */
   entries: Record<string, RoundCell>;
+  /** When last_man_losing + draw_card resolves a tie, identifies the sole losing player. */
+  lastManLoserId?: string | null;
+  /** Optional record of drawn card labels per tied player (e.g. { p2: '4♦', p3: 'K♠' }). */
+  tieBreakDraw?: Record<string, string> | null;
   createdAt: string;
   updatedAt?: string;
 }
@@ -115,11 +122,15 @@ export interface UpdateGameInput {
 
 export interface RoundCardsPayload {
   entries: Record<string, number>;
+  lastManLoserId?: string | null;
+  tieBreakDraw?: Record<string, string> | null;
 }
 
 export interface UpdateRoundPayload {
   roundId: string;
   entries: Record<string, number>;
+  lastManLoserId?: string | null;
+  tieBreakDraw?: Record<string, string> | null;
 }
 
 export type SettleRequest =

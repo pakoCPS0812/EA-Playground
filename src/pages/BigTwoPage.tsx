@@ -142,8 +142,13 @@ export function BigTwoPage({
   }, []);
 
   const triggerNukeIfNeeded = useCallback(
-    (currentGame: GameState, updatedGame: GameState, entries: Record<string, number>) => {
-      const victims = extractNukedVictims(currentGame, entries);
+    (
+      currentGame: GameState,
+      updatedGame: GameState,
+      entries: Record<string, number>,
+      lastManLoserId?: string | null,
+    ) => {
+      const victims = extractNukedVictims(currentGame, entries, lastManLoserId);
       if (victims.length === 0) return;
 
       const maxTier: 2 | 3 = victims.some((v) => v.multiplier === 3) ? 3 : 2;
@@ -549,15 +554,18 @@ export function BigTwoPage({
     }
   }
 
-  async function handleAddRound(entries: Record<string, number>): Promise<boolean> {
+  async function handleAddRound(
+    entries: Record<string, number>,
+    tieBreak?: { lastManLoserId?: string | null; tieBreakDraw?: Record<string, string> | null },
+  ): Promise<boolean> {
     if (!game) return false;
     setError(null);
     if (isLocalGameId(game.id)) {
       try {
-        const updated = addLocalRound(game.id, entries);
+        const updated = addLocalRound(game.id, entries, tieBreak);
         setGame(updated);
         setLocalGames(listLocalGames());
-        triggerNukeIfNeeded(game, updated, entries);
+        triggerNukeIfNeeded(game, updated, entries, tieBreak?.lastManLoserId);
         return true;
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to add round.');
@@ -566,11 +574,11 @@ export function BigTwoPage({
     }
     setIsBusy(true);
     try {
-      const res = await api.addRound(game.id, entries);
+      const res = await api.addRound(game.id, entries, tieBreak);
       setGame(res.game);
       setBackend(res.storageBackend);
       void refreshLists();
-      triggerNukeIfNeeded(game, res.game, entries);
+      triggerNukeIfNeeded(game, res.game, entries, tieBreak?.lastManLoserId);
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to add round.');

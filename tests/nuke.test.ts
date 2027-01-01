@@ -118,5 +118,10 @@ describe('nukeEffects', () => {
       { playerId: 'p2', playerName: 'Bob', cards: 10, multiplier: 2, effectivePoints: 20 },
       { playerId: 'p3', playerName: 'Cara', cards: 10, multiplier: 2, effectivePoints: 20 },
     ]);
+
+    // When draw_card picks p3 as loser, ONLY p3 gets nuked
+    expect(extractNukedVictims(game, { p1: 0, p2: 10, p3: 10, p4: 5 }, 'p3')).toEqual([
+      { playerId: 'p3', playerName: 'Cara', cards: 10, multiplier: 2, effectivePoints: 20 },
+    ]);
   });
 });

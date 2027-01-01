@@ -1,7 +1,7 @@
 import { Flame, HardDrive, Plus, Scale, Trash2, Users, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { CreateGameInput, MultiplierRules } from '../../shared/types.ts';
-import { DEFAULT_RULES, getScoringMode, validateRules } from '../../shared/scoring.ts';
+import { DEFAULT_RULES, getLastManTieRule, getScoringMode, validateRules } from '../../shared/scoring.ts';
 import { getSeatSuit } from '../lib/suits.ts';
 import { useI18n } from '../lib/i18n.tsx';
 
@@ -193,7 +193,15 @@ export function NewGameModal({
                 <button
                   key={option.id}
                   type="button"
-                  onClick={() => setRules((prev) => ({ ...prev, scoringMode: option.id }))}
+                  onClick={() =>
+                    setRules((prev) => ({
+                      ...prev,
+                      scoringMode: option.id,
+                      ...(option.id === 'last_man_losing' && !prev.lastManTieRule
+                        ? { lastManTieRule: 'draw_card' }
+                        : {}),
+                    }))
+                  }
                   className="rounded-xl px-3.5 py-2.5 text-left transition-colors cursor-pointer"
                   style={{
                     background: isSelected ? 'var(--accent-soft)' : 'var(--surface-subtle)',
@@ -211,6 +219,65 @@ export function NewGameModal({
               );
             })}
           </div>
+
+          {getScoringMode(rules) === 'last_man_losing' && (
+            <div
+              className="theme-subcard rounded-xl p-3 space-y-2 ml-2 sm:ml-4"
+              style={{ borderLeft: '3px solid var(--border-accent)' }}
+            >
+              <div
+                className="text-[11px] font-semibold uppercase tracking-wider"
+                style={{ color: 'var(--accent)' }}
+              >
+                {t.lastManTieRuleSection}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {(
+                  [
+                    {
+                      id: 'draw_card' as const,
+                      title: t.lastManTieDraw,
+                      desc: t.lastManTieDrawDesc,
+                    },
+                    {
+                      id: 'all_tied' as const,
+                      title: t.lastManTieAll,
+                      desc: t.lastManTieAllDesc,
+                    },
+                  ]
+                ).map((branch) => {
+                  const isBranchSelected = getLastManTieRule(rules) === branch.id;
+                  return (
+                    <button
+                      key={branch.id}
+                      type="button"
+                      onClick={() =>
+                        setRules((prev) => ({ ...prev, lastManTieRule: branch.id }))
+                      }
+                      className="rounded-lg px-3 py-2 text-left transition-colors cursor-pointer"
+                      style={{
+                        background: isBranchSelected
+                          ? 'var(--accent-soft)'
+                          : 'var(--surface-input)',
+                        border: isBranchSelected
+                          ? '1px solid var(--border-accent)'
+                          : '1px solid var(--border-subtle)',
+                        color: 'var(--text-primary)',
+                      }}
+                    >
+                      <div className="text-xs font-bold">{branch.title}</div>
+                      <div
+                        className="text-[10px] mt-0.5 leading-snug"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        {branch.desc}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </section>
 
         {/* Multiplier Rules */}
@@ -255,6 +322,7 @@ export function NewGameModal({
                     setRules((prev) => ({
                       ...preset.rules,
                       scoringMode: getScoringMode(prev),
+                      lastManTieRule: getLastManTieRule(prev),
                     }))
                   }
                   className="rounded-xl px-3 py-2.5 text-left transition-colors cursor-pointer"

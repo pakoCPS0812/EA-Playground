@@ -1,10 +1,16 @@
-import { AlertTriangle, Crown, Eraser, PlusCircle, X } from 'lucide-react';
+import { AlertTriangle, Crown, Eraser, PlusCircle, Shuffle, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { GameState } from '../../shared/types.ts';
-import { getCardMultiplier, getCellEffective, getScoringMode } from '../../shared/scoring.ts';
+import {
+  getCardMultiplier,
+  getCellEffective,
+  getLastManTieRule,
+  getScoringMode,
+} from '../../shared/scoring.ts';
 import { getSeatSuit } from '../lib/suits.ts';
 import { primeNukeAudio } from '../lib/nukeEffects.ts';
 import { useI18n } from '../lib/i18n.tsx';
+import { TieBreakerDrawModal } from './TieBreakerDrawModal.tsx';
 
 const CARD_OPTIONS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] as const;
 
@@ -12,7 +18,10 @@ interface AddRoundModalProps {
   game: GameState;
   isSubmitting: boolean;
   error?: string | null;
-  onAddRound: (entries: Record<string, number>) => Promise<boolean>;
+  onAddRound: (
+    entries: Record<string, number>,
+    tieBreak?: { lastManLoserId?: string | null; tieBreakDraw?: Record<string, string> | null },
+  ) => Promise<boolean>;
   onClose: () => void;
 }
 
@@ -25,6 +34,7 @@ export function AddRoundModal({
 }: AddRoundModalProps) {
   const { t } = useI18n();
   const [selected, setSelected] = useState<Record<string, number>>({});
+  const [showTieDrawModal, setShowTieDrawModal] = useState(false);
 
   const activePlayers = game.activePlayerIds
     .map((id) => game.players.find((p) => p.id === id))
@@ -45,10 +55,16 @@ export function AddRoundModal({
   const showWinnerHint = allSelected && zeroCount !== 1;
   const roundNumber = game.rounds.length + 1;
   const isLastManMode = getScoringMode(game.rules) === 'last_man_losing';
+  const isDrawTieBreakMode = isLastManMode && getLastManTieRule(game.rules) === 'draw_card';
   const maxSelectedCards = Object.values(selected).reduce(
     (max, count) => (count > max ? count : max),
     0,
   );
+  const tiedMaxPlayers =
+    isLastManMode && maxSelectedCards > 0
+      ? activePlayers.filter((p) => selected[p.id] === maxSelectedCards)
+      : [];
+  const needsCardDraw = allSelected && isDrawTieBreakMode && tiedMaxPlayers.length >= 2;
 
   function pickCard(playerId: string, cards: number) {
     setSelected((prev) => ({ ...prev, [playerId]: cards }));
@@ -56,6 +72,10 @@ export function AddRoundModal({
 
   async function handleConfirm() {
     if (!allSelected || isSubmitting) return;
+    if (needsCardDraw) {
+      setShowTieDrawModal(true);
+      return;
+    }
     primeNukeAudio();
     const payload: Record<string, number> = {};
     for (const player of activePlayers) {
@@ -63,6 +83,22 @@ export function AddRoundModal({
     }
     const ok = await onAddRound(payload);
     if (ok) {
+      setSelected({});
+      onClose();
+    }
+  }
+
+  async function handleTieDrawConfirm(
+    loserPlayerId: string,
+    tieBreakDraw: Record<string, string> | null,
+  ) {
+    const payload: Record<string, number> = {};
+    for (const player of activePlayers) {
+      payload[player.id] = selected[player.id];
+    }
+    const ok = await onAddRound(payload, { lastManLoserId: loserPlayerId, tieBreakDraw });
+    if (ok) {
+      setShowTieDrawModal(false);
       setSelected({});
       onClose();
     }
@@ -226,7 +262,9 @@ export function AddRoundModal({
                       >
                         {mult > 1 ? `${val} × ${mult} = ${effective}` : `${val}`}
                         {isLastManLoser && (
-                          <span className="text-[10px] opacity-85">· {t.lastManTag}</span>
+                          <span className="text-[10px] opacity-85">
+                            · {isDrawTieBreakMode && tiedMaxPlayers.length >= 2 ? t.tieDrawPendingTag : t.lastManTag}
+                          </span>
                         )}
                       </span>
                     )}
@@ -344,12 +382,26 @@ export function AddRoundModal({
               onClick={() => void handleConfirm()}
               className="theme-btn-primary inline-flex items-center gap-1.5 rounded-xl disabled:opacity-40 px-4 py-2 text-sm font-bold transition-colors cursor-pointer"
             >
-              <PlusCircle className="w-4 h-4" />
-              {isSubmitting ? t.saving : t.confirmRound(roundNumber)}
+              {needsCardDraw ? <Shuffle className="w-4 h-4" /> : <PlusCircle className="w-4 h-4" />}
+              {isSubmitting
+                ? t.saving
+                : needsCardDraw
+                  ? t.tieDrawBtnLabel(roundNumber)
+                  : t.confirmRound(roundNumber)}
             </button>
           </div>
         </div>
       </div>
+
+      {showTieDrawModal && (
+        <TieBreakerDrawModal
+          tiedPlayers={tiedMaxPlayers}
+          tiedCards={maxSelectedCards}
+          isSubmitting={isSubmitting}
+          onConfirm={handleTieDrawConfirm}
+          onCancel={() => setShowTieDrawModal(false)}
+        />
+      )}
     </div>
   );
 }

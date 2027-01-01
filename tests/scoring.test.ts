@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyAmountSettlement,
   computePlayerSummary,
+  drawTieBreakCards,
   getCardMultiplier,
   getCellEffective,
   getCellRemaining,
@@ -185,5 +186,45 @@ describe('last_man_losing scoring mode', () => {
     expect(settled.affectedRounds).toBe(1);
     expect(settled.rounds[0].entries.p2.settledPoints).toBe(0);
     expect(settled.rounds[1].entries.p2.settledPoints).toBe(9);
+  });
+
+  it('draws unique Big Two cards and picks lowest power as loser', () => {
+    const result = drawTieBreakCards(['p2', 'p3', 'p4']);
+    const drawnCards = [result.draws.p2, result.draws.p3, result.draws.p4];
+    const labels = new Set(drawnCards.map((c) => c.label));
+    expect(labels.size).toBe(3);
+
+    const minPower = Math.min(...drawnCards.map((c) => c.power));
+    expect(result.draws[result.loserPlayerId].power).toBe(minPower);
+  });
+
+  it('counts only lastManLoserId when tied under draw_card sub-rule', () => {
+    const drawRules: MultiplierRules = {
+      enabled: true,
+      doubleAt: 10,
+      tripleAt: 13,
+      scoringMode: 'last_man_losing',
+      lastManTieRule: 'draw_card',
+    };
+    expect(validateRules(drawRules)).toBeNull();
+
+    const round: RoundEntry = {
+      id: 'rtie',
+      roundNumber: 1,
+      entries: {
+        p1: { cards: 0, settledPoints: 0 },
+        p2: { cards: 10, settledPoints: 0 },
+        p3: { cards: 10, settledPoints: 0 },
+        p4: { cards: 4, settledPoints: 0 },
+      },
+      lastManLoserId: 'p3',
+      tieBreakDraw: { p2: 'K♠', p3: '4♦' },
+      createdAt: '2027-01-01T00:00:00Z',
+    };
+
+    expect(getRoundCellEffective(round, 'p2', drawRules)).toBe(0);
+    expect(getRoundCellEffective(round, 'p3', drawRules)).toBe(20);
+    expect(computePlayerSummary('p2', [round], drawRules).unpaidTotal).toBe(0);
+    expect(computePlayerSummary('p3', [round], drawRules).unpaidTotal).toBe(20);
   });
 });

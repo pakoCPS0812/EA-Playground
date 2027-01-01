@@ -181,4 +181,37 @@ describe('localGames', () => {
     expect(computePlayerSummary('p2', edited.rounds, edited.rules).unpaidTotal).toBe(0);
     expect(computePlayerSummary('p3', edited.rounds, edited.rules).unpaidTotal).toBe(24);
   });
+
+  it('persists draw_card tie-breaker loser and clears it when round edit breaks tie', () => {
+    const game = createLocalGame({
+      title: 'Draw Tie Local',
+      playerNames: ['A', 'B', 'C', 'D'],
+      rules: {
+        enabled: true,
+        doubleAt: 10,
+        tripleAt: 13,
+        scoringMode: 'last_man_losing',
+        lastManTieRule: 'draw_card',
+      },
+    });
+    expect(game.rules.lastManTieRule).toBe('draw_card');
+
+    const withTie = addLocalRound(
+      game.id,
+      { p1: 0, p2: 10, p3: 10, p4: 4 },
+      { lastManLoserId: 'p2', tieBreakDraw: { p2: '3♦', p3: 'A♠' } },
+    );
+    const roundId = withTie.rounds[0].id;
+    expect(withTie.rounds[0].lastManLoserId).toBe('p2');
+    expect(withTie.rounds[0].tieBreakDraw).toEqual({ p2: '3♦', p3: 'A♠' });
+    expect(computePlayerSummary('p2', withTie.rounds, withTie.rules).unpaidTotal).toBe(20);
+    expect(computePlayerSummary('p3', withTie.rounds, withTie.rules).unpaidTotal).toBe(0);
+
+    // Edit breaks the tie -> lastManLoserId and tieBreakDraw cleared automatically
+    const broken = updateLocalRound(game.id, roundId, { p1: 0, p2: 9, p3: 11, p4: 4 });
+    expect(broken.rounds[0].lastManLoserId).toBeUndefined();
+    expect(broken.rounds[0].tieBreakDraw).toBeUndefined();
+    expect(computePlayerSummary('p2', broken.rounds, broken.rules).unpaidTotal).toBe(0);
+    expect(computePlayerSummary('p3', broken.rounds, broken.rules).unpaidTotal).toBe(22);
+  });
 });

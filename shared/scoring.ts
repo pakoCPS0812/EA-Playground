@@ -1,4 +1,5 @@
 import type {
+  LastManTieRule,
   MultiplierRules,
   PlayerSummary,
   RoundCell,
@@ -11,10 +12,15 @@ export const DEFAULT_RULES: MultiplierRules = {
   doubleAt: 10,
   tripleAt: 13,
   scoringMode: 'place_winning',
+  lastManTieRule: 'all_tied',
 };
 
 export function getScoringMode(rules?: MultiplierRules): ScoringMode {
   return rules?.scoringMode === 'last_man_losing' ? 'last_man_losing' : 'place_winning';
+}
+
+export function getLastManTieRule(rules?: MultiplierRules): LastManTieRule {
+  return rules?.lastManTieRule === 'draw_card' ? 'draw_card' : 'all_tied';
 }
 
 export const RULE_PRESETS: Array<{ label: string; sublabel: string; rules: MultiplierRules }> = [
@@ -36,7 +42,12 @@ export const RULE_PRESETS: Array<{ label: string; sublabel: string; rules: Multi
 ];
 
 export function formatRulesLabel(rules: MultiplierRules): string {
-  const modeSuffix = getScoringMode(rules) === 'last_man_losing' ? ' · 包尾獨輸' : '';
+  const modeSuffix =
+    getScoringMode(rules) === 'last_man_losing'
+      ? getLastManTieRule(rules) === 'draw_card'
+        ? ' · 包尾獨輸(抽牌)'
+        : ' · 包尾獨輸'
+      : '';
   if (!rules.enabled) return `無炒 (1×)${modeSuffix}`;
   const dbl = `雙炒 ≥${rules.doubleAt} (2×)`;
   if (rules.tripleAt === null) return `${dbl}${modeSuffix}`;
@@ -53,6 +64,13 @@ export function validateRules(rules: MultiplierRules): string | null {
     rules.scoringMode !== 'last_man_losing'
   ) {
     return 'Scoring mode must be either place_winning or last_man_losing.';
+  }
+  if (
+    rules.lastManTieRule !== undefined &&
+    rules.lastManTieRule !== 'all_tied' &&
+    rules.lastManTieRule !== 'draw_card'
+  ) {
+    return 'Last man tie rule must be either all_tied or draw_card.';
   }
   if (!rules.enabled) {
     return null;
@@ -104,43 +122,131 @@ export function getRoundMaxCards(entries: Record<string, RoundCell | number>): n
   return max;
 }
 
+export function getRoundTiedMaxPlayerIds(entries: Record<string, RoundCell | number>): string[] {
+  const max = getRoundMaxCards(entries);
+  if (max <= 0) return [];
+  const tied: string[] = [];
+  for (const [playerId, val] of Object.entries(entries)) {
+    const cards = typeof val === 'number' ? val : val?.cards ?? 0;
+    if (cards === max) tied.push(playerId);
+  }
+  return tied;
+}
+
+export interface DrawnCard {
+  rank: string;
+  suit: '♦' | '♣' | '♥' | '♠';
+  label: string;
+  isRed: boolean;
+  /** Big Two ranking: 0 = 3♦ (lowest) ... 51 = 2♠ (highest). */
+  power: number;
+}
+
+const BIG_TWO_RANKS = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2'] as const;
+const BIG_TWO_SUITS: ReadonlyArray<'♦' | '♣' | '♥' | '♠'> = ['♦', '♣', '♥', '♠'];
+
+function buildShuffledBigTwoDeck(): DrawnCard[] {
+  const deck: DrawnCard[] = [];
+  for (let r = 0; r < BIG_TWO_RANKS.length; r++) {
+    for (let s = 0; s < BIG_TWO_SUITS.length; s++) {
+      const rank = BIG_TWO_RANKS[r];
+      const suit = BIG_TWO_SUITS[s];
+      deck.push({
+        rank,
+        suit,
+        label: `${rank}${suit}`,
+        isRed: suit === '♦' || suit === '♥',
+        power: r * 4 + s,
+      });
+    }
+  }
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
+export function drawTieBreakCards(playerIds: readonly string[]): {
+  draws: Record<string, DrawnCard>;
+  loserPlayerId: string;
+} {
+  const deck = buildShuffledBigTwoDeck();
+  const draws: Record<string, DrawnCard> = {};
+  let loserPlayerId = playerIds[0] ?? '';
+  let lowestPower = Infinity;
+
+  playerIds.forEach((playerId, idx) => {
+    const card = deck[idx];
+    draws[playerId] = card;
+    if (card.power < lowestPower) {
+      lowestPower = card.power;
+      loserPlayerId = playerId;
+    }
+  });
+
+  return { draws, loserPlayerId };
+}
+
 export function isPlayerCountedInRound(
   cards: number,
   entries: Record<string, RoundCell | number>,
   rules: MultiplierRules,
+  options?: { playerId?: string; lastManLoserId?: string | null },
 ): boolean {
   if (cards <= 0) return false;
-  if (getScoringMode(rules) === 'last_man_losing') {
-    const maxCards = getRoundMaxCards(entries);
-    return maxCards > 0 && cards === maxCards;
+  if (getScoringMode(rules) !== 'last_man_losing') {
+    return true;
   }
-  return true;
+  const tiedIds = getRoundTiedMaxPlayerIds(entries);
+  if (tiedIds.length === 0) return false;
+  if (tiedIds.length === 1) {
+    return options?.playerId ? options.playerId === tiedIds[0] : cards === getRoundMaxCards(entries);
+  }
+  if (options?.lastManLoserId && tiedIds.includes(options.lastManLoserId) && options?.playerId) {
+    return options.playerId === options.lastManLoserId;
+  }
+  return cards === getRoundMaxCards(entries);
 }
 
 export function getRoundCellEffective(
-  round: Pick<RoundEntry, 'entries'>,
+  round: Pick<RoundEntry, 'entries' | 'lastManLoserId'>,
   playerId: string,
   rules: MultiplierRules,
 ): number {
   const cell = round.entries[playerId];
   if (!cell) return 0;
-  if (!isPlayerCountedInRound(cell.cards, round.entries, rules)) return 0;
+  if (
+    !isPlayerCountedInRound(cell.cards, round.entries, rules, {
+      playerId,
+      lastManLoserId: round.lastManLoserId,
+    })
+  ) {
+    return 0;
+  }
   return getCellEffective(cell.cards, rules);
 }
 
 export function getRoundCellMultiplier(
-  round: Pick<RoundEntry, 'entries'>,
+  round: Pick<RoundEntry, 'entries' | 'lastManLoserId'>,
   playerId: string,
   rules: MultiplierRules,
 ): 1 | 2 | 3 {
   const cell = round.entries[playerId];
   if (!cell) return 1;
-  if (!isPlayerCountedInRound(cell.cards, round.entries, rules)) return 1;
+  if (
+    !isPlayerCountedInRound(cell.cards, round.entries, rules, {
+      playerId,
+      lastManLoserId: round.lastManLoserId,
+    })
+  ) {
+    return 1;
+  }
   return getCardMultiplier(cell.cards, rules);
 }
 
 export function getRoundCellRemaining(
-  round: Pick<RoundEntry, 'entries'>,
+  round: Pick<RoundEntry, 'entries' | 'lastManLoserId'>,
   playerId: string,
   rules: MultiplierRules,
 ): number {
@@ -152,7 +258,7 @@ export function getRoundCellRemaining(
 }
 
 export function isRoundCellFullySettled(
-  round: Pick<RoundEntry, 'entries'>,
+  round: Pick<RoundEntry, 'entries' | 'lastManLoserId'>,
   playerId: string,
   rules: MultiplierRules,
 ): boolean {
@@ -163,7 +269,7 @@ export function isRoundCellFullySettled(
 }
 
 export function isRoundCellPartiallySettled(
-  round: Pick<RoundEntry, 'entries'>,
+  round: Pick<RoundEntry, 'entries' | 'lastManLoserId'>,
   playerId: string,
   rules: MultiplierRules,
 ): boolean {
