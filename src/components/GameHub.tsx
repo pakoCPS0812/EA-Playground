@@ -646,10 +646,16 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
                           >
                             <div
                               className="h-[calc(100%-6px)] w-[calc(100%-6px)] rounded-[6px] flex items-center justify-center"
-                              style={{ border: '1px solid rgba(185, 28, 28, 0.14)' }}
+                              style={{
+                                border: entry.isRed
+                                  ? '1px solid rgba(185, 28, 28, 0.14)'
+                                  : '1px solid rgba(4, 120, 87, 0.18)',
+                              }}
                             >
                               <span
-                                className="font-display text-[26px] font-black leading-none text-[#c81e1e] select-none"
+                                className={`font-display text-[26px] font-black leading-none select-none ${
+                                  entry.isRed ? 'text-[#c81e1e]' : 'text-[#047857]'
+                                }`}
                                 style={{ textShadow: '0 1px 0 rgba(255,255,255,0.7)' }}
                               >
                                 {entry.cardRank}

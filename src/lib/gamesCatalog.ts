@@ -22,9 +22,9 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     slug: 'mahjong',
     available: true,
     iconType: 'mahjong-tile',
-    cardRank: '中',
+    cardRank: '發',
     cardSuit: '',
-    isRed: true,
+    isRed: false,
   },
   {
     slug: 'texas-holdem',
