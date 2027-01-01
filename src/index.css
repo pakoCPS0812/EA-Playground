@@ -1117,3 +1117,18 @@ tr.row-enter-new > td {
   font-weight: 900;
   line-height: 1;
 }
+
+/* ── Sticky Scoreboard Header (Names + Totals under app header) ────────────── */
+.sticky-scoreboard-table tbody tr + tr > td {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.sticky-scoreboard-th {
+  position: sticky;
+  top: var(--scoreboard-sticky-top, 0px);
+  background: var(--surface-footer);
+  border-bottom: 2px solid var(--border-accent);
+  box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
