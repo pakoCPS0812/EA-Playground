@@ -30,6 +30,12 @@ export interface Translations {
   localTableNotFoundHint: string;
   guestHubHint: string;
   deleteLocalTableAria: string;
+  deleteTableBtn: string;
+  confirmDeleteTable: string;
+  confirmDeleteTableShort: string;
+  removeSavedTableAria: string;
+  confirmRemoveSaved: string;
+  noticeTableDeleted: (title: string) => string;
   startNewLocalTable: string;
   headerMeta: (title: string, rulesLabel: string, players: number, rounds: number) => string;
   switchGameAria: string;
@@ -353,6 +359,12 @@ const ZH: Translations = {
   localTableNotFoundHint: '本地牌枱只儲存在原本開枱嘅瀏覽器裝置，請返回大廳或重新開本地枱。',
   guestHubHint: '未登入亦可直接開本地枱（只存於此裝置）；登入後可雲端同步、分享連結及加好友。',
   deleteLocalTableAria: '刪除本地牌枱',
+  deleteTableBtn: '刪除記錄',
+  confirmDeleteTable: '確定永久刪除此記錄？',
+  confirmDeleteTableShort: '確定刪除？',
+  removeSavedTableAria: '移除收藏',
+  confirmRemoveSaved: '移除收藏？',
+  noticeTableDeleted: (title) => `已刪除記錄「${title}」`,
   startNewLocalTable: '開新本地枱',
   headerMeta: (title, rulesLabel, players, rounds) =>
     `${title} · ${rulesLabel} · ${players}人 (${rounds}鋪)`,
@@ -707,6 +719,12 @@ const EN: Translations = {
   localTableNotFoundHint: 'Local tables are stored only in the browser where they were created. Start a new local table or return to the Hub.',
   guestHubHint: 'You can host local-only tables on this device without signing in. Sign in for cloud sync, shareable invite links, and friends.',
   deleteLocalTableAria: 'Delete local table',
+  deleteTableBtn: 'Delete',
+  confirmDeleteTable: 'Delete this record permanently?',
+  confirmDeleteTableShort: 'Delete?',
+  removeSavedTableAria: 'Remove saved',
+  confirmRemoveSaved: 'Remove?',
+  noticeTableDeleted: (title) => `Deleted "${title}"`,
   startNewLocalTable: 'Start Local Table',
   headerMeta: (title, rulesLabel, players, rounds) =>
     `${title} · ${rulesLabel} · ${players} players (${rounds} rounds)`,

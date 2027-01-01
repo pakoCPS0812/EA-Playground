@@ -52,6 +52,17 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showFriendsModal, setShowFriendsModal] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
+  const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
+  const [deletingKey, setDeletingKey] = useState<string | null>(null);
+  const [hubError, setHubError] = useState<string | null>(null);
+  const [hubNotice, setHubNotice] = useState<string | null>(null);
+
+  const showHubNotice = useCallback((msg: string) => {
+    setHubNotice(msg);
+    window.setTimeout(() => {
+      setHubNotice((prev) => (prev === msg ? null : prev));
+    }, 2800);
+  }, []);
 
   const loadLocalTables = useCallback(() => {
     const merged: UnifiedSummary[] = [
@@ -101,20 +112,63 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
     onOpenGame(slug);
   }
 
-  function handleDeleteLocalTable(entry: UnifiedSummary) {
-    if (entry.slug === 'mahjong') deleteLocalMahjongGame(entry.item.id);
-    else deleteLocalGame(entry.item.id);
-    loadLocalTables();
+  async function handleDeleteOrRemoveEntry(entry: UnifiedSummary, isSavedSection: boolean) {
+    const cardKey = `${entry.slug}:${entry.item.id}`;
+    const isLocal =
+      entry.slug === 'mahjong' ? isLocalMahjongId(entry.item.id) : isLocalGameId(entry.item.id);
+    setDeletingKey(cardKey);
+    setHubError(null);
+    try {
+      if (isLocal) {
+        if (entry.slug === 'mahjong') deleteLocalMahjongGame(entry.item.id);
+        else deleteLocalGame(entry.item.id);
+        loadLocalTables();
+        showHubNotice(t.noticeTableDeleted(entry.item.title));
+      } else if (isSavedSection) {
+        if (entry.slug === 'mahjong') {
+          await api.mahjongPatch(entry.item.id, { action: 'unsave' });
+        } else {
+          await api.unsaveGame(entry.item.id);
+        }
+        setSavedTables((prev) =>
+          prev.filter((row) => !(row.slug === entry.slug && row.item.id === entry.item.id)),
+        );
+        showHubNotice(t.noticeUnsaved);
+      } else {
+        if (entry.slug === 'mahjong') {
+          await api.mahjongDelete(entry.item.id);
+        } else {
+          await api.deleteGame(entry.item.id);
+        }
+        setHostedTables((prev) =>
+          prev.filter((row) => !(row.slug === entry.slug && row.item.id === entry.item.id)),
+        );
+        showHubNotice(t.noticeTableDeleted(entry.item.title));
+      }
+      setConfirmDeleteKey(null);
+    } catch (err) {
+      setHubError(err instanceof Error ? err.message : 'Failed to delete record.');
+    } finally {
+      setDeletingKey(null);
+    }
   }
 
   function renderGameSummaryCard(entry: UnifiedSummary, isSavedSection = false) {
     const { slug, item } = entry;
+    const cardKey = `${slug}:${item.id}`;
     const isEnded = item.status === 'ended';
     const isLocal = slug === 'mahjong' ? isLocalMahjongId(item.id) : isLocalGameId(item.id);
+    const isConfirming = confirmDeleteKey === cardKey;
+    const isDeleting = deletingKey === cardKey;
     const totalPlayers =
       slug === 'mahjong' ? (item.totalPlayers ?? item.playerNames.length) : item.totalPlayers;
     const countLabel =
       slug === 'mahjong' ? t.mj.handCountMeta(item.handCount) : t.roundsPlayed(item.roundCount);
+    const deleteAria = isSavedSection
+      ? t.removeSavedTableAria
+      : isLocal
+        ? t.deleteLocalTableAria
+        : t.deleteTableBtn;
     return (
       <div
         key={`${slug}:${item.id}`}
@@ -212,24 +266,67 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
         </div>
 
         <div className="shrink-0 flex items-center gap-1.5">
-          {isLocal && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleDeleteLocalTable(entry);
-              }}
-              className="theme-btn-secondary inline-flex items-center justify-center rounded-lg p-1.5 opacity-75 hover:opacity-100 cursor-pointer"
-              title={t.deleteLocalTableAria}
-              aria-label={t.deleteLocalTableAria}
+          {isConfirming ? (
+            <div
+              className="theme-danger-box inline-flex items-center gap-1 rounded-lg px-2 py-1"
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
             >
-              <Trash2 className="w-3.5 h-3.5 text-rose-400" />
-            </button>
+              <span className="text-[11px] font-medium whitespace-nowrap">
+                {isSavedSection ? t.confirmRemoveSaved : t.confirmDeleteTableShort}
+              </span>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void handleDeleteOrRemoveEntry(entry, isSavedSection);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
+                }}
+                className="rounded bg-rose-600 hover:bg-rose-500 px-1.5 py-0.5 text-[11px] font-bold text-white cursor-pointer disabled:opacity-50"
+              >
+                {t.yes}
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setConfirmDeleteKey(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
+                }}
+                className="theme-btn-secondary rounded px-1.5 py-0.5 text-[11px] cursor-pointer disabled:opacity-50"
+              >
+                {t.no}
+              </button>
+            </div>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setConfirmDeleteKey(cardKey);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
+                }}
+                className="theme-btn-secondary inline-flex items-center justify-center rounded-lg p-1.5 opacity-75 hover:opacity-100 cursor-pointer"
+                title={deleteAria}
+                aria-label={deleteAria}
+              >
+                <Trash2 className="w-3.5 h-3.5 text-rose-400" />
+              </button>
+              <span className="theme-btn-secondary inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold">
+                {t.resumeTable}
+                <ArrowRight className="w-3 h-3" style={{ color: 'var(--accent)' }} />
+              </span>
+            </>
           )}
-          <span className="theme-btn-secondary inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold">
-            {t.resumeTable}
-            <ArrowRight className="w-3 h-3" style={{ color: 'var(--accent)' }} />
-          </span>
         </div>
       </div>
     );
@@ -369,6 +466,28 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
       </header>
 
       <main className="flex-1 mx-auto w-full max-w-6xl px-4 py-8 sm:py-10 space-y-10">
+        {hubError && (
+          <div className="theme-danger-box rounded-xl px-4 py-2.5 text-sm flex items-center justify-between gap-3">
+            <span>{hubError}</span>
+            <button
+              type="button"
+              onClick={() => setHubError(null)}
+              className="text-xs font-bold cursor-pointer"
+            >
+              {t.dismiss}
+            </button>
+          </div>
+        )}
+
+        {hubNotice && (
+          <div
+            className="theme-panel px-4 py-2 text-xs font-bold"
+            style={{ color: 'var(--accent)', borderColor: 'var(--border-accent)' }}
+          >
+            {hubNotice}
+          </div>
+        )}
+
         {/* Hero */}
         <section className="space-y-2 max-w-2xl">
           <div className="inline-flex items-center gap-1.5 text-xs tracking-widest opacity-80 select-none">

@@ -20,6 +20,7 @@ import {
   normalizeMahjongGame,
   type MahjongGameResponse,
   type MahjongGameState,
+  type MahjongListResponse,
   type MahjongPlayer,
 } from '../shared/mahjong.ts';
 import {
@@ -301,7 +302,16 @@ describe('localMahjong & /api/mahjong', () => {
     );
     expect(blockedAdd.status).toBe(400);
 
-    // Host deletes table
+    // Non-host cannot delete table -> 403
+    const guestDel = await mjDelete(
+      new Request(`http://localhost/api/mahjong?id=${id}`, {
+        method: 'DELETE',
+        headers: { cookie: guestCookie },
+      }),
+    );
+    expect(guestDel.status).toBe(403);
+
+    // Host deletes ended table -> 200
     const delRes = await mjDelete(
       new Request(`http://localhost/api/mahjong?id=${id}`, {
         method: 'DELETE',
@@ -309,6 +319,21 @@ describe('localMahjong & /api/mahjong', () => {
       }),
     );
     expect(delRes.status).toBe(200);
+
+    // Disappears from both host's hosted list and guest's saved list
+    const hostList = (await (
+      await mjGet(
+        new Request('http://localhost/api/mahjong', { headers: { cookie: hostCookie } }),
+      )
+    ).json()) as MahjongListResponse;
+    expect(hostList.hosted.some((g) => g.id === id)).toBe(false);
+
+    const guestList = (await (
+      await mjGet(
+        new Request('http://localhost/api/mahjong', { headers: { cookie: guestCookie } }),
+      )
+    ).json()) as MahjongListResponse;
+    expect(guestList.saved.some((g) => g.id === id)).toBe(false);
   });
 
   it('supports 4–12 players with bench sitting out, swaps, mid-game add, zero-sum transfers, and legacy normalization', async () => {

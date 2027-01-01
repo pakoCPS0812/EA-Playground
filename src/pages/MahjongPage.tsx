@@ -17,6 +17,7 @@ import {
   RotateCw,
   Server,
   Shield,
+  Trash2,
   Undo2,
   Users,
   Volume2,
@@ -42,6 +43,7 @@ import { useAuth } from '../lib/auth.tsx';
 import { useI18n } from '../lib/i18n.tsx';
 import {
   createLocalMahjongGame,
+  deleteLocalMahjongGame,
   getLocalMahjongGame,
   isLocalMahjongId,
   listLocalMahjongGames,
@@ -130,6 +132,7 @@ export function MahjongPage({
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const shareMenuRef = useRef<HTMLDivElement>(null);
@@ -206,6 +209,9 @@ export function MahjongPage({
       setIsSaved(false);
       setActiveInviteToken(null);
       setMahjongUrl(found.id, null);
+      setConfirmReset(false);
+      setConfirmEnd(false);
+      setConfirmDelete(false);
       return;
     }
 
@@ -219,6 +225,9 @@ export function MahjongPage({
       const keepInvite = res.role === 'host' ? null : (inviteToken ?? null);
       setActiveInviteToken(keepInvite);
       setMahjongUrl(res.game.id, keepInvite);
+      setConfirmReset(false);
+      setConfirmEnd(false);
+      setConfirmDelete(false);
     } catch (err) {
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
         setGame(null);
@@ -494,6 +503,43 @@ export function MahjongPage({
     if (updated) {
       showNotice(t.noticeAdded(name));
     }
+  }
+
+  async function handleDeleteCurrentGame() {
+    if (!game || !isHost) return;
+    const deletedId = game.id;
+    const deletedTitle = game.title;
+    setError(null);
+
+    if (isLocalMahjongId(deletedId)) {
+      deleteLocalMahjongGame(deletedId);
+    } else {
+      setIsBusy(true);
+      try {
+        await api.mahjongDelete(deletedId);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to delete record.');
+        return;
+      } finally {
+        setIsBusy(false);
+      }
+    }
+
+    setConfirmDelete(false);
+    setConfirmReset(false);
+    setConfirmEnd(false);
+    setEditingPlayerId(null);
+    const lists = await refreshLists();
+    const next = [...lists.hosted, ...lists.saved, ...lists.local].find(
+      (item) => item.id !== deletedId,
+    );
+    if (next) {
+      void loadGameById(next.id);
+    } else {
+      setGame(null);
+      setMahjongUrl(null);
+    }
+    showNotice(t.noticeTableDeleted(deletedTitle));
   }
 
   const windLabel = (wind: (typeof WIND_ORDER)[number]) =>
@@ -973,7 +1019,12 @@ export function MahjongPage({
                     ) : (
                       <button
                         type="button"
-                        onClick={() => setConfirmReset(true)}
+                        disabled={isBusy}
+                        onClick={() => {
+                          setConfirmEnd(false);
+                          setConfirmDelete(false);
+                          setConfirmReset(true);
+                        }}
                         className="theme-btn-secondary inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
@@ -1021,11 +1072,53 @@ export function MahjongPage({
                   ) : (
                     <button
                       type="button"
-                      onClick={() => setConfirmEnd(true)}
+                      disabled={isBusy}
+                      onClick={() => {
+                        setConfirmReset(false);
+                        setConfirmDelete(false);
+                        setConfirmEnd(true);
+                      }}
                       className="theme-btn-primary inline-flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-bold cursor-pointer"
                     >
                       <Flag className="w-3.5 h-3.5" />
                       {t.endSessionBtn}
+                    </button>
+                  )}
+
+                  {confirmDelete ? (
+                    <div className="theme-danger-box inline-flex items-center gap-1 rounded-lg px-2 py-1">
+                      <span className="text-[11px]">{t.confirmDeleteTableShort}</span>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleDeleteCurrentGame()}
+                        className="rounded bg-rose-600 hover:bg-rose-500 px-1.5 py-0.5 text-[11px] font-bold text-white cursor-pointer disabled:opacity-50"
+                      >
+                        {t.yes}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => setConfirmDelete(false)}
+                        className="theme-btn-secondary rounded px-1.5 py-0.5 text-[11px] cursor-pointer"
+                      >
+                        {t.no}
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => {
+                        setConfirmReset(false);
+                        setConfirmEnd(false);
+                        setConfirmDelete(true);
+                      }}
+                      className="theme-btn-secondary inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium cursor-pointer disabled:opacity-40"
+                      title={t.confirmDeleteTable}
+                    >
+                      <Trash2 className="w-3.5 h-3.5 text-rose-400" />
+                      {t.deleteTableBtn}
                     </button>
                   )}
                 </div>

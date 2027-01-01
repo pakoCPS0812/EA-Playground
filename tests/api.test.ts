@@ -8,7 +8,7 @@ import {
 } from '../api/friends/index.ts';
 import { GET as adminListUsers, POST as adminUserAction } from '../api/admin/users.ts';
 import { GET as listGames, POST as createGame } from '../api/games/index.ts';
-import { GET as getGame, PATCH as updateGame } from '../api/games/[id].ts';
+import { DELETE as deleteGame, GET as getGame, PATCH as updateGame } from '../api/games/[id].ts';
 import { POST as addRound } from '../api/games/[id]/rounds.ts';
 import { POST as settleGame } from '../api/games/[id]/settle.ts';
 import { POST as saveGame } from '../api/games/[id]/save.ts';
@@ -279,6 +279,80 @@ describe('Big Two Scoreboard API — auth, permissions, friends, end session, ad
       }),
     );
     expect(carolOldInvite.status).toBe(403);
+  });
+
+  it('allows only the host to delete a game record (including ended) and cleans up hosted/saved lists', async () => {
+    const alice = await registerHelper('alice', 'alice123', 'Alice');
+    const bob = await registerHelper('bob', 'bob12345', 'Bob');
+
+    const created = (await (
+      await createGame(
+        jsonReq(
+          'http://localhost/api/games',
+          'POST',
+          {
+            title: 'Delete Me Table',
+            playerNames: ['Alice', 'Bob', 'Carol', 'Dave'],
+            rules: { enabled: true, doubleAt: 10, tripleAt: 13 },
+          },
+          alice.cookie,
+        ),
+      )
+    ).json()) as GameResponse;
+    const gameId = created.game.id;
+    const inviteToken = created.game.inviteToken!;
+
+    // Bob saves the table so we verify saved list cleanup on delete
+    await saveGame(
+      jsonReq(`http://localhost/api/games/${gameId}/save`, 'POST', { inviteToken }, bob.cookie),
+    );
+
+    // End the session first (ended records must still be deletable)
+    const endRes = await updateGame(
+      jsonReq(`http://localhost/api/games/${gameId}`, 'PATCH', { endSession: true }, alice.cookie),
+    );
+    expect(endRes.status).toBe(200);
+
+    // Unauthenticated DELETE -> 401
+    const anonDel = await deleteGame(
+      new Request(`http://localhost/api/games/${gameId}`, { method: 'DELETE' }),
+    );
+    expect(anonDel.status).toBe(401);
+
+    // Non-host DELETE -> 403
+    const bobDel = await deleteGame(
+      new Request(`http://localhost/api/games/${gameId}`, {
+        method: 'DELETE',
+        headers: { cookie: bob.cookie },
+      }),
+    );
+    expect(bobDel.status).toBe(403);
+
+    // Host DELETE -> 200
+    const aliceDel = await deleteGame(
+      new Request(`http://localhost/api/games/${gameId}`, {
+        method: 'DELETE',
+        headers: { cookie: alice.cookie },
+      }),
+    );
+    expect(aliceDel.status).toBe(200);
+
+    // Subsequent GET -> 404
+    const afterGet = await getGame(
+      new Request(`http://localhost/api/games/${gameId}`, { headers: { cookie: alice.cookie } }),
+    );
+    expect(afterGet.status).toBe(404);
+
+    // Gone from host's hosted list and guest's saved list
+    const aliceList = (await (
+      await listGames(new Request('http://localhost/api/games', { headers: { cookie: alice.cookie } }))
+    ).json()) as GamesListResponse;
+    expect(aliceList.hosted.some((g) => g.id === gameId)).toBe(false);
+
+    const bobList = (await (
+      await listGames(new Request('http://localhost/api/games', { headers: { cookie: bob.cookie } }))
+    ).json()) as GamesListResponse;
+    expect(bobList.saved.some((g) => g.id === gameId)).toBe(false);
   });
 
   it('supports friend requests, viewing friend games, and revoking access on remove', async () => {

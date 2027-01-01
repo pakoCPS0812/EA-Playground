@@ -1,4 +1,4 @@
-import { Clock, Flag, HardDrive, Lock, LogIn, RotateCcw, Undo2 } from 'lucide-react';
+import { Clock, Flag, HardDrive, Lock, LogIn, RotateCcw, Trash2, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   CreateGameInput,
@@ -14,6 +14,7 @@ import { useAuth } from '../lib/auth.tsx';
 import {
   addLocalRound,
   createLocalGame,
+  deleteLocalGame,
   deleteLocalRound,
   getLocalGame,
   isLocalGameId,
@@ -117,6 +118,7 @@ export function BigTwoPage({
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [sfxMuted, setSfxMuted] = useState<boolean>(() => getSfxMuted());
   const [nukeEvent, setNukeEvent] = useState<{ id: number; victims: NukedVictim[] } | null>(null);
   const [recentNuke, setRecentNuke] = useState<{
@@ -242,6 +244,7 @@ export function BigTwoPage({
         setSettleModalPlayerId(null);
         setConfirmReset(false);
         setConfirmEnd(false);
+        setConfirmDelete(false);
         return;
       }
 
@@ -258,6 +261,7 @@ export function BigTwoPage({
         setSettleModalPlayerId(null);
         setConfirmReset(false);
         setConfirmEnd(false);
+        setConfirmDelete(false);
       } catch (err) {
         if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
           setGame(null);
@@ -852,6 +856,43 @@ export function BigTwoPage({
     }
   }
 
+  async function handleDeleteCurrentGame() {
+    if (!game || !isHost) return;
+    const deletedId = game.id;
+    const deletedTitle = game.title;
+    setError(null);
+
+    if (isLocalGameId(deletedId)) {
+      deleteLocalGame(deletedId);
+    } else {
+      setIsBusy(true);
+      try {
+        await api.deleteGame(deletedId);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to delete record.');
+        return;
+      } finally {
+        setIsBusy(false);
+      }
+    }
+
+    setConfirmDelete(false);
+    setConfirmReset(false);
+    setConfirmEnd(false);
+    setSettleModalPlayerId(null);
+    const lists = await refreshLists();
+    const next = [...lists.hosted, ...lists.saved, ...lists.local].find(
+      (item) => item.id !== deletedId,
+    );
+    if (next) {
+      void loadGameById(next.id);
+    } else {
+      setGame(null);
+      setBigTwoUrl(null);
+    }
+    showNotice(t.noticeTableDeleted(deletedTitle));
+  }
+
   return (
     <div className="min-h-screen flex flex-col">
       <HeaderBar
@@ -1075,7 +1116,11 @@ export function BigTwoPage({
                         <button
                           type="button"
                           disabled={isBusy}
-                          onClick={() => setConfirmReset(true)}
+                          onClick={() => {
+                            setConfirmEnd(false);
+                            setConfirmDelete(false);
+                            setConfirmReset(true);
+                          }}
                           className="theme-btn-secondary inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium cursor-pointer"
                         >
                           <RotateCcw className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
@@ -1117,11 +1162,52 @@ export function BigTwoPage({
                       <button
                         type="button"
                         disabled={isBusy}
-                        onClick={() => setConfirmEnd(true)}
+                        onClick={() => {
+                          setConfirmReset(false);
+                          setConfirmDelete(false);
+                          setConfirmEnd(true);
+                        }}
                         className="theme-btn-primary inline-flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-bold cursor-pointer"
                       >
                         <Flag className="w-3.5 h-3.5" />
                         {t.endSessionBtn}
+                      </button>
+                    )}
+
+                    {confirmDelete ? (
+                      <div className="theme-danger-box inline-flex items-center gap-1 rounded-lg px-2 py-1">
+                        <span className="text-[11px]">{t.confirmDeleteTableShort}</span>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleDeleteCurrentGame()}
+                          className="rounded bg-rose-600 hover:bg-rose-500 px-1.5 py-0.5 text-[11px] font-bold text-white cursor-pointer disabled:opacity-50"
+                        >
+                          {t.yes}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => setConfirmDelete(false)}
+                          className="theme-btn-secondary rounded px-1.5 py-0.5 text-[11px] cursor-pointer"
+                        >
+                          {t.no}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => {
+                          setConfirmReset(false);
+                          setConfirmEnd(false);
+                          setConfirmDelete(true);
+                        }}
+                        className="theme-btn-secondary inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium cursor-pointer disabled:opacity-40"
+                        title={t.confirmDeleteTable}
+                      >
+                        <Trash2 className="w-3.5 h-3.5 text-rose-400" />
+                        {t.deleteTableBtn}
                       </button>
                     )}
                   </div>
