@@ -307,6 +307,9 @@ export interface Translations {
     falseWinShort: string;
     deleteHand: string;
     formatSummary: (preset: string, shooter: string, minFan: number, maxFan: number) => string;
+    benchSubtitle: string;
+    benchEmpty: string;
+    benchNote: string;
   };
 }
 
@@ -330,8 +333,8 @@ const ZH: Translations = {
     },
     mahjong: {
       name: '廣東麻雀',
-      subtitle: '半辣上 / 辣辣上 · 全銃 / 半銃 · 計番幫手 · 埋單過數',
-      tags: ['4人', '半辣上/辣辣上', '自動過數'],
+      subtitle: '4人入座 + 後備輪換 · 半辣上 / 辣辣上 · 全銃 / 半銃 · 埋單過數',
+      tags: ['4+ 玩家', '半辣上/辣辣上', '自動過數'],
     },
     'texas-holdem': {
       name: '德州撲克',
@@ -601,7 +604,7 @@ const ZH: Translations = {
     title: '廣東麻雀',
     defaultTableName: '廣東麻雀開枱',
     setupTitle: '廣東麻雀 開新枱',
-    setupSubtitle: '先 set 好半辣上/辣辣上、全銃/半銃、起糊封頂同東南西北位。',
+    setupSubtitle: '先 set 好半辣上/辣辣上、全銃/半銃、起糊封頂同玩家（前 4 位入座，多出擺喺後備區）。',
     presetLabel: '計分制式',
     halfSpicy: '半辣上',
     halfSpicyDesc: '3番 8/16 · 4番 16/32 · 5番 24/48 · 6番 32/64',
@@ -647,7 +650,7 @@ const ZH: Translations = {
     resetHands: '重設局數',
     confirmResetHands: '確定清空所有局數？',
     transfersTitle: '埋單過數表',
-    allEven: '四家打和，唔使過數。',
+    allEven: '各家打和，唔使過數。',
     limitAlert: (name, fan) => `爆棚！${name} 食出 ${fan} 番！`,
     seatActionsTitle: '座位設定',
     setAsDealer: '設為莊家',
@@ -658,6 +661,9 @@ const ZH: Translations = {
     deleteHand: '刪除呢局',
     formatSummary: (preset, shooter, minFan, maxFan) =>
       `${preset} · ${shooter} · ${minFan}–${maxFan}番`,
+    benchSubtitle: '離座玩家唔會計入新局，埋單會一齊計數。',
+    benchEmpty: '四個位坐滿晒，喺下面加多個人就可以輪住打。',
+    benchNote: '前 4 個人入座東南西北；多出嘅人會擺喺側邊後備區，隨時可以換人。',
   },
 };
 
@@ -681,8 +687,8 @@ const EN: Translations = {
     },
     mahjong: {
       name: 'HK Mahjong',
-      subtitle: 'Half/Full-spicy · Full/Half shooter · Fan helper · Auto settle',
-      tags: ['4 Players', 'Fan Calc', 'Auto Settle'],
+      subtitle: '4 active seats + bench rotation · Half/Full-spicy · Fan helper · Auto settle',
+      tags: ['4+ Players', 'Fan Calc', 'Auto Settle'],
     },
     'texas-holdem': {
       name: "Texas Hold'em",
@@ -953,7 +959,7 @@ const EN: Translations = {
     title: 'HK Mahjong',
     defaultTableName: 'Mahjong Night',
     setupTitle: 'New HK Mahjong Table',
-    setupSubtitle: 'Pick half-spicy/full-spicy, shooter rule, fan range, and E/S/W/N seats.',
+    setupSubtitle: 'Set rules and players (first 4 sit E/S/W/N; extras start on the Rail Bench).',
     presetLabel: 'Scoring Preset',
     halfSpicy: 'Half-Spicy',
     halfSpicyDesc: '3F 8/16 · 4F 16/32 · 5F 24/48 · 6F 32/64',
@@ -1010,6 +1016,9 @@ const EN: Translations = {
     deleteHand: 'Delete hand',
     formatSummary: (preset, shooter, minFan, maxFan) =>
       `${preset} · ${shooter} · ${minFan}–${maxFan}F`,
+    benchSubtitle: 'Subbed-out players skip new hands; transfers settle everyone.',
+    benchEmpty: 'All 4 seats are full. Add a 5th player below to enable swapping.',
+    benchNote: 'First 4 players sit E/S/W/N. Additional players appear on the Rail Bench and can swap in anytime.',
   },
 };
 

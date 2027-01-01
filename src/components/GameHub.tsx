@@ -111,7 +111,8 @@ export function GameHub({ theme, onChangeTheme, onOpenGame }: GameHubProps) {
     const { slug, item } = entry;
     const isEnded = item.status === 'ended';
     const isLocal = slug === 'mahjong' ? isLocalMahjongId(item.id) : isLocalGameId(item.id);
-    const totalPlayers = slug === 'mahjong' ? 4 : item.totalPlayers;
+    const totalPlayers =
+      slug === 'mahjong' ? (item.totalPlayers ?? item.playerNames.length) : item.totalPlayers;
     const countLabel =
       slug === 'mahjong' ? t.mj.handCountMeta(item.handCount) : t.roundsPlayed(item.roundCount);
     return (

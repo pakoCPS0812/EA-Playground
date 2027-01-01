@@ -10,6 +10,8 @@ import {
   DEFAULT_MAHJONG_RULES,
   computeDealerStateAfterHands,
   computeMahjongHandDeltas,
+  getActiveMahjongPlayers,
+  normalizeMahjongGame,
   toMahjongSummary,
   validateMahjongHandInput,
   validateMahjongRules,
@@ -35,6 +37,7 @@ function readLocalMahjongGames(): MahjongGameState[] {
     if (!Array.isArray(parsed)) return [];
     return parsed
       .filter((item): item is MahjongGameState => Boolean(item && typeof item === 'object' && 'id' in item))
+      .map((item) => normalizeMahjongGame(item))
       .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
   } catch {
     return [];
@@ -70,21 +73,25 @@ export function getLocalMahjongGame(id: string): MahjongGameState | null {
 
 export function createLocalMahjongGame(input: CreateMahjongInput): MahjongGameState {
   const rawNames = Array.isArray(input.playerNames) ? input.playerNames : [];
-  const names = [0, 1, 2, 3].map((idx) => {
+  if (rawNames.length > 12) {
+    throw new Error('Maximum 12 players per Mahjong table.');
+  }
+  const playerCount = Math.max(4, Math.min(12, rawNames.length || 4));
+  const names = Array.from({ length: playerCount }, (_, idx) => {
     const val = rawNames[idx];
     return typeof val === 'string' && val.trim() ? val.trim().slice(0, 24) : `玩家 ${idx + 1}`;
-  }) as [string, string, string, string];
+  });
 
   const rules = input.rules ?? DEFAULT_MAHJONG_RULES;
   const rulesErr = validateMahjongRules(rules);
   if (rulesErr) throw new Error(rulesErr);
 
-  const players: [MahjongPlayer, MahjongPlayer, MahjongPlayer, MahjongPlayer] = [
-    { id: 's0', name: names[0], seatIndex: 0 },
-    { id: 's1', name: names[1], seatIndex: 1 },
-    { id: 's2', name: names[2], seatIndex: 2 },
-    { id: 's3', name: names[3], seatIndex: 3 },
-  ];
+  const players: MahjongPlayer[] = names.map((name, idx) =>
+    idx < 4
+      ? { id: `s${idx}`, name, seatIndex: idx as 0 | 1 | 2 | 3 }
+      : { id: `s${idx}`, name },
+  );
+  const activePlayerIds: [string, string, string, string] = ['s0', 's1', 's2', 's3'];
 
   const now = new Date().toISOString();
   const game: MahjongGameState = {
@@ -96,6 +103,7 @@ export function createLocalMahjongGame(input: CreateMahjongInput): MahjongGameSt
     startedAt: now,
     endedAt: null,
     players,
+    activePlayerIds,
     rules: {
       preset: rules.preset,
       shooterRule: rules.shooterRule,
@@ -115,12 +123,20 @@ export function createLocalMahjongGame(input: CreateMahjongInput): MahjongGameSt
   return saveLocalMahjongGame(game);
 }
 
+function nextLocalMahjongPlayerId(players: readonly MahjongPlayer[]): string {
+  const existing = new Set(players.map((p) => p.id));
+  let idx = players.length;
+  while (existing.has(`s${idx}`)) idx += 1;
+  return `s${idx}`;
+}
+
 export function patchLocalMahjongGame(
   id: string,
   patch: Exclude<MahjongPatchInput, { action: 'save' | 'unsave' | 'rotateInvite' }>,
 ): MahjongGameState {
-  const game = getLocalMahjongGame(id);
-  if (!game) throw new Error('Local Mahjong table not found.');
+  const raw = getLocalMahjongGame(id);
+  if (!raw) throw new Error('Local Mahjong table not found.');
+  const game = normalizeMahjongGame(raw);
   const now = new Date().toISOString();
 
   if (patch.action === 'endSession') {
@@ -146,12 +162,7 @@ export function patchLocalMahjongGame(
     if (!clean) throw new Error('Player name cannot be empty.');
     const idx = game.players.findIndex((p) => p.id === patch.playerId);
     if (idx === -1) throw new Error('Player not found.');
-    const nextPlayers = [...game.players] as [
-      MahjongPlayer,
-      MahjongPlayer,
-      MahjongPlayer,
-      MahjongPlayer,
-    ];
+    const nextPlayers = [...game.players];
     nextPlayers[idx] = { ...nextPlayers[idx], name: clean };
     return saveLocalMahjongGame({ ...game, players: nextPlayers, updatedAt: now });
   }
@@ -170,11 +181,56 @@ export function patchLocalMahjongGame(
     throw new Error('This session has ended. Reopen the table to record hands.');
   }
 
+  if (patch.action === 'swapPlayer') {
+    const seatIdx = game.activePlayerIds.indexOf(patch.activePlayerId);
+    if (seatIdx === -1) {
+      throw new Error('Selected seated player is not currently active.');
+    }
+    const benchPlayer = game.players.find((p) => p.id === patch.benchPlayerId);
+    if (!benchPlayer) throw new Error('Bench player not found.');
+    if (game.activePlayerIds.includes(patch.benchPlayerId)) {
+      throw new Error('Selected player is already seated.');
+    }
+    const nextActive = [...game.activePlayerIds] as [string, string, string, string];
+    nextActive[seatIdx] = patch.benchPlayerId;
+    return saveLocalMahjongGame(
+      normalizeMahjongGame({
+        ...game,
+        activePlayerIds: nextActive,
+        updatedAt: now,
+      }),
+    );
+  }
+
+  if (patch.action === 'addPlayer') {
+    const clean = patch.name.trim().slice(0, 24);
+    if (!clean) throw new Error('Player name cannot be empty.');
+    if (game.players.length >= 12) {
+      throw new Error('Maximum 12 players per Mahjong table.');
+    }
+    const newPlayer: MahjongPlayer = {
+      id: nextLocalMahjongPlayerId(game.players),
+      name: clean,
+    };
+    return saveLocalMahjongGame({
+      ...game,
+      players: [...game.players, newPlayer],
+      updatedAt: now,
+    });
+  }
+
   if (patch.action === 'addHand') {
-    const err = validateMahjongHandInput(game.players, patch.hand, game.rules);
+    const activePlayers = getActiveMahjongPlayers(game);
+    const err = validateMahjongHandInput(activePlayers, patch.hand, game.rules);
     if (err) throw new Error(err);
 
-    const deltas = computeMahjongHandDeltas(game.players, patch.hand, game.rules);
+    const deltas = computeMahjongHandDeltas(activePlayers, patch.hand, game.rules);
+    const isWin = patch.hand.winType !== 'draw' && patch.hand.winType !== 'false_win';
+    const winnerId = isWin ? patch.hand.winnerId : null;
+    const winnerSeat = winnerId
+      ? (activePlayers.find((p) => p.id === winnerId)?.seatIndex ?? null)
+      : null;
+
     const newHand: MahjongHand = {
       id: generateId('h'),
       handNumber: game.hands.length + 1,
@@ -183,10 +239,8 @@ export function patchLocalMahjongGame(
       dealerStreak: game.dealerStreak,
       winType: patch.hand.winType,
       fan: patch.hand.winType === 'draw' ? 0 : patch.hand.fan,
-      winnerId:
-        patch.hand.winType === 'draw' || patch.hand.winType === 'false_win'
-          ? null
-          : patch.hand.winnerId,
+      winnerId,
+      winnerSeat,
       loserId:
         patch.hand.winType === 'discard' ||
         patch.hand.winType === 'bao_self_draw' ||

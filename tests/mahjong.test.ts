@@ -14,8 +14,12 @@ import {
   computeMahjongHandDeltas,
   computeMahjongStats,
   computeMinTransfers,
+  getActiveMahjongPlayers,
+  getBenchMahjongPlayers,
   getHalfShare,
+  normalizeMahjongGame,
   type MahjongGameResponse,
+  type MahjongGameState,
   type MahjongPlayer,
 } from '../shared/mahjong.ts';
 import {
@@ -305,5 +309,200 @@ describe('localMahjong & /api/mahjong', () => {
       }),
     );
     expect(delRes.status).toBe(200);
+  });
+
+  it('supports 4–12 players with bench sitting out, swaps, mid-game add, zero-sum transfers, and legacy normalization', async () => {
+    // 1. Local 6-player table (4 active + 2 bench)
+    const created = createLocalMahjongGame({
+      title: '6P MJ',
+      playerNames: ['E', 'S', 'W', 'N', 'Bench1', 'Bench2'],
+      rules: DEFAULT_MAHJONG_RULES,
+    });
+    expect(created.players).toHaveLength(6);
+    expect(created.activePlayerIds).toEqual(['s0', 's1', 's2', 's3']);
+    expect(getActiveMahjongPlayers(created).map((p) => p.id)).toEqual(['s0', 's1', 's2', 's3']);
+    expect(getBenchMahjongPlayers(created).map((p) => p.id)).toEqual(['s4', 's5']);
+
+    // Hand 1: Dealer s0 self-draws 3F -> streak 1; s4 & s5 sit out
+    const afterH1 = patchLocalMahjongGame(created.id, {
+      action: 'addHand',
+      hand: { winType: 'self_draw', fan: 3, winnerId: 's0', loserId: null },
+    });
+    expect(afterH1.dealerSeat).toBe(0);
+    expect(afterH1.dealerStreak).toBe(1);
+    expect(afterH1.hands[0].winnerSeat).toBe(0);
+    expect('s4' in afterH1.hands[0].deltas).toBe(false);
+    expect('s5' in afterH1.hands[0].deltas).toBe(false);
+
+    // Swap s4 in for former winning dealer s0
+    const afterSwap = patchLocalMahjongGame(afterH1.id, {
+      action: 'swapPlayer',
+      activePlayerId: 's0',
+      benchPlayerId: 's4',
+    });
+    expect(afterSwap.activePlayerIds).toEqual(['s4', 's1', 's2', 's3']);
+    expect(getActiveMahjongPlayers(afterSwap).find((p) => p.id === 's4')?.seatIndex).toBe(0);
+    expect(getBenchMahjongPlayers(afterSwap).map((p) => p.id)).toContain('s0');
+
+    // Hand 2: s1 discards 4F to s4 (now at dealer seat 0) -> streak stays dealer seat 0 (streak 2)
+    const afterH2 = patchLocalMahjongGame(afterSwap.id, {
+      action: 'addHand',
+      hand: { winType: 'discard', fan: 4, winnerId: 's4', loserId: 's1' },
+    });
+    expect(afterH2.dealerSeat).toBe(0);
+    expect(afterH2.dealerStreak).toBe(2);
+    expect(afterH2.hands[1].winnerSeat).toBe(0);
+    expect('s0' in afterH2.hands[1].deltas).toBe(false);
+
+    // Add 7th player mid-game -> starts on bench
+    const afterAdd = patchLocalMahjongGame(afterH2.id, {
+      action: 'addPlayer',
+      name: 'Latecomer',
+    });
+    expect(afterAdd.players).toHaveLength(7);
+    expect(afterAdd.players[6].name).toBe('Latecomer');
+
+    // Swap 7th player in for s2 and play Hand 3 (s6 wins off s3 -> dealer rotates to seat 1)
+    const afterSwap2 = patchLocalMahjongGame(afterAdd.id, {
+      action: 'swapPlayer',
+      activePlayerId: 's2',
+      benchPlayerId: 's6',
+    });
+    const afterH3 = patchLocalMahjongGame(afterSwap2.id, {
+      action: 'addHand',
+      hand: { winType: 'discard', fan: 3, winnerId: 's6', loserId: 's3' },
+    });
+    expect(afterH3.dealerSeat).toBe(1);
+    expect(afterH3.dealerStreak).toBe(0);
+
+    // Verify stats, handsPlayed, zero-sum across all 7 players, and full settlement transfers
+    const stats = computeMahjongStats(afterH3);
+    expect(stats.s0.handsPlayed).toBe(1);
+    expect(stats.s0.netScore).toBe(24);
+    expect(stats.s4.handsPlayed).toBe(2);
+    expect(stats.s4.netScore).toBe(32);
+    expect(stats.s5.handsPlayed).toBe(0);
+    expect(stats.s5.netScore).toBe(0);
+    expect(stats.s6.handsPlayed).toBe(1);
+    expect(stats.s6.netScore).toBe(16);
+
+    const netSum = Object.values(stats).reduce((acc, st) => acc + st.netScore, 0);
+    expect(Math.round(netSum * 100) / 100).toBe(0);
+
+    const transfers = computeMinTransfers(afterH3.players, stats);
+    const settledCheck: Record<string, number> = {};
+    for (const p of afterH3.players) settledCheck[p.id] = stats[p.id].netScore;
+    for (const tr of transfers) {
+      settledCheck[tr.fromId] += tr.amount;
+      settledCheck[tr.toId] -= tr.amount;
+    }
+    for (const p of afterH3.players) {
+      expect(Math.round(settledCheck[p.id] * 100) / 100).toBe(0);
+    }
+
+    // Legacy 4-player normalization without activePlayerIds
+    const legacy = {
+      ...afterH3,
+      players: PLAYERS.map((p) => ({ ...p })),
+      activePlayerIds: undefined,
+    } as unknown as MahjongGameState;
+    const normalized = normalizeMahjongGame(legacy);
+    expect(normalized.activePlayerIds).toEqual(['s0', 's1', 's2', 's3']);
+
+    // Cloud API swapPlayer & addPlayer RBAC + ended session locking
+    const hostCookie = await registerUser('mj6host', 'pass1234');
+    const guestCookie = await registerUser('mj6guest', 'pass1234');
+
+    const createRes = await mjCreate(
+      jsonReq(
+        'http://localhost/api/mahjong',
+        'POST',
+        { title: 'Cloud 5P', playerNames: ['A', 'B', 'C', 'D', 'E'] },
+        hostCookie,
+      ),
+    );
+    expect(createRes.status).toBe(201);
+    const createdCloud = (await createRes.json()) as MahjongGameResponse;
+    const cloudId = createdCloud.game.id;
+    expect(createdCloud.game.players).toHaveLength(5);
+    expect(createdCloud.game.activePlayerIds).toEqual(['s0', 's1', 's2', 's3']);
+
+    // Non-host cannot swap or add -> 403
+    const guestSwap = await mjPatch(
+      jsonReq(
+        `http://localhost/api/mahjong?id=${cloudId}`,
+        'PATCH',
+        { action: 'swapPlayer', activePlayerId: 's0', benchPlayerId: 's4' },
+        guestCookie,
+      ),
+    );
+    expect(guestSwap.status).toBe(403);
+
+    const guestAdd = await mjPatch(
+      jsonReq(
+        `http://localhost/api/mahjong?id=${cloudId}`,
+        'PATCH',
+        { action: 'addPlayer', name: 'Intruder' },
+        guestCookie,
+      ),
+    );
+    expect(guestAdd.status).toBe(403);
+
+    // Host can swap & add -> 200
+    const hostSwap = await mjPatch(
+      jsonReq(
+        `http://localhost/api/mahjong?id=${cloudId}`,
+        'PATCH',
+        { action: 'swapPlayer', activePlayerId: 's1', benchPlayerId: 's4' },
+        hostCookie,
+      ),
+    );
+    expect(hostSwap.status).toBe(200);
+    expect(((await hostSwap.json()) as MahjongGameResponse).game.activePlayerIds).toEqual([
+      's0',
+      's4',
+      's2',
+      's3',
+    ]);
+
+    const hostAdd = await mjPatch(
+      jsonReq(
+        `http://localhost/api/mahjong?id=${cloudId}`,
+        'PATCH',
+        { action: 'addPlayer', name: 'F' },
+        hostCookie,
+      ),
+    );
+    expect(hostAdd.status).toBe(200);
+    expect(((await hostAdd.json()) as MahjongGameResponse).game.players).toHaveLength(6);
+
+    // End session -> swap & add blocked with 400
+    await mjPatch(
+      jsonReq(
+        `http://localhost/api/mahjong?id=${cloudId}`,
+        'PATCH',
+        { action: 'endSession' },
+        hostCookie,
+      ),
+    );
+    const endedSwap = await mjPatch(
+      jsonReq(
+        `http://localhost/api/mahjong?id=${cloudId}`,
+        'PATCH',
+        { action: 'swapPlayer', activePlayerId: 's0', benchPlayerId: 's5' },
+        hostCookie,
+      ),
+    );
+    expect(endedSwap.status).toBe(400);
+
+    const endedAdd = await mjPatch(
+      jsonReq(
+        `http://localhost/api/mahjong?id=${cloudId}`,
+        'PATCH',
+        { action: 'addPlayer', name: 'G' },
+        hostCookie,
+      ),
+    );
+    expect(endedAdd.status).toBe(400);
   });
 });

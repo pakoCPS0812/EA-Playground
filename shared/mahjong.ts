@@ -76,8 +76,12 @@ export const HK_FAN_PATTERNS: readonly MahjongFanPattern[] = [
 export interface MahjongPlayer {
   id: string;
   name: string;
-  seatIndex: 0 | 1 | 2 | 3;
+  seatIndex?: 0 | 1 | 2 | 3;
 }
+
+export type ActiveMahjongPlayer = MahjongPlayer & {
+  seatIndex: 0 | 1 | 2 | 3;
+};
 
 export interface MahjongHand {
   id: string;
@@ -88,6 +92,7 @@ export interface MahjongHand {
   winType: MahjongWinType;
   fan: number;
   winnerId: string | null;
+  winnerSeat?: 0 | 1 | 2 | 3 | null;
   loserId: string | null;
   note?: string;
   deltas: Record<string, number>;
@@ -103,7 +108,8 @@ export interface MahjongGameState {
   status: GameStatus;
   startedAt: string;
   endedAt: string | null;
-  players: [MahjongPlayer, MahjongPlayer, MahjongPlayer, MahjongPlayer];
+  players: MahjongPlayer[];
+  activePlayerIds: [string, string, string, string];
   rules: MahjongRules;
   prevailingWind: MahjongWind;
   dealerSeat: 0 | 1 | 2 | 3;
@@ -123,6 +129,7 @@ export interface MahjongGameSummary {
   startedAt: string;
   endedAt: string | null;
   playerNames: string[];
+  totalPlayers: number;
   handCount: number;
   rules: MahjongRules;
   prevailingWind: MahjongWind;
@@ -131,6 +138,7 @@ export interface MahjongGameSummary {
 
 export interface MahjongPlayerStats {
   playerId: string;
+  handsPlayed: number;
   netScore: number;
   wins: number;
   selfDraws: number;
@@ -163,6 +171,8 @@ export type MahjongPatchInput =
   | { action: 'deleteHand'; handId?: string }
   | { action: 'resetHands' }
   | { action: 'renamePlayer'; playerId: string; name: string }
+  | { action: 'swapPlayer'; activePlayerId: string; benchPlayerId: string }
+  | { action: 'addPlayer'; name: string }
   | { action: 'setDealer'; dealerSeat: 0 | 1 | 2 | 3; prevailingWind?: MahjongWind }
   | { action: 'endSession' }
   | { action: 'reopenSession' }
@@ -326,6 +336,78 @@ export function advanceDealer(
   return { prevailingWind, dealerSeat: nextSeat, dealerStreak: 0 };
 }
 
+export function normalizeMahjongGame(raw: MahjongGameState): MahjongGameState {
+  const players = Array.isArray(raw.players) ? raw.players : [];
+  const validIds = new Set(players.map((p) => p.id));
+  const activeIds: string[] = [];
+
+  if (Array.isArray(raw.activePlayerIds)) {
+    for (const id of raw.activePlayerIds) {
+      if (validIds.has(id) && !activeIds.includes(id)) {
+        activeIds.push(id);
+        if (activeIds.length === 4) break;
+      }
+    }
+  }
+  if (activeIds.length < 4) {
+    for (const p of players) {
+      if (!activeIds.includes(p.id)) {
+        activeIds.push(p.id);
+        if (activeIds.length === 4) break;
+      }
+    }
+  }
+
+  const normalizedPlayers: MahjongPlayer[] = players.map((p) => {
+    const seatIdx = activeIds.indexOf(p.id);
+    if (seatIdx >= 0 && seatIdx < 4) {
+      return { id: p.id, name: p.name, seatIndex: seatIdx as 0 | 1 | 2 | 3 };
+    }
+    return { id: p.id, name: p.name };
+  });
+
+  return {
+    ...raw,
+    players: normalizedPlayers,
+    activePlayerIds: [activeIds[0], activeIds[1], activeIds[2], activeIds[3]] as [
+      string,
+      string,
+      string,
+      string,
+    ],
+  };
+}
+
+export function getActiveMahjongPlayers(
+  game: Pick<MahjongGameState, 'players' | 'activePlayerIds'>,
+): ActiveMahjongPlayer[] {
+  const normalized =
+    Array.isArray(game.activePlayerIds) && game.activePlayerIds.length === 4
+      ? game
+      : normalizeMahjongGame(game as MahjongGameState);
+
+  const byId = new Map(normalized.players.map((p) => [p.id, p]));
+  const result: ActiveMahjongPlayer[] = [];
+  for (let seat = 0; seat < 4; seat++) {
+    const p = byId.get(normalized.activePlayerIds[seat]);
+    if (p) {
+      result.push({ id: p.id, name: p.name, seatIndex: seat as 0 | 1 | 2 | 3 });
+    }
+  }
+  return result;
+}
+
+export function getBenchMahjongPlayers(
+  game: Pick<MahjongGameState, 'players' | 'activePlayerIds'>,
+): MahjongPlayer[] {
+  const normalized =
+    Array.isArray(game.activePlayerIds) && game.activePlayerIds.length === 4
+      ? game
+      : normalizeMahjongGame(game as MahjongGameState);
+  const activeSet = new Set(normalized.activePlayerIds);
+  return normalized.players.filter((p) => !activeSet.has(p.id));
+}
+
 export function computeDealerStateAfterHands(
   players: readonly MahjongPlayer[],
   hands: readonly MahjongHand[],
@@ -351,8 +433,11 @@ export function computeDealerStateAfterHands(
       continue;
     }
 
-    const winner = players.find((p) => p.id === hand.winnerId);
-    if (winner && winner.seatIndex === dealerSeat) {
+    const winnerSeat =
+      hand.winnerSeat !== undefined && hand.winnerSeat !== null
+        ? hand.winnerSeat
+        : players.find((p) => p.id === hand.winnerId)?.seatIndex ?? null;
+    if (winnerSeat !== null && winnerSeat === dealerSeat) {
       dealerStreak += 1;
     } else {
       const next = advanceDealer(prevailingWind, dealerSeat);
@@ -370,6 +455,7 @@ export function computeMahjongStats(game: MahjongGameState): Record<string, Mahj
   for (const p of game.players) {
     stats[p.id] = {
       playerId: p.id,
+      handsPlayed: 0,
       netScore: 0,
       wins: 0,
       selfDraws: 0,
@@ -380,7 +466,10 @@ export function computeMahjongStats(game: MahjongGameState): Record<string, Mahj
 
   for (const hand of game.hands) {
     for (const p of game.players) {
-      stats[p.id].netScore = roundMoney(stats[p.id].netScore + (hand.deltas[p.id] ?? 0));
+      if (Object.prototype.hasOwnProperty.call(hand.deltas, p.id)) {
+        stats[p.id].handsPlayed += 1;
+        stats[p.id].netScore = roundMoney(stats[p.id].netScore + (hand.deltas[p.id] ?? 0));
+      }
     }
     if (hand.winType === 'self_draw' && hand.winnerId && stats[hand.winnerId]) {
       stats[hand.winnerId].wins += 1;
@@ -461,6 +550,7 @@ export function toMahjongSummary(
     startedAt: game.startedAt,
     endedAt: game.endedAt,
     playerNames: game.players.map((p) => p.name),
+    totalPlayers: game.players.length,
     handCount: game.hands.length,
     rules: game.rules,
     prevailingWind: game.prevailingWind,

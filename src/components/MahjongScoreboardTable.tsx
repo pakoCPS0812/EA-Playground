@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, ChevronDown, ChevronUp, Plus, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   WIND_LABEL_EN,
@@ -6,6 +6,8 @@ import {
   WIND_ORDER,
   computeMahjongStats,
   computeMinTransfers,
+  getActiveMahjongPlayers,
+  getBenchMahjongPlayers,
   type MahjongGameState,
   type MahjongHand,
 } from '../../shared/mahjong.ts';
@@ -19,7 +21,8 @@ interface MahjongScoreboardTableProps {
   handsLocked: boolean;
   isBusy: boolean;
   onOpenAddHand: () => void;
-  onClickSeat: (seatIndex: 0 | 1 | 2 | 3) => void;
+  onClickSeat: (playerId: string) => void;
+  onSwapPlayer: (activePlayerId: string, benchPlayerId: string) => Promise<void>;
   onDeleteHand: (handId: string) => void;
 }
 
@@ -30,15 +33,20 @@ export function MahjongScoreboardTable({
   isBusy,
   onOpenAddHand,
   onClickSeat,
+  onSwapPlayer,
   onDeleteHand,
 }: MahjongScoreboardTableProps) {
   const { lang, t } = useI18n();
   const [showAll, setShowAll] = useState(false);
+  const [swapSeatId, setSwapSeatId] = useState<string | null>(null);
 
   useEffect(() => {
     setShowAll(false);
+    setSwapSeatId(null);
   }, [game.id]);
 
+  const activePlayers = getActiveMahjongPlayers(game);
+  const benchPlayers = getBenchMahjongPlayers(game);
   const stats = computeMahjongStats(game);
   const transfers = computeMinTransfers(game.players, stats);
   const hasOverflow = game.hands.length > MAX_VISIBLE_HANDS;
@@ -111,16 +119,17 @@ export function MahjongScoreboardTable({
                 >
                   #
                 </th>
-                {game.players.map((p) => {
+                {activePlayers.map((p, seatIdx) => {
                   const isDealer = game.dealerSeat === p.seatIndex;
                   const wind = windLabel(WIND_ORDER[p.seatIndex]);
+                  const isSwapOpen = swapSeatId === p.id;
                   return (
-                    <th key={p.id} className="px-0.5 sm:px-3 py-2 sm:py-3 text-center align-top">
+                    <th key={p.id} className="px-0.5 sm:px-3 py-2 sm:py-3 text-center align-top relative">
                       <div className="flex flex-col items-center gap-0.5 min-w-0">
                         {!readOnly ? (
                           <button
                             type="button"
-                            onClick={() => onClickSeat(p.seatIndex)}
+                            onClick={() => onClickSeat(p.id)}
                             className="inline-flex items-center justify-center gap-1 rounded-lg px-0.5 sm:px-2 py-0.5 max-w-full cursor-pointer hover:opacity-85"
                           >
                             <span
@@ -153,7 +162,7 @@ export function MahjongScoreboardTable({
                           </div>
                         )}
 
-                        <div className="flex items-center justify-center gap-1 min-h-[16px]">
+                        <div className="flex flex-wrap items-center justify-center gap-1 min-h-[16px]">
                           {isDealer && (
                             <span
                               className="rounded-full px-1.5 text-[9px] font-black leading-tight"
@@ -166,8 +175,64 @@ export function MahjongScoreboardTable({
                               {game.dealerStreak > 0 ? ` ${t.mj.streakTag(game.dealerStreak)}` : ''}
                             </span>
                           )}
+                          {canEdit && benchPlayers.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setSwapSeatId(isSwapOpen ? null : p.id)}
+                              className="theme-btn-secondary inline-flex items-center gap-0.5 rounded px-1 py-0.2 cursor-pointer"
+                              title={t.swapTooltip(p.name)}
+                              aria-label={t.swapTooltip(p.name)}
+                            >
+                              <ArrowLeftRight className="w-2.5 h-2.5" />
+                            </button>
+                          )}
                         </div>
                       </div>
+
+                      {isSwapOpen && benchPlayers.length > 0 && (
+                        <div
+                          className={`theme-popover absolute top-full mt-1 z-30 w-40 rounded-xl p-2 text-left ${
+                            seatIdx === 0
+                              ? 'left-0 sm:left-1/2 sm:-translate-x-1/2'
+                              : seatIdx === activePlayers.length - 1
+                                ? 'right-0 sm:right-auto sm:left-1/2 sm:-translate-x-1/2'
+                                : 'left-1/2 -translate-x-1/2'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between mb-1.5">
+                            <span
+                              className="text-[10px] font-semibold"
+                              style={{ color: 'var(--accent)' }}
+                            >
+                              {t.swapInTitle}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setSwapSeatId(null)}
+                              className="cursor-pointer opacity-70 hover:opacity-100"
+                              style={{ color: 'var(--text-secondary)' }}
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                          <div className="space-y-1">
+                            {benchPlayers.map((bench) => (
+                              <button
+                                key={bench.id}
+                                type="button"
+                                disabled={isBusy}
+                                onClick={async () => {
+                                  await onSwapPlayer(p.id, bench.id);
+                                  setSwapSeatId(null);
+                                }}
+                                className="theme-btn-secondary w-full rounded-md px-2 py-1 text-xs font-medium text-left truncate cursor-pointer"
+                              >
+                                {bench.name}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </th>
                   );
                 })}
@@ -248,7 +313,8 @@ export function MahjongScoreboardTable({
                       </div>
                     </td>
 
-                    {game.players.map((p) => {
+                    {activePlayers.map((p) => {
+                      const inHand = Object.prototype.hasOwnProperty.call(hand.deltas, p.id);
                       const d = hand.deltas[p.id] ?? 0;
                       const isWinner = hand.winnerId === p.id;
                       const isLoser = hand.loserId === p.id;
@@ -257,7 +323,7 @@ export function MahjongScoreboardTable({
                           key={p.id}
                           className="px-0.5 sm:px-2 py-2 text-center tabular-nums"
                         >
-                          {d === 0 ? (
+                          {!inHand || d === 0 ? (
                             <span
                               className="text-xs sm:text-sm opacity-45"
                               style={{ color: 'var(--text-muted)' }}
@@ -305,7 +371,7 @@ export function MahjongScoreboardTable({
 
               {canEdit && (
                 <tr style={{ borderTop: '1px solid var(--border-subtle)' }}>
-                  <td colSpan={6} className="p-2">
+                  <td colSpan={canEdit ? 6 : 5} className="p-2">
                     <button
                       type="button"
                       disabled={isBusy}
@@ -338,7 +404,7 @@ export function MahjongScoreboardTable({
                 >
                   {t.total}
                 </td>
-                {game.players.map((p) => {
+                {activePlayers.map((p) => {
                   const st = stats[p.id];
                   const net = st?.netScore ?? 0;
                   return (

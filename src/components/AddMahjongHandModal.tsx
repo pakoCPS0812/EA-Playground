@@ -6,6 +6,7 @@ import {
   WIND_LABEL_ZH,
   WIND_ORDER,
   computeMahjongHandDeltas,
+  getActiveMahjongPlayers,
   type AddMahjongHandInput,
   type MahjongGameState,
   type MahjongWinType,
@@ -83,10 +84,12 @@ export function AddMahjongHandModal({
         Boolean(loserId) &&
         winnerId !== loserId));
 
+  const activePlayers = useMemo(() => getActiveMahjongPlayers(game), [game]);
+
   const previewDeltas = useMemo(() => {
     if (!canSubmit) return null;
     return computeMahjongHandDeltas(
-      game.players,
+      activePlayers,
       {
         winType,
         fan,
@@ -95,7 +98,7 @@ export function AddMahjongHandModal({
       },
       game.rules,
     );
-  }, [canSubmit, game.players, game.rules, winType, fan, winnerId, loserId, needsWinner, needsLoser]);
+  }, [canSubmit, activePlayers, game.rules, winType, fan, winnerId, loserId, needsWinner, needsLoser]);
 
   function togglePattern(id: string, patFan: number) {
     setPickedPatterns((prev) => {
@@ -210,7 +213,7 @@ export function AddMahjongHandModal({
                 {t.mj.winnerLabel}
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {game.players.map((p) => {
+                {activePlayers.map((p) => {
                   const active = winnerId === p.id;
                   return (
                     <button
@@ -266,7 +269,7 @@ export function AddMahjongHandModal({
                     : t.mj.loserFalseWinLabel}
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {game.players.map((p) => {
+                {activePlayers.map((p) => {
                   const disabled = needsWinner && winnerId === p.id;
                   const active = loserId === p.id;
                   return (
@@ -435,7 +438,7 @@ export function AddMahjongHandModal({
                 {t.mj.previewLabel}
               </div>
               <div className="grid grid-cols-4 gap-1.5 text-center tabular-nums">
-                {game.players.map((p) => {
+                {activePlayers.map((p) => {
                   const d = previewDeltas[p.id] ?? 0;
                   return (
                     <div key={p.id} className="space-y-0.5 min-w-0">

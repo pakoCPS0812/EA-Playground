@@ -28,6 +28,8 @@ import {
   WIND_LABEL_EN,
   WIND_LABEL_ZH,
   WIND_ORDER,
+  computeMahjongStats,
+  getActiveMahjongPlayers,
   type AddMahjongHandInput,
   type CreateMahjongInput,
   type MahjongGameResponse,
@@ -52,6 +54,7 @@ import { AddMahjongHandModal } from '../components/AddMahjongHandModal.tsx';
 import { AdminModal } from '../components/AdminModal.tsx';
 import { AuthModal } from '../components/AuthModal.tsx';
 import { FriendsModal } from '../components/FriendsModal.tsx';
+import { MahjongBenchPanel } from '../components/MahjongBenchPanel.tsx';
 import { MahjongScoreboardTable } from '../components/MahjongScoreboardTable.tsx';
 import { NewMahjongModal } from '../components/NewMahjongModal.tsx';
 import { ThemePicker } from '../components/ThemePicker.tsx';
@@ -113,8 +116,15 @@ export function MahjongPage({
 
   const [showNewModal, setShowNewModal] = useState(false);
   const [showAddHandModal, setShowAddHandModal] = useState(false);
-  const [seatModalIdx, setSeatModalIdx] = useState<0 | 1 | 2 | 3 | null>(null);
+  const [editingPlayerId, setEditingPlayerId] = useState<string | null>(null);
   const [seatNameDraft, setSeatNameDraft] = useState('');
+  const [benchMinimized, setBenchMinimized] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('mahjong:benchMinimized') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showFriendsModal, setShowFriendsModal] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
@@ -452,10 +462,50 @@ export function MahjongPage({
     }
   }
 
+  const toggleBenchMinimize = useCallback(() => {
+    setBenchMinimized((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('mahjong:benchMinimized', String(next));
+      } catch {
+        // Ignore storage errors.
+      }
+      return next;
+    });
+  }, []);
+
+  async function handleSwapPlayer(activePlayerId: string, benchPlayerId: string) {
+    if (!game) return;
+    const inName = game.players.find((p) => p.id === benchPlayerId)?.name ?? '';
+    const outName = game.players.find((p) => p.id === activePlayerId)?.name ?? '';
+    const updated = await applyLocalOrCloudPatch({
+      action: 'swapPlayer',
+      activePlayerId,
+      benchPlayerId,
+    });
+    if (updated) {
+      showNotice(t.noticeSwapped(inName, outName));
+    }
+  }
+
+  async function handleAddPlayer(name: string) {
+    if (!game) return;
+    const updated = await applyLocalOrCloudPatch({ action: 'addPlayer', name });
+    if (updated) {
+      showNotice(t.noticeAdded(name));
+    }
+  }
+
   const windLabel = (wind: (typeof WIND_ORDER)[number]) =>
     lang === 'zh' ? WIND_LABEL_ZH[wind] : WIND_LABEL_EN[wind];
 
-  const seatPlayer = seatModalIdx !== null && game ? game.players[seatModalIdx] : null;
+  const activePlayers = game ? getActiveMahjongPlayers(game) : [];
+  const stats = game ? computeMahjongStats(game) : {};
+  const editingPlayer =
+    editingPlayerId && game ? (game.players.find((p) => p.id === editingPlayerId) ?? null) : null;
+  const editingSeatIdx =
+    editingPlayer && game ? game.activePlayerIds.indexOf(editingPlayer.id) : -1;
+  const dealerPlayer = activePlayers[game?.dealerSeat ?? 0];
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -525,7 +575,8 @@ export function MahjongPage({
                     game.rules.minFan,
                     game.rules.maxFan,
                   )}{' '}
-                  · {t.mj.handCountMeta(game.hands.length)}
+                  · {game.players.length}
+                  {lang === 'zh' ? '人' : 'p'} · {t.mj.handCountMeta(game.hands.length)}
                 </p>
               )}
             </div>
@@ -753,7 +804,7 @@ export function MahjongPage({
         </div>
       </header>
 
-      <main className="flex-1 mx-auto w-full max-w-5xl px-2 sm:px-4 py-3 sm:py-5 space-y-3 sm:space-y-4">
+      <main className="flex-1 mx-auto w-full max-w-7xl px-2 sm:px-4 py-3 sm:py-5 space-y-3 sm:space-y-4">
         {error && !showAddHandModal && (
           <div className="theme-danger-box rounded-xl px-4 py-2.5 text-sm flex items-center justify-between gap-3">
             <span>{error}</span>
@@ -862,7 +913,7 @@ export function MahjongPage({
 
                 <span className="font-bold" style={{ color: 'var(--text-primary)' }}>
                   {t.mj.dealerTag}: {windLabel(WIND_ORDER[game.dealerSeat])} (
-                  {game.players[game.dealerSeat].name})
+                  {dealerPlayer?.name ?? ''})
                   {game.dealerStreak > 0 ? ` ${t.mj.streakTag(game.dealerStreak)}` : ''}
                 </span>
 
@@ -1007,18 +1058,49 @@ export function MahjongPage({
               </div>
             )}
 
-            <MahjongScoreboardTable
-              game={game}
-              readOnly={!isHost}
-              handsLocked={Boolean(isEnded)}
-              isBusy={isBusy}
-              onOpenAddHand={() => setShowAddHandModal(true)}
-              onClickSeat={(idx) => {
-                setSeatModalIdx(idx);
-                setSeatNameDraft(game.players[idx].name);
-              }}
-              onDeleteHand={(handId) => void applyLocalOrCloudPatch({ action: 'deleteHand', handId })}
-            />
+            <div
+              className={`grid grid-cols-1 gap-4 items-start ${
+                benchMinimized
+                  ? 'lg:grid-cols-[minmax(0,1fr)_auto]'
+                  : 'lg:grid-cols-[minmax(0,1fr)_300px]'
+              }`}
+            >
+              <MahjongScoreboardTable
+                game={game}
+                readOnly={!isHost}
+                handsLocked={Boolean(isEnded)}
+                isBusy={isBusy}
+                onOpenAddHand={() => setShowAddHandModal(true)}
+                onClickSeat={(playerId) => {
+                  const found = game.players.find((p) => p.id === playerId);
+                  if (!found) return;
+                  setEditingPlayerId(playerId);
+                  setSeatNameDraft(found.name);
+                }}
+                onSwapPlayer={handleSwapPlayer}
+                onDeleteHand={(handId) =>
+                  void applyLocalOrCloudPatch({ action: 'deleteHand', handId })
+                }
+              />
+
+              <MahjongBenchPanel
+                game={game}
+                stats={stats}
+                readOnly={!isHost}
+                handsLocked={Boolean(isEnded)}
+                minimized={benchMinimized}
+                isBusy={isBusy}
+                onToggleMinimize={toggleBenchMinimize}
+                onClickPlayer={(playerId) => {
+                  const found = game.players.find((p) => p.id === playerId);
+                  if (!found) return;
+                  setEditingPlayerId(playerId);
+                  setSeatNameDraft(found.name);
+                }}
+                onSwapPlayer={handleSwapPlayer}
+                onAddPlayer={handleAddPlayer}
+              />
+            </div>
           </div>
         )}
       </main>
@@ -1046,21 +1128,23 @@ export function MahjongPage({
         />
       )}
 
-      {seatPlayer && game && seatModalIdx !== null && (
+      {editingPlayer && game && (
         <div
           className="theme-backdrop fixed inset-0 z-50 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setSeatModalIdx(null);
+            if (e.target === e.currentTarget) setEditingPlayerId(null);
           }}
         >
           <div className="theme-panel w-full max-w-sm p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-base font-bold">
-                {t.mj.seatActionsTitle} · {windLabel(WIND_ORDER[seatModalIdx])}
+                {editingSeatIdx >= 0
+                  ? `${t.mj.seatActionsTitle} · ${windLabel(WIND_ORDER[editingSeatIdx])}`
+                  : `${t.renamePlayer} · ${t.benchTag}`}
               </h3>
               <button
                 type="button"
-                onClick={() => setSeatModalIdx(null)}
+                onClick={() => setEditingPlayerId(null)}
                 className="p-1 opacity-70 hover:opacity-100 cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -1073,28 +1157,37 @@ export function MahjongPage({
               maxLength={24}
               className="theme-input w-full rounded-xl px-3.5 py-2 text-sm"
             />
-            <div className="flex items-center justify-between gap-2">
-              <button
-                type="button"
-                disabled={isBusy || game.dealerSeat === seatModalIdx}
-                onClick={() => {
-                  void applyLocalOrCloudPatch({ action: 'setDealer', dealerSeat: seatModalIdx });
-                  setSeatModalIdx(null);
-                }}
-                className="theme-btn-secondary rounded-xl px-3 py-2 text-xs font-bold cursor-pointer disabled:opacity-40"
-              >
-                {t.mj.setAsDealer}
-              </button>
+            <div
+              className={`flex items-center gap-2 ${
+                editingSeatIdx >= 0 ? 'justify-between' : 'justify-end'
+              }`}
+            >
+              {editingSeatIdx >= 0 && (
+                <button
+                  type="button"
+                  disabled={isBusy || game.dealerSeat === editingSeatIdx}
+                  onClick={() => {
+                    void applyLocalOrCloudPatch({
+                      action: 'setDealer',
+                      dealerSeat: editingSeatIdx as 0 | 1 | 2 | 3,
+                    });
+                    setEditingPlayerId(null);
+                  }}
+                  className="theme-btn-secondary rounded-xl px-3 py-2 text-xs font-bold cursor-pointer disabled:opacity-40"
+                >
+                  {t.mj.setAsDealer}
+                </button>
+              )}
               <button
                 type="button"
                 disabled={isBusy || !seatNameDraft.trim()}
                 onClick={() => {
                   void applyLocalOrCloudPatch({
                     action: 'renamePlayer',
-                    playerId: seatPlayer.id,
+                    playerId: editingPlayer.id,
                     name: seatNameDraft.trim(),
                   });
-                  setSeatModalIdx(null);
+                  setEditingPlayerId(null);
                 }}
                 className="theme-btn-primary rounded-xl px-4 py-2 text-xs font-bold cursor-pointer"
               >

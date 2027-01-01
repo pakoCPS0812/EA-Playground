@@ -1,4 +1,4 @@
-import { Flame, HardDrive, Users, X } from 'lucide-react';
+import { Flame, HardDrive, Plus, Trash2, Users, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import {
   DEFAULT_MAHJONG_RULES,
@@ -28,7 +28,7 @@ export function NewMahjongModal({
 }: NewMahjongModalProps) {
   const { lang, t } = useI18n();
   const [title, setTitle] = useState(t.mj.defaultTableName);
-  const [names, setNames] = useState<[string, string, string, string]>([
+  const [names, setNames] = useState<string[]>([
     t.defaultPlayerName(1),
     t.defaultPlayerName(2),
     t.defaultPlayerName(3),
@@ -36,6 +36,16 @@ export function NewMahjongModal({
   ]);
   const [rules, setRules] = useState<MahjongRules>({ ...DEFAULT_MAHJONG_RULES });
   const [error, setError] = useState<string | null>(null);
+
+  function addPlayer() {
+    if (names.length >= 12) return;
+    setNames((prev) => [...prev, t.defaultPlayerName(prev.length + 1)]);
+  }
+
+  function removePlayer(idx: number) {
+    if (names.length <= 4) return;
+    setNames((prev) => prev.filter((_, i) => i !== idx));
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -47,12 +57,7 @@ export function NewMahjongModal({
     setError(null);
     await onCreate({
       title: title.trim() || t.mj.defaultTableName,
-      playerNames: names.map((n, i) => n.trim() || t.defaultPlayerName(i + 1)) as [
-        string,
-        string,
-        string,
-        string,
-      ],
+      playerNames: names.map((n, i) => n.trim() || t.defaultPlayerName(i + 1)),
       rules,
     });
   }
@@ -327,49 +332,91 @@ export function NewMahjongModal({
           </label>
         </section>
 
-        {/* 4 Seats */}
+        {/* Players (4–12: first 4 E/S/W/N, extras on bench) */}
         <section className="space-y-2.5">
-          <div className="flex items-center gap-2">
-            <Users className="w-4 h-4" style={{ color: 'var(--accent)' }} />
-            <h3
-              className="text-xs font-semibold uppercase tracking-wider"
-              style={{ color: 'var(--text-primary)' }}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Users className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+              <h3
+                className="text-xs font-semibold uppercase tracking-wider"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                {t.playersSection(names.length)}
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={addPlayer}
+              disabled={names.length >= 12}
+              className="theme-btn-secondary inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer disabled:opacity-40"
             >
-              {t.mj.seatsLabel}
-            </h3>
+              <Plus className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+              {t.addPlayerBtn}
+            </button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {WIND_ORDER.map((wind, idx) => (
-              <div
-                key={wind}
-                className="theme-subcard flex items-center gap-2.5 rounded-xl px-3 py-2"
-              >
-                <span
-                  className="shrink-0 h-7 w-7 rounded-lg font-display text-sm font-black inline-flex items-center justify-center"
-                  style={{
-                    background: 'var(--accent-soft)',
-                    color: 'var(--accent)',
-                    border: '1px solid var(--border-accent)',
-                  }}
+            {names.map((name, idx) => {
+              const isSeated = idx < 4;
+              const wind = isSeated ? WIND_ORDER[idx] : null;
+              return (
+                <div
+                  key={idx}
+                  className="theme-subcard flex items-center gap-2 rounded-xl px-3 py-2"
                 >
-                  {lang === 'zh' ? WIND_LABEL_ZH[wind] : WIND_LABEL_EN[wind]}
-                </span>
-                <input
-                  type="text"
-                  value={names[idx]}
-                  onChange={(e) => {
-                    const next = [...names] as [string, string, string, string];
-                    next[idx] = e.target.value;
-                    setNames(next);
-                  }}
-                  maxLength={24}
-                  placeholder={t.defaultPlayerName(idx + 1)}
-                  className="flex-1 min-w-0 bg-transparent text-sm focus:outline-none"
-                  style={{ color: 'var(--text-primary)' }}
-                />
-              </div>
-            ))}
+                  {wind ? (
+                    <span
+                      className="shrink-0 h-7 w-7 rounded-lg font-display text-sm font-black inline-flex items-center justify-center"
+                      style={{
+                        background: 'var(--accent-soft)',
+                        color: 'var(--accent)',
+                        border: '1px solid var(--border-accent)',
+                      }}
+                    >
+                      {lang === 'zh' ? WIND_LABEL_ZH[wind] : WIND_LABEL_EN[wind]}
+                    </span>
+                  ) : (
+                    <span
+                      className="shrink-0 h-7 px-2 rounded-lg text-[10px] font-bold inline-flex items-center justify-center"
+                      style={{
+                        background: 'var(--surface-control)',
+                        color: 'var(--text-muted)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      {t.benchTag}
+                    </span>
+                  )}
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => {
+                      const next = [...names];
+                      next[idx] = e.target.value;
+                      setNames(next);
+                    }}
+                    maxLength={24}
+                    placeholder={t.defaultPlayerName(idx + 1)}
+                    className="flex-1 min-w-0 bg-transparent text-sm focus:outline-none"
+                    style={{ color: 'var(--text-primary)' }}
+                  />
+                  {!isSeated && (
+                    <button
+                      type="button"
+                      onClick={() => removePlayer(idx)}
+                      className="rounded-md p-1 opacity-60 hover:opacity-100 cursor-pointer"
+                      style={{ color: 'var(--danger-text)' }}
+                      aria-label={t.removePlayerAria(idx + 1)}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
+          <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+            {t.mj.benchNote}
+          </p>
         </section>
       </div>
 

@@ -11,6 +11,8 @@ import {
   DEFAULT_MAHJONG_RULES,
   computeDealerStateAfterHands,
   computeMahjongHandDeltas,
+  getActiveMahjongPlayers,
+  normalizeMahjongGame,
   toMahjongSummary,
   validateMahjongHandInput,
   validateMahjongRules,
@@ -58,21 +60,25 @@ export function buildInitialMahjongGame(
   options?: { isLocal?: boolean },
 ): MahjongGameState {
   const rawNames = Array.isArray(input.playerNames) ? input.playerNames : [];
-  const names = [0, 1, 2, 3].map((idx) => {
+  if (rawNames.length > 12) {
+    throw new StoreError('Maximum 12 players per Mahjong table.', 400);
+  }
+  const playerCount = Math.max(4, Math.min(12, rawNames.length || 4));
+  const names = Array.from({ length: playerCount }, (_, idx) => {
     const val = rawNames[idx];
     return typeof val === 'string' && val.trim() ? val.trim().slice(0, 24) : `玩家 ${idx + 1}`;
-  }) as [string, string, string, string];
+  });
 
   const rules = input.rules ?? DEFAULT_MAHJONG_RULES;
   const rulesErr = validateMahjongRules(rules);
   if (rulesErr) throw new StoreError(rulesErr, 400);
 
-  const players: [MahjongPlayer, MahjongPlayer, MahjongPlayer, MahjongPlayer] = [
-    { id: 's0', name: names[0], seatIndex: 0 },
-    { id: 's1', name: names[1], seatIndex: 1 },
-    { id: 's2', name: names[2], seatIndex: 2 },
-    { id: 's3', name: names[3], seatIndex: 3 },
-  ];
+  const players: MahjongPlayer[] = names.map((name, idx) =>
+    idx < 4
+      ? { id: `s${idx}`, name, seatIndex: idx as 0 | 1 | 2 | 3 }
+      : { id: `s${idx}`, name },
+  );
+  const activePlayerIds: [string, string, string, string] = ['s0', 's1', 's2', 's3'];
 
   const now = new Date().toISOString();
   const title =
@@ -90,6 +96,7 @@ export function buildInitialMahjongGame(
     startedAt: now,
     endedAt: null,
     players,
+    activePlayerIds,
     rules: {
       preset: rules.preset,
       shooterRule: rules.shooterRule,
@@ -107,10 +114,18 @@ export function buildInitialMahjongGame(
   };
 }
 
+function nextMahjongPlayerId(players: readonly MahjongPlayer[]): string {
+  const existing = new Set(players.map((p) => p.id));
+  let idx = players.length;
+  while (existing.has(`s${idx}`)) idx += 1;
+  return `s${idx}`;
+}
+
 export function applyMahjongPatch(
-  game: MahjongGameState,
+  rawGame: MahjongGameState,
   patch: Exclude<MahjongPatchInput, { action: 'save' | 'unsave' }>,
 ): MahjongGameState {
+  const game = normalizeMahjongGame(rawGame);
   const now = new Date().toISOString();
 
   if (patch.action === 'endSession') {
@@ -144,14 +159,49 @@ export function applyMahjongPatch(
     if (!cleanName) throw new StoreError('Player name cannot be empty.', 400);
     const idx = game.players.findIndex((p) => p.id === patch.playerId);
     if (idx === -1) throw new StoreError('Player not found.', 404);
-    const nextPlayers = [...game.players] as [
-      MahjongPlayer,
-      MahjongPlayer,
-      MahjongPlayer,
-      MahjongPlayer,
-    ];
+    const nextPlayers = [...game.players];
     nextPlayers[idx] = { ...nextPlayers[idx], name: cleanName };
     return { ...game, players: nextPlayers, updatedAt: now };
+  }
+
+  if (patch.action === 'swapPlayer') {
+    assertActive(game);
+    const seatIdx = game.activePlayerIds.indexOf(patch.activePlayerId);
+    if (seatIdx === -1) {
+      throw new StoreError('Selected seated player is not currently active.', 400);
+    }
+    const benchPlayer = game.players.find((p) => p.id === patch.benchPlayerId);
+    if (!benchPlayer) {
+      throw new StoreError('Bench player not found.', 404);
+    }
+    if (game.activePlayerIds.includes(patch.benchPlayerId)) {
+      throw new StoreError('Selected player is already seated.', 400);
+    }
+    const nextActive = [...game.activePlayerIds] as [string, string, string, string];
+    nextActive[seatIdx] = patch.benchPlayerId;
+    return normalizeMahjongGame({
+      ...game,
+      activePlayerIds: nextActive,
+      updatedAt: now,
+    });
+  }
+
+  if (patch.action === 'addPlayer') {
+    assertActive(game);
+    const cleanName = patch.name.trim().slice(0, 24);
+    if (!cleanName) throw new StoreError('Player name cannot be empty.', 400);
+    if (game.players.length >= 12) {
+      throw new StoreError('Maximum 12 players per Mahjong table.', 400);
+    }
+    const newPlayer: MahjongPlayer = {
+      id: nextMahjongPlayerId(game.players),
+      name: cleanName,
+    };
+    return {
+      ...game,
+      players: [...game.players, newPlayer],
+      updatedAt: now,
+    };
   }
 
   if (patch.action === 'setDealer') {
@@ -166,10 +216,17 @@ export function applyMahjongPatch(
 
   if (patch.action === 'addHand') {
     assertActive(game);
-    const err = validateMahjongHandInput(game.players, patch.hand, game.rules);
+    const activePlayers = getActiveMahjongPlayers(game);
+    const err = validateMahjongHandInput(activePlayers, patch.hand, game.rules);
     if (err) throw new StoreError(err, 400);
 
-    const deltas = computeMahjongHandDeltas(game.players, patch.hand, game.rules);
+    const deltas = computeMahjongHandDeltas(activePlayers, patch.hand, game.rules);
+    const isWin = patch.hand.winType !== 'draw' && patch.hand.winType !== 'false_win';
+    const winnerId = isWin ? patch.hand.winnerId : null;
+    const winnerSeat = winnerId
+      ? (activePlayers.find((p) => p.id === winnerId)?.seatIndex ?? null)
+      : null;
+
     const newHand: MahjongHand = {
       id: generateId('h'),
       handNumber: game.hands.length + 1,
@@ -178,9 +235,8 @@ export function applyMahjongPatch(
       dealerStreak: game.dealerStreak,
       winType: patch.hand.winType,
       fan: patch.hand.winType === 'draw' ? 0 : patch.hand.fan,
-      winnerId: patch.hand.winType === 'draw' || patch.hand.winType === 'false_win'
-        ? null
-        : patch.hand.winnerId,
+      winnerId,
+      winnerSeat,
       loserId:
         patch.hand.winType === 'discard' ||
         patch.hand.winType === 'bao_self_draw' ||
@@ -292,13 +348,13 @@ class MemoryMahjongStore implements MahjongStore {
     const hosted = hostedIds
       .map((id) => bucket.games.get(id))
       .filter((g): g is MahjongGameState => Boolean(g && g.hostUserId === userId))
-      .map((g) => toMahjongSummary(g, 'host'))
+      .map((g) => toMahjongSummary(normalizeMahjongGame(g), 'host'))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
     const saved = savedIds
       .map((id) => bucket.games.get(id))
       .filter((g): g is MahjongGameState => Boolean(g && g.hostUserId !== userId))
-      .map((g) => toMahjongSummary(g, 'viewer'))
+      .map((g) => toMahjongSummary(normalizeMahjongGame(g), 'viewer'))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
     return { hosted, saved };
@@ -306,8 +362,9 @@ class MemoryMahjongStore implements MahjongStore {
 
   async getGameWithAccess(id: string, userId: string | null, inviteToken?: string | null) {
     const bucket = getMemoryBucket();
-    const game = bucket.games.get(id);
-    if (!game) throw new StoreError('Mahjong table not found.', 404);
+    const raw = bucket.games.get(id);
+    if (!raw) throw new StoreError('Mahjong table not found.', 404);
+    const game = normalizeMahjongGame(raw);
 
     if (userId && game.hostUserId === userId) {
       return { game, role: 'host' as const, isSaved: false };
@@ -407,18 +464,19 @@ class UpstashMahjongStore implements MahjongStore {
 
     const hosted = hostedRaw
       .filter((g): g is MahjongGameState => Boolean(g && g.hostUserId === userId))
-      .map((g) => toMahjongSummary(g, 'host'));
+      .map((g) => toMahjongSummary(normalizeMahjongGame(g), 'host'));
 
     const saved = savedRaw
       .filter((g): g is MahjongGameState => Boolean(g && g.hostUserId !== userId))
-      .map((g) => toMahjongSummary(g, 'viewer'));
+      .map((g) => toMahjongSummary(normalizeMahjongGame(g), 'viewer'));
 
     return { hosted, saved };
   }
 
   async getGameWithAccess(id: string, userId: string | null, inviteToken?: string | null) {
-    const game = await this.redis.get<MahjongGameState>(gameKey(id));
-    if (!game) throw new StoreError('Mahjong table not found.', 404);
+    const raw = await this.redis.get<MahjongGameState>(gameKey(id));
+    if (!raw) throw new StoreError('Mahjong table not found.', 404);
+    const game = normalizeMahjongGame(raw);
 
     if (userId && game.hostUserId === userId) {
       return { game, role: 'host' as const, isSaved: false };
