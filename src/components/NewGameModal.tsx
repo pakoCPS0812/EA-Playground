@@ -1,7 +1,7 @@
-import { Flame, HardDrive, Plus, Trash2, Users, X } from 'lucide-react';
+import { Flame, HardDrive, Plus, Scale, Trash2, Users, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { CreateGameInput, MultiplierRules } from '../../shared/types.ts';
-import { DEFAULT_RULES, validateRules } from '../../shared/scoring.ts';
+import { DEFAULT_RULES, getScoringMode, validateRules } from '../../shared/scoring.ts';
 import { getSeatSuit } from '../lib/suits.ts';
 import { useI18n } from '../lib/i18n.tsx';
 
@@ -162,6 +162,57 @@ export function NewGameModal({
           />
         </div>
 
+        {/* Scoring Mode */}
+        <section className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Scale className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+            <h3
+              className="text-xs font-semibold uppercase tracking-wider"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              {t.scoringModeSection}
+            </h3>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {(
+              [
+                {
+                  id: 'place_winning' as const,
+                  title: t.scoringModePlaceWinning,
+                  desc: t.scoringModePlaceWinningDesc,
+                },
+                {
+                  id: 'last_man_losing' as const,
+                  title: t.scoringModeLastMan,
+                  desc: t.scoringModeLastManDesc,
+                },
+              ]
+            ).map((option) => {
+              const isSelected = getScoringMode(rules) === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => setRules((prev) => ({ ...prev, scoringMode: option.id }))}
+                  className="rounded-xl px-3.5 py-2.5 text-left transition-colors cursor-pointer"
+                  style={{
+                    background: isSelected ? 'var(--accent-soft)' : 'var(--surface-subtle)',
+                    border: isSelected
+                      ? '1px solid var(--border-accent)'
+                      : '1px solid var(--border-subtle)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <div className="text-xs font-bold">{option.title}</div>
+                  <div className="text-[11px] mt-0.5 leading-snug" style={{ color: 'var(--text-muted)' }}>
+                    {option.desc}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
         {/* Multiplier Rules */}
         <section className="space-y-3">
           <div className="flex items-center justify-between">
@@ -200,7 +251,12 @@ export function NewGameModal({
                 <button
                   key={preset.label}
                   type="button"
-                  onClick={() => setRules({ ...preset.rules })}
+                  onClick={() =>
+                    setRules((prev) => ({
+                      ...preset.rules,
+                      scoringMode: getScoringMode(prev),
+                    }))
+                  }
                   className="rounded-xl px-3 py-2.5 text-left transition-colors cursor-pointer"
                   style={{
                     background: isSelected ? 'var(--accent-soft)' : 'var(--surface-subtle)',

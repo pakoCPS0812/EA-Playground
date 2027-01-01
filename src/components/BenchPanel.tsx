@@ -13,11 +13,11 @@ import {
 import { useState, type FormEvent } from 'react';
 import type { GameState, PlayerSummary } from '../../shared/types.ts';
 import {
-  getCardMultiplier,
-  getCellEffective,
-  getCellRemaining,
-  isCellFullySettled,
-  isCellPartiallySettled,
+  getRoundCellEffective,
+  getRoundCellMultiplier,
+  getRoundCellRemaining,
+  isRoundCellFullySettled,
+  isRoundCellPartiallySettled,
 } from '../../shared/scoring.ts';
 import { getSeatSuit } from '../lib/suits.ts';
 import { useI18n } from '../lib/i18n.tsx';
@@ -301,11 +301,12 @@ export function BenchPanel({
                   >
                     {playerRounds.map((round) => {
                       const cell = round.entries[player.id];
-                      const effective = getCellEffective(cell.cards, game.rules);
-                      const remaining = getCellRemaining(cell, game.rules);
-                      const mult = getCardMultiplier(cell.cards, game.rules);
-                      const settled = isCellFullySettled(cell, game.rules);
-                      const partial = isCellPartiallySettled(cell, game.rules);
+                      const effective = getRoundCellEffective(round, player.id, game.rules);
+                      const remaining = getRoundCellRemaining(round, player.id, game.rules);
+                      const mult = getRoundCellMultiplier(round, player.id, game.rules);
+                      const settled = isRoundCellFullySettled(round, player.id, game.rules);
+                      const partial = isRoundCellPartiallySettled(round, player.id, game.rules);
+                      const isSafeZero = cell.cards > 0 && effective === 0;
 
                       return (
                         <div
@@ -324,6 +325,10 @@ export function BenchPanel({
                                   style={{ color: 'var(--winner-icon)' }}
                                 />
                                 <span>0</span>
+                              </span>
+                            ) : isSafeZero ? (
+                              <span style={{ color: 'var(--text-muted)' }}>
+                                0 ({cell.cards} · {t.safeCellTag})
                               </span>
                             ) : (
                               <>

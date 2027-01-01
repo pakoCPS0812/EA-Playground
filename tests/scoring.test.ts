@@ -5,6 +5,7 @@ import {
   getCardMultiplier,
   getCellEffective,
   getCellRemaining,
+  getRoundCellEffective,
   validateRoundEntries,
   validateRules,
 } from '../shared/scoring.ts';
@@ -112,5 +113,77 @@ describe('sat-out players and 找數 settlement math', () => {
     expect(p2Summary.grossTotal).toBe(26);
     expect(p2Summary.settledTotal).toBe(22);
     expect(p2Summary.unpaidTotal).toBe(4);
+  });
+});
+
+describe('last_man_losing scoring mode', () => {
+  const lastManRules: MultiplierRules = {
+    enabled: true,
+    doubleAt: 10,
+    tripleAt: 13,
+    scoringMode: 'last_man_losing',
+  };
+
+  it('validates scoringMode values', () => {
+    expect(validateRules(lastManRules)).toBeNull();
+    expect(
+      validateRules({
+        enabled: true,
+        doubleAt: 10,
+        tripleAt: 13,
+        scoringMode: 'place_winning',
+      }),
+    ).toBeNull();
+    expect(
+      validateRules({
+        enabled: true,
+        doubleAt: 10,
+        tripleAt: 13,
+        scoringMode: 'invalid' as MultiplierRules['scoringMode'],
+      }),
+    ).not.toBeNull();
+  });
+
+  it('counts only the player(s) with the most cards in each round, including ties', () => {
+    const rounds: RoundEntry[] = [
+      {
+        id: 'r1',
+        roundNumber: 1,
+        entries: {
+          p1: { cards: 0, settledPoints: 0 },
+          p2: { cards: 10, settledPoints: 0 }, // safe (p3 has 13)
+          p3: { cards: 13, settledPoints: 0 }, // counted -> 39
+          p4: { cards: 4, settledPoints: 0 }, // safe
+        },
+        createdAt: '2026-12-31T00:00:00Z',
+      },
+      {
+        id: 'r2',
+        roundNumber: 2,
+        entries: {
+          p1: { cards: 0, settledPoints: 0 },
+          p2: { cards: 9, settledPoints: 0 }, // tied max -> counted 9
+          p3: { cards: 4, settledPoints: 0 }, // safe
+          p4: { cards: 9, settledPoints: 0 }, // tied max -> counted 9
+        },
+        createdAt: '2026-12-31T00:05:00Z',
+      },
+    ];
+
+    expect(getRoundCellEffective(rounds[0], 'p2', lastManRules)).toBe(0);
+    expect(getRoundCellEffective(rounds[0], 'p3', lastManRules)).toBe(39);
+    expect(getRoundCellEffective(rounds[1], 'p2', lastManRules)).toBe(9);
+    expect(getRoundCellEffective(rounds[1], 'p4', lastManRules)).toBe(9);
+
+    expect(computePlayerSummary('p2', rounds, lastManRules).unpaidTotal).toBe(9);
+    expect(computePlayerSummary('p3', rounds, lastManRules).unpaidTotal).toBe(39);
+    expect(computePlayerSummary('p4', rounds, lastManRules).unpaidTotal).toBe(9);
+
+    // Amount settlement skips safe round r1 for p2 and settles r2 only
+    const settled = applyAmountSettlement(rounds, 'p2', 9, lastManRules);
+    expect(settled.settledNow).toBe(9);
+    expect(settled.affectedRounds).toBe(1);
+    expect(settled.rounds[0].entries.p2.settledPoints).toBe(0);
+    expect(settled.rounds[1].entries.p2.settledPoints).toBe(9);
   });
 });

@@ -1,7 +1,7 @@
 import { AlertTriangle, Crown, Eraser, PlusCircle, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { GameState } from '../../shared/types.ts';
-import { getCardMultiplier, getCellEffective } from '../../shared/scoring.ts';
+import { getCardMultiplier, getCellEffective, getScoringMode } from '../../shared/scoring.ts';
 import { getSeatSuit } from '../lib/suits.ts';
 import { primeNukeAudio } from '../lib/nukeEffects.ts';
 import { useI18n } from '../lib/i18n.tsx';
@@ -44,6 +44,11 @@ export function AddRoundModal({
   const zeroCount = activePlayers.filter((p) => selected[p.id] === 0).length;
   const showWinnerHint = allSelected && zeroCount !== 1;
   const roundNumber = game.rounds.length + 1;
+  const isLastManMode = getScoringMode(game.rules) === 'last_man_losing';
+  const maxSelectedCards = Object.values(selected).reduce(
+    (max, count) => (count > max ? count : max),
+    0,
+  );
 
   function pickCard(playerId: string, cards: number) {
     setSelected((prev) => ({ ...prev, [playerId]: cards }));
@@ -130,8 +135,12 @@ export function AddRoundModal({
               const suit = getSeatSuit(seatIdx);
               const val = selected[player.id];
               const hasValue = typeof val === 'number';
-              const mult = hasValue ? getCardMultiplier(val, game.rules) : 1;
-              const effective = hasValue ? getCellEffective(val, game.rules) : 0;
+              const isSafeInLastMan =
+                hasValue && isLastManMode && val > 0 && maxSelectedCards > 0 && val < maxSelectedCards;
+              const isLastManLoser =
+                hasValue && isLastManMode && val > 0 && maxSelectedCards > 0 && val === maxSelectedCards;
+              const mult = hasValue && !isSafeInLastMan ? getCardMultiplier(val, game.rules) : 1;
+              const effective = hasValue && !isSafeInLastMan ? getCellEffective(val, game.rules) : 0;
 
               return (
                 <div
@@ -185,6 +194,17 @@ export function AddRoundModal({
                         />
                         <span>0</span>
                       </span>
+                    ) : isSafeInLastMan ? (
+                      <span
+                        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums"
+                        style={{
+                          background: 'var(--surface-control)',
+                          color: 'var(--text-muted)',
+                          border: '1px solid var(--border-subtle)',
+                        }}
+                      >
+                        0 ({val} · {t.safeCellTag})
+                      </span>
                     ) : (
                       <span
                         className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${
@@ -205,6 +225,9 @@ export function AddRoundModal({
                         }
                       >
                         {mult > 1 ? `${val} × ${mult} = ${effective}` : `${val}`}
+                        {isLastManLoser && (
+                          <span className="text-[10px] opacity-85">· {t.lastManTag}</span>
+                        )}
                       </span>
                     )}
                   </div>

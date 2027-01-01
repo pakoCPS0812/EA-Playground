@@ -126,6 +126,13 @@ export interface Translations {
   defaultPlayerName: (n: number) => string;
   tableNameLabel: string;
   tableNamePlaceholder: string;
+  scoringModeSection: string;
+  scoringModePlaceWinning: string;
+  scoringModePlaceWinningDesc: string;
+  scoringModeLastMan: string;
+  scoringModeLastManDesc: string;
+  safeCellTag: string;
+  lastManTag: string;
   multiplierSection: string;
   enableMultipliers: string;
   doubleAtLabel: string;
@@ -289,10 +296,11 @@ const ZH: Translations = {
     mahjong: { name: '麻雀', tagline: '玉石綠・硃砂紅' },
   },
   formatRules: (rules) => {
-    if (!rules.enabled) return '唔計炒 (1×)';
+    const modeSuffix = rules.scoringMode === 'last_man_losing' ? ' · 包尾獨輸' : '';
+    if (!rules.enabled) return `唔計炒 (1×)${modeSuffix}`;
     const dbl = `雙炒 ≥${rules.doubleAt}隻 (2×)`;
-    if (rules.tripleAt === null) return dbl;
-    return `${dbl} · 三炒 ≥${rules.tripleAt}隻 (3×)`;
+    if (rules.tripleAt === null) return `${dbl}${modeSuffix}`;
+    return `${dbl} · 三炒 ≥${rules.tripleAt}隻 (3×)${modeSuffix}`;
   },
   rulePresets: [
     {
@@ -387,6 +395,13 @@ const ZH: Translations = {
   defaultPlayerName: (n) => `玩家 ${n}`,
   tableNameLabel: '枱名',
   tableNamePlaceholder: '例如：星期五 鋤大Dee',
+  scoringModeSection: '計分模式',
+  scoringModePlaceWinning: '計全部輸家 (Place Winning)',
+  scoringModePlaceWinningDesc: '有人走晒牌後，其餘所有玩家都會計剩牌分數。',
+  scoringModeLastMan: '包尾獨輸 (Last Man Losing)',
+  scoringModeLastManDesc: '每鋪只計剩最多牌嘅玩家（同分一齊計），其餘免計。',
+  safeCellTag: '免計',
+  lastManTag: '包尾',
   multiplierSection: '雙炒 / 三炒 規則',
   enableMultipliers: '計炒倍數',
   doubleAtLabel: '雙炒 (2×) 幾多隻起',
@@ -550,10 +565,11 @@ const EN: Translations = {
     mahjong: { name: 'Jade', tagline: 'Jade tile & cinnabar' },
   },
   formatRules: (rules) => {
-    if (!rules.enabled) return 'Raw (1×)';
+    const modeSuffix = rules.scoringMode === 'last_man_losing' ? ' · Last Man' : '';
+    if (!rules.enabled) return `Raw (1×)${modeSuffix}`;
     const dbl = `2× ≥${rules.doubleAt}`;
-    if (rules.tripleAt === null) return dbl;
-    return `${dbl} · 3× ≥${rules.tripleAt}`;
+    if (rules.tripleAt === null) return `${dbl}${modeSuffix}`;
+    return `${dbl} · 3× ≥${rules.tripleAt}${modeSuffix}`;
   },
   rulePresets: [
     {
@@ -649,6 +665,13 @@ const EN: Translations = {
   defaultPlayerName: (n) => `Player ${n}`,
   tableNameLabel: 'Table Name',
   tableNamePlaceholder: 'e.g. Friday Big Two',
+  scoringModeSection: 'Scoring Mode',
+  scoringModePlaceWinning: 'Place Winning',
+  scoringModePlaceWinningDesc: 'All other players count their remaining cards.',
+  scoringModeLastMan: 'Last Man Losing',
+  scoringModeLastManDesc: 'Only the player(s) with the most cards count; others score 0.',
+  safeCellTag: 'Safe',
+  lastManTag: 'Most',
   multiplierSection: 'Multiplier Rules',
   enableMultipliers: 'Enable multipliers',
   doubleAtLabel: 'Double (2×) starts at cards ≥',

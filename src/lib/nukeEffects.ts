@@ -1,5 +1,9 @@
 import type { GameState } from '../../shared/types.ts';
-import { getCardMultiplier, getCellEffective } from '../../shared/scoring.ts';
+import {
+  getCardMultiplier,
+  getCellEffective,
+  isPlayerCountedInRound,
+} from '../../shared/scoring.ts';
 
 export interface NukedVictim {
   playerId: string;
@@ -36,6 +40,7 @@ export function extractNukedVictims(
 ): NukedVictim[] {
   const victims: NukedVictim[] = [];
   for (const [playerId, cards] of Object.entries(entries)) {
+    if (!isPlayerCountedInRound(cards, entries, game.rules)) continue;
     const mult = getCardMultiplier(cards, game.rules);
     if (mult === 2 || mult === 3) {
       const player = game.players.find((p) => p.id === playerId);

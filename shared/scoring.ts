@@ -3,13 +3,19 @@ import type {
   PlayerSummary,
   RoundCell,
   RoundEntry,
+  ScoringMode,
 } from './types.js';
 
 export const DEFAULT_RULES: MultiplierRules = {
   enabled: true,
   doubleAt: 10,
   tripleAt: 13,
+  scoringMode: 'place_winning',
 };
+
+export function getScoringMode(rules?: MultiplierRules): ScoringMode {
+  return rules?.scoringMode === 'last_man_losing' ? 'last_man_losing' : 'place_winning';
+}
 
 export const RULE_PRESETS: Array<{ label: string; sublabel: string; rules: MultiplierRules }> = [
   {
@@ -30,15 +36,23 @@ export const RULE_PRESETS: Array<{ label: string; sublabel: string; rules: Multi
 ];
 
 export function formatRulesLabel(rules: MultiplierRules): string {
-  if (!rules.enabled) return '無炒 (1×)';
+  const modeSuffix = getScoringMode(rules) === 'last_man_losing' ? ' · 包尾獨輸' : '';
+  if (!rules.enabled) return `無炒 (1×)${modeSuffix}`;
   const dbl = `雙炒 ≥${rules.doubleAt} (2×)`;
-  if (rules.tripleAt === null) return dbl;
-  return `${dbl} · 三炒 ≥${rules.tripleAt} (3×)`;
+  if (rules.tripleAt === null) return `${dbl}${modeSuffix}`;
+  return `${dbl} · 三炒 ≥${rules.tripleAt} (3×)${modeSuffix}`;
 }
 
 export function validateRules(rules: MultiplierRules): string | null {
   if (!rules || typeof rules.enabled !== 'boolean') {
     return 'Multiplier rules are invalid.';
+  }
+  if (
+    rules.scoringMode !== undefined &&
+    rules.scoringMode !== 'place_winning' &&
+    rules.scoringMode !== 'last_man_losing'
+  ) {
+    return 'Scoring mode must be either place_winning or last_man_losing.';
   }
   if (!rules.enabled) {
     return null;
@@ -81,6 +95,84 @@ export function isCellPartiallySettled(cell: RoundCell, rules: MultiplierRules):
   return cell.settledPoints > 0 && cell.settledPoints < effective;
 }
 
+export function getRoundMaxCards(entries: Record<string, RoundCell | number>): number {
+  let max = 0;
+  for (const val of Object.values(entries)) {
+    const cards = typeof val === 'number' ? val : val?.cards ?? 0;
+    if (cards > max) max = cards;
+  }
+  return max;
+}
+
+export function isPlayerCountedInRound(
+  cards: number,
+  entries: Record<string, RoundCell | number>,
+  rules: MultiplierRules,
+): boolean {
+  if (cards <= 0) return false;
+  if (getScoringMode(rules) === 'last_man_losing') {
+    const maxCards = getRoundMaxCards(entries);
+    return maxCards > 0 && cards === maxCards;
+  }
+  return true;
+}
+
+export function getRoundCellEffective(
+  round: Pick<RoundEntry, 'entries'>,
+  playerId: string,
+  rules: MultiplierRules,
+): number {
+  const cell = round.entries[playerId];
+  if (!cell) return 0;
+  if (!isPlayerCountedInRound(cell.cards, round.entries, rules)) return 0;
+  return getCellEffective(cell.cards, rules);
+}
+
+export function getRoundCellMultiplier(
+  round: Pick<RoundEntry, 'entries'>,
+  playerId: string,
+  rules: MultiplierRules,
+): 1 | 2 | 3 {
+  const cell = round.entries[playerId];
+  if (!cell) return 1;
+  if (!isPlayerCountedInRound(cell.cards, round.entries, rules)) return 1;
+  return getCardMultiplier(cell.cards, rules);
+}
+
+export function getRoundCellRemaining(
+  round: Pick<RoundEntry, 'entries'>,
+  playerId: string,
+  rules: MultiplierRules,
+): number {
+  const cell = round.entries[playerId];
+  if (!cell) return 0;
+  const effective = getRoundCellEffective(round, playerId, rules);
+  const clampedSettled = Math.min(Math.max(0, cell.settledPoints), effective);
+  return Math.max(0, effective - clampedSettled);
+}
+
+export function isRoundCellFullySettled(
+  round: Pick<RoundEntry, 'entries'>,
+  playerId: string,
+  rules: MultiplierRules,
+): boolean {
+  const cell = round.entries[playerId];
+  if (!cell) return false;
+  const effective = getRoundCellEffective(round, playerId, rules);
+  return effective > 0 && cell.settledPoints >= effective;
+}
+
+export function isRoundCellPartiallySettled(
+  round: Pick<RoundEntry, 'entries'>,
+  playerId: string,
+  rules: MultiplierRules,
+): boolean {
+  const cell = round.entries[playerId];
+  if (!cell) return false;
+  const effective = getRoundCellEffective(round, playerId, rules);
+  return cell.settledPoints > 0 && cell.settledPoints < effective;
+}
+
 export function validateRoundEntries(
   entries: unknown,
   expectedPlayerIds: readonly string[],
@@ -112,7 +204,7 @@ export function clampRoundsSettlement(rounds: RoundEntry[], rules: MultiplierRul
   return rounds.map((round) => {
     const nextEntries: Record<string, RoundCell> = {};
     for (const [playerId, cell] of Object.entries(round.entries)) {
-      const effective = getCellEffective(cell.cards, rules);
+      const effective = getRoundCellEffective(round, playerId, rules);
       nextEntries[playerId] = {
         cards: cell.cards,
         settledPoints: Math.min(Math.max(0, cell.settledPoints), effective),
@@ -144,7 +236,7 @@ export function computePlayerSummary(
       wins += 1;
     }
 
-    const effective = getCellEffective(cell.cards, rules);
+    const effective = getRoundCellEffective(round, playerId, rules);
     const settled = Math.min(Math.max(0, cell.settledPoints), effective);
     grossTotal += effective;
     settledTotal += settled;
@@ -177,7 +269,7 @@ export function applyAmountSettlement(
     const cell = round.entries[playerId];
     if (!cell) return round;
 
-    const effective = getCellEffective(cell.cards, rules);
+    const effective = getRoundCellEffective(round, playerId, rules);
     const currentSettled = Math.min(Math.max(0, cell.settledPoints), effective);
     const cellRemaining = Math.max(0, effective - currentSettled);
     if (cellRemaining <= 0) return round;

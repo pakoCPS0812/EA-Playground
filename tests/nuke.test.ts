@@ -99,4 +99,24 @@ describe('nukeEffects', () => {
     setSfxMuted(false);
     expect(getSfxMuted()).toBe(false);
   });
+
+  it('ignores non-max safe players in last_man_losing mode and nukes tied max holders', () => {
+    const game = makeGame({
+      enabled: true,
+      doubleAt: 10,
+      tripleAt: 13,
+      scoringMode: 'last_man_losing',
+    });
+
+    // p2 (10) is safe because p3 has 12
+    expect(extractNukedVictims(game, { p1: 0, p2: 10, p3: 12, p4: 5 })).toEqual([
+      { playerId: 'p3', playerName: 'Cara', cards: 12, multiplier: 2, effectivePoints: 24 },
+    ]);
+
+    // p2 (10) and p3 (10) are tied for max cards -> both nuked
+    expect(extractNukedVictims(game, { p1: 0, p2: 10, p3: 10, p4: 5 })).toEqual([
+      { playerId: 'p2', playerName: 'Bob', cards: 10, multiplier: 2, effectivePoints: 20 },
+      { playerId: 'p3', playerName: 'Cara', cards: 10, multiplier: 2, effectivePoints: 20 },
+    ]);
+  });
 });

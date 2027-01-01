@@ -12,7 +12,8 @@ import {
   DEFAULT_RULES,
   applyAmountSettlement,
   clampRoundsSettlement,
-  getCellEffective,
+  getRoundCellEffective,
+  getScoringMode,
   validateRoundEntries,
   validateRules,
 } from '../../shared/scoring.ts';
@@ -140,6 +141,7 @@ export function createLocalGame(input: CreateGameInput): GameState {
       enabled: Boolean(rules.enabled),
       doubleAt: rules.doubleAt,
       tripleAt: rules.tripleAt,
+      scoringMode: getScoringMode(rules),
     },
     rounds: [],
     createdAt: now,
@@ -223,6 +225,7 @@ export function updateLocalGame(id: string, patch: UpdateGameInput): GameState {
       enabled: Boolean(patch.rules.enabled),
       doubleAt: patch.rules.doubleAt,
       tripleAt: patch.rules.tripleAt,
+      scoringMode: getScoringMode(patch.rules),
     };
     next.rounds = clampRoundsSettlement(next.rounds, next.rules);
   }
@@ -291,11 +294,18 @@ export function updateLocalRound(
   }
 
   const now = new Date().toISOString();
+  const draftEntries: Record<string, RoundCell> = {};
+  for (const playerId of expectedIds) {
+    draftEntries[playerId] = {
+      cards: entries[playerId],
+      settledPoints: existing.entries[playerId]?.settledPoints ?? 0,
+    };
+  }
   const nextEntries: Record<string, RoundCell> = {};
   for (const playerId of expectedIds) {
-    const cards = entries[playerId];
-    const effective = getCellEffective(cards, game.rules);
-    const prevSettled = existing.entries[playerId]?.settledPoints ?? 0;
+    const cards = draftEntries[playerId].cards;
+    const effective = getRoundCellEffective({ entries: draftEntries }, playerId, game.rules);
+    const prevSettled = draftEntries[playerId].settledPoints;
     nextEntries[playerId] = {
       cards,
       settledPoints: Math.min(Math.max(0, prevSettled), effective),
@@ -383,7 +393,7 @@ export function settleLocalGame(
     const nextRounds = game.rounds.map((round) => {
       const cell = round.entries[payload.playerId];
       if (!cell) return round;
-      const effective = getCellEffective(cell.cards, game.rules);
+      const effective = getRoundCellEffective(round, payload.playerId, game.rules);
       const prevSettled = Math.min(Math.max(0, cell.settledPoints), effective);
       const delta = Math.max(0, effective - prevSettled);
       if (delta <= 0) return round;
@@ -429,7 +439,7 @@ export function settleLocalGame(
       for (const { playerId, settled } of updates) {
         const cell = nextEntries[playerId];
         if (!cell) continue;
-        const effective = getCellEffective(cell.cards, game.rules);
+        const effective = getRoundCellEffective(round, playerId, game.rules);
         const prev = Math.min(Math.max(0, cell.settledPoints), effective);
         const target = settled ? effective : 0;
         if (target !== prev) {

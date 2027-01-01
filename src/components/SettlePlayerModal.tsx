@@ -2,11 +2,11 @@ import { Check, HandCoins, Pencil, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { MultiplierRules, Player, PlayerSummary, RoundEntry } from '../../shared/types.ts';
 import {
-  getCardMultiplier,
-  getCellEffective,
-  getCellRemaining,
-  isCellFullySettled,
-  isCellPartiallySettled,
+  getRoundCellEffective,
+  getRoundCellMultiplier,
+  getRoundCellRemaining,
+  isRoundCellFullySettled,
+  isRoundCellPartiallySettled,
 } from '../../shared/scoring.ts';
 import type { SeatSuit } from '../lib/suits.ts';
 import { useI18n } from '../lib/i18n.tsx';
@@ -47,7 +47,7 @@ export function SettlePlayerModal({
   const maxUnpaid = summary.unpaidTotal;
   const nonZeroRounds = rounds.filter((r) => {
     const cell = r.entries[player.id];
-    return Boolean(cell && cell.cards > 0);
+    return Boolean(cell && getRoundCellEffective(r, player.id, rules) > 0);
   });
 
   useEffect(() => {
@@ -305,11 +305,11 @@ export function SettlePlayerModal({
               <div className="space-y-1 max-h-48 overflow-y-auto pr-1">
                 {nonZeroRounds.map((round) => {
                   const cell = round.entries[player.id];
-                  const effective = getCellEffective(cell.cards, rules);
-                  const remaining = getCellRemaining(cell, rules);
-                  const mult = getCardMultiplier(cell.cards, rules);
-                  const settled = isCellFullySettled(cell, rules);
-                  const partial = isCellPartiallySettled(cell, rules);
+                  const effective = getRoundCellEffective(round, player.id, rules);
+                  const remaining = getRoundCellRemaining(round, player.id, rules);
+                  const mult = getRoundCellMultiplier(round, player.id, rules);
+                  const settled = isRoundCellFullySettled(round, player.id, rules);
+                  const partial = isRoundCellPartiallySettled(round, player.id, rules);
 
                   return (
                     <div

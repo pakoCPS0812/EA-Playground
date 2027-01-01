@@ -1,6 +1,7 @@
 export type StorageBackend = 'upstash' | 'memory';
 export type GameAccessRole = 'host' | 'viewer';
 export type GameStatus = 'active' | 'ended';
+export type ScoringMode = 'place_winning' | 'last_man_losing';
 
 export interface AuthUser {
   id: string;
@@ -25,6 +26,8 @@ export interface MultiplierRules {
   doubleAt: number;
   /** Minimum remaining cards to trigger 三炒 (3x). Must be (doubleAt + 1)..13, or null to disable 3x. */
   tripleAt: number | null;
+  /** Scoring mode: 'place_winning' (all non-winners count) or 'last_man_losing' (only max card holder(s) count). */
+  scoringMode?: ScoringMode;
 }
 
 export interface RoundCell {

@@ -14,11 +14,11 @@ import {
 import { useEffect, useState } from 'react';
 import type { GameState, PlayerSummary, RoundEntry } from '../../shared/types.ts';
 import {
-  getCardMultiplier,
-  getCellEffective,
-  getCellRemaining,
-  isCellFullySettled,
-  isCellPartiallySettled,
+  getRoundCellEffective,
+  getRoundCellMultiplier,
+  getRoundCellRemaining,
+  isRoundCellFullySettled,
+  isRoundCellPartiallySettled,
 } from '../../shared/scoring.ts';
 import { getSeatSuit } from '../lib/suits.ts';
 import { useI18n } from '../lib/i18n.tsx';
@@ -377,11 +377,12 @@ export function ScoreboardTable({
                         );
                       }
 
-                      const mult = getCardMultiplier(cell.cards, game.rules);
-                      const effective = getCellEffective(cell.cards, game.rules);
-                      const remaining = getCellRemaining(cell, game.rules);
-                      const fullySettled = isCellFullySettled(cell, game.rules);
-                      const partiallySettled = isCellPartiallySettled(cell, game.rules);
+                      const mult = getRoundCellMultiplier(round, player.id, game.rules);
+                      const effective = getRoundCellEffective(round, player.id, game.rules);
+                      const remaining = getRoundCellRemaining(round, player.id, game.rules);
+                      const fullySettled = isRoundCellFullySettled(round, player.id, game.rules);
+                      const partiallySettled = isRoundCellPartiallySettled(round, player.id, game.rules);
+                      const isSafeZero = cell.cards > 0 && effective === 0;
                       const nukeHit =
                         recentNuke?.roundId === round.id
                           ? recentNuke.playerMultipliers[player.id]
@@ -400,6 +401,21 @@ export function ScoreboardTable({
                               />
                               <span>0</span>
                             </span>
+                          ) : isSafeZero ? (
+                            <div className="inline-flex flex-col items-center justify-center px-0.5 sm:px-1.5 py-0.5 opacity-60">
+                              <span
+                                className="text-sm sm:text-base font-semibold leading-tight"
+                                style={{ color: 'var(--text-muted)' }}
+                              >
+                                0
+                              </span>
+                              <span
+                                className="text-[8px] sm:text-[9px] leading-tight mt-0.5"
+                                style={{ color: 'var(--text-muted)' }}
+                              >
+                                {cell.cards}·{t.safeCellTag}
+                              </span>
+                            </div>
                           ) : (
                             <div
                               className={`inline-flex flex-col items-center justify-center sm:min-w-[56px] px-0.5 sm:px-1.5 py-0.5 ${

@@ -18,7 +18,8 @@ import {
   DEFAULT_RULES,
   applyAmountSettlement,
   clampRoundsSettlement,
-  getCellEffective,
+  getRoundCellEffective,
+  getScoringMode,
   validateRoundEntries,
   validateRules,
 } from '../../shared/scoring.js';
@@ -292,6 +293,7 @@ function buildInitialGame(input: CreateGameInput, hostUser: AuthUser): GameState
       enabled: rules.enabled,
       doubleAt: rules.doubleAt,
       tripleAt: rules.tripleAt,
+      scoringMode: getScoringMode(rules),
     },
     rounds: [],
     createdAt: now,
@@ -375,6 +377,7 @@ function applyGamePatch(raw: GameState, patch: UpdateGameInput): GameState {
       enabled: patch.rules.enabled,
       doubleAt: patch.rules.doubleAt,
       tripleAt: patch.rules.tripleAt,
+      scoringMode: getScoringMode(patch.rules),
     };
     next.rounds = clampRoundsSettlement(next.rounds, next.rules);
   }
@@ -422,11 +425,18 @@ function applyUpdateRound(
   const err = validateRoundEntries(entries, originalPlayerIds);
   if (err) throw new StoreError(err, 400);
 
+  const draftEntries: Record<string, RoundCell> = {};
+  for (const playerId of originalPlayerIds) {
+    draftEntries[playerId] = {
+      cards: entries[playerId],
+      settledPoints: existingRound.entries[playerId].settledPoints,
+    };
+  }
   const nextEntries: Record<string, RoundCell> = {};
   for (const playerId of originalPlayerIds) {
-    const newCards = entries[playerId];
-    const oldSettled = existingRound.entries[playerId].settledPoints;
-    const newEffective = getCellEffective(newCards, game.rules);
+    const newCards = draftEntries[playerId].cards;
+    const oldSettled = draftEntries[playerId].settledPoints;
+    const newEffective = getRoundCellEffective({ entries: draftEntries }, playerId, game.rules);
     nextEntries[playerId] = {
       cards: newCards,
       settledPoints: Math.min(Math.max(0, oldSettled), newEffective),
@@ -498,7 +508,7 @@ function applySettle(raw: GameState, req: SettleRequest): SettleResult {
         if (!changeMap.has(key)) continue;
 
         const targetSettled = changeMap.get(key)!;
-        const effective = getCellEffective(cell.cards, game.rules);
+        const effective = getRoundCellEffective(round, playerId, game.rules);
         const newSettled = targetSettled ? effective : 0;
 
         if (newSettled !== cell.settledPoints) {
@@ -548,7 +558,7 @@ function applySettle(raw: GameState, req: SettleRequest): SettleResult {
     const nextRounds = game.rounds.map((round) => {
       const cell = round.entries[req.playerId];
       if (!cell) return round;
-      const effective = getCellEffective(cell.cards, game.rules);
+      const effective = getRoundCellEffective(round, req.playerId, game.rules);
       const diff = effective - cell.settledPoints;
       if (diff <= 0) return round;
 

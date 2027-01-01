@@ -159,4 +159,26 @@ describe('localGames', () => {
     expect(getLocalGame(game.id)).toBeNull();
     expect(listLocalGames()).toHaveLength(0);
   });
+
+  it('re-clamps settlement when editing a round shifts the max loser in last_man_losing mode', () => {
+    const game = createLocalGame({
+      title: 'Last Man Local',
+      playerNames: ['A', 'B', 'C', 'D'],
+      rules: { enabled: true, doubleAt: 10, tripleAt: 13, scoringMode: 'last_man_losing' },
+    });
+    expect(game.rules.scoringMode).toBe('last_man_losing');
+
+    const withRound = addLocalRound(game.id, { p1: 0, p2: 10, p3: 5, p4: 2 });
+    const roundId = withRound.rounds[0].id;
+
+    // p2 is the sole max loser (10 * 2 = 20)
+    const settled = settleLocalGame(game.id, { mode: 'player_all', playerId: 'p2' });
+    expect(settled.meta.settledNow).toBe(20);
+
+    // Edit round so p3 now has 12 cards (max loser shifts from p2 to p3)
+    const edited = updateLocalRound(game.id, roundId, { p1: 0, p2: 10, p3: 12, p4: 2 });
+    expect(edited.rounds[0].entries.p2.settledPoints).toBe(0);
+    expect(computePlayerSummary('p2', edited.rounds, edited.rules).unpaidTotal).toBe(0);
+    expect(computePlayerSummary('p3', edited.rounds, edited.rules).unpaidTotal).toBe(24);
+  });
 });
