@@ -28,7 +28,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
   },
   {
     slug: 'texas-holdem',
-    available: false,
+    available: true,
     iconType: 'card',
     cardRank: 'A',
     cardSuit: '♥',

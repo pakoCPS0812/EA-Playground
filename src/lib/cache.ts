@@ -1,5 +1,5 @@
 const STORAGE_PREFIX = 'ea:swr:';
-const USER_KEY_PREFIXES = ['games:', 'mahjong:', 'friends:', 'game:'];
+const USER_KEY_PREFIXES = ['games:', 'mahjong:', 'texas:', 'friends:', 'game:'];
 
 interface CacheEntry<T = unknown> {
   value: T;

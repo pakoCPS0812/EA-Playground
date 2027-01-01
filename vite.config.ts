@@ -19,6 +19,7 @@ const API_ROUTES: ApiRouteMatch[] = [
   { pattern: /^\/api\/games\/[^/]+\/settle$/, modulePath: '/api/games/[id]/settle.ts' },
   { pattern: /^\/api\/games\/[^/]+\/save$/, modulePath: '/api/games/[id]/save.ts' },
   { pattern: /^\/api\/mahjong$/, modulePath: '/api/mahjong/index.ts' },
+  { pattern: /^\/api\/texas$/, modulePath: '/api/texas/index.ts' },
 ];
 
 async function readRequestBody(req: IncomingMessage): Promise<Buffer> {

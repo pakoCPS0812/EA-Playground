@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_MAHJONG_RULES, type MahjongGameSummary } from '../shared/mahjong.ts';
+import { DEFAULT_TEXAS_RULES, type TexasGameSummary } from '../shared/texas.ts';
 import type { GameSummary } from '../shared/types.ts';
 import {
   buildUnifiedRecords,
@@ -42,6 +43,25 @@ function makeMahjong(overrides: Partial<MahjongGameSummary> & { id: string }): M
     rules: DEFAULT_MAHJONG_RULES,
     prevailingWind: 'east',
     updatedAt: '2026-12-02T12:00:00Z',
+    ...overrides,
+  };
+}
+
+function makeTexas(overrides: Partial<TexasGameSummary> & { id: string }): TexasGameSummary {
+  return {
+    title: 'Texas Table',
+    hostUserId: 'u1',
+    hostName: 'Alice',
+    role: 'host',
+    status: 'active',
+    startedAt: '2026-12-07T10:00:00Z',
+    endedAt: null,
+    playerNames: ['Alice', 'Bob', 'Carol'],
+    totalPlayers: 3,
+    buyInCount: 5,
+    totalPotCash: 500,
+    rules: DEFAULT_TEXAS_RULES,
+    updatedAt: '2026-12-07T12:00:00Z',
     ...overrides,
   };
 }
@@ -115,20 +135,54 @@ describe('records helpers', () => {
         updatedAt: '2026-12-06T01:00:00Z',
       }),
     ],
+    hostedTexas: [
+      makeTexas({
+        id: 'tx1',
+        title: 'Saturday Holdem',
+        buyInCount: 20,
+        totalPotCash: 2000,
+        updatedAt: '2026-12-07T20:00:00Z',
+      }),
+    ],
+    savedTexas: [
+      makeTexas({
+        id: 'tx2',
+        title: 'Boss Poker',
+        hostUserId: 'u4',
+        hostName: 'Victor',
+        role: 'viewer',
+        status: 'ended',
+        endedAt: '2026-12-08T01:00:00Z',
+        buyInCount: 9,
+        totalPotCash: 900,
+        updatedAt: '2026-12-08T01:00:00Z',
+      }),
+    ],
+    localTexas: [
+      makeTexas({
+        id: 'local_tx1',
+        title: 'Quick Cash Game',
+        hostUserId: 'local',
+        hostName: 'Local',
+        buyInCount: 4,
+        totalPotCash: 400,
+        updatedAt: '2026-12-09T01:00:00Z',
+      }),
+    ],
   });
 
   it('aggregates records newest-first and computes accurate stats', () => {
-    expect(sampleRecords).toHaveLength(6);
-    expect(sampleRecords[0].key).toBe('local:mahjong:local_mj1');
+    expect(sampleRecords).toHaveLength(9);
+    expect(sampleRecords[0].key).toBe('local:texas-holdem:local_tx1');
     expect(sampleRecords[sampleRecords.length - 1].key).toBe('hosted:big-two:bt1');
 
     expect(computeRecordStats(sampleRecords)).toEqual({
-      total: 6,
-      hosted: 2,
-      saved: 2,
-      local: 2,
-      live: 3,
-      ended: 3,
+      total: 9,
+      hosted: 3,
+      saved: 3,
+      local: 3,
+      live: 5,
+      ended: 4,
     });
   });
 
@@ -141,7 +195,17 @@ describe('records helpers', () => {
         query: '',
         sort: 'newest',
       }).map((r) => r.item.id),
-    ).toEqual(['mj1', 'bt1']);
+    ).toEqual(['tx1', 'mj1', 'bt1']);
+
+    expect(
+      filterAndSortRecords(sampleRecords, {
+        scope: 'all',
+        game: 'texas-holdem',
+        status: 'all',
+        query: '',
+        sort: 'newest',
+      }).map((r) => r.item.id),
+    ).toEqual(['local_tx1', 'tx2', 'tx1']);
 
     expect(
       filterAndSortRecords(sampleRecords, {
@@ -197,7 +261,7 @@ describe('records helpers', () => {
       })[0].item.id,
     ).toBe('bt1');
 
-    // Sort most_rounds (uses handCount for Mahjong, roundCount for Big Two)
+    // Sort most_rounds (uses buyInCount for Texas, handCount for Mahjong, roundCount for Big Two)
     expect(
       filterAndSortRecords(sampleRecords, {
         scope: 'all',
@@ -206,7 +270,7 @@ describe('records helpers', () => {
         query: '',
         sort: 'most_rounds',
       }).map((r) => r.item.id),
-    ).toEqual(['mj1', 'bt1', 'local_mj1', 'mj2', 'bt2', 'local_bt1']);
+    ).toEqual(['tx1', 'mj1', 'bt1', 'local_mj1', 'tx2', 'mj2', 'local_tx1', 'bt2', 'local_bt1']);
   });
 
   it('dispatches batch removals correctly and reports partial failures cleanly', async () => {
@@ -217,6 +281,9 @@ describe('records helpers', () => {
       deleteMahjongCloud: vi.fn().mockResolvedValue({ ok: true }),
       unsaveMahjongCloud: vi.fn().mockResolvedValue({ ok: true }),
       deleteMahjongLocal: vi.fn().mockReturnValue(true),
+      deleteTexasCloud: vi.fn().mockResolvedValue({ ok: true }),
+      unsaveTexasCloud: vi.fn().mockResolvedValue({ ok: true }),
+      deleteTexasLocal: vi.fn().mockReturnValue(true),
     };
 
     const result = await deleteRecordsBatch(sampleRecords, executors);
@@ -227,8 +294,11 @@ describe('records helpers', () => {
     expect(executors.deleteMahjongCloud).toHaveBeenCalledWith('mj1');
     expect(executors.unsaveMahjongCloud).toHaveBeenCalledWith('mj2');
     expect(executors.deleteMahjongLocal).toHaveBeenCalledWith('local_mj1');
+    expect(executors.deleteTexasCloud).toHaveBeenCalledWith('tx1');
+    expect(executors.unsaveTexasCloud).toHaveBeenCalledWith('tx2');
+    expect(executors.deleteTexasLocal).toHaveBeenCalledWith('local_tx1');
 
-    expect(result.succeededKeys).toHaveLength(5);
+    expect(result.succeededKeys).toHaveLength(8);
     expect(result.succeededKeys).not.toContain('hosted:big-two:bt1');
     expect(result.failed).toHaveLength(1);
     expect(result.failed[0].record.key).toBe('hosted:big-two:bt1');

@@ -6,19 +6,22 @@ import {
   loadBigTwoPage,
   loadMahjongPage,
   loadRecordsPage,
+  loadTexasPage,
   preloadRoute,
 } from './lib/preload.ts';
 import { applyTheme, getInitialTheme, type ThemeId } from './lib/themes.ts';
 
 const BigTwoPage = lazy(() => loadBigTwoPage().then((m) => ({ default: m.BigTwoPage })));
 const MahjongPage = lazy(() => loadMahjongPage().then((m) => ({ default: m.MahjongPage })));
+const TexasPage = lazy(() => loadTexasPage().then((m) => ({ default: m.TexasPage })));
 const RecordsPage = lazy(() => loadRecordsPage().then((m) => ({ default: m.RecordsPage })));
 
 type RouteState =
   | { page: 'hub' }
   | { page: 'records' }
   | { page: 'big-two'; gameId: string | null; inviteToken: string | null }
-  | { page: 'mahjong'; gameId: string | null; inviteToken: string | null };
+  | { page: 'mahjong'; gameId: string | null; inviteToken: string | null }
+  | { page: 'texas-holdem'; gameId: string | null; inviteToken: string | null };
 
 function parseRoute(): RouteState {
   try {
@@ -31,6 +34,9 @@ function parseRoute(): RouteState {
     }
     if (pathname.startsWith('/mahjong')) {
       return { page: 'mahjong', gameId, inviteToken };
+    }
+    if (pathname.startsWith('/texas')) {
+      return { page: 'texas-holdem', gameId, inviteToken };
     }
     if (pathname.startsWith('/big-two') || gameId) {
       return { page: 'big-two', gameId, inviteToken };
@@ -61,6 +67,7 @@ export function App() {
     const preloadAll = () => {
       preloadRoute('big-two');
       preloadRoute('mahjong');
+      preloadRoute('texas-holdem');
       preloadRoute('records');
     };
     const win = window as typeof window & {
@@ -76,9 +83,10 @@ export function App() {
   }, []);
 
   const openGame = useCallback((slug: GameSlug, gameId?: string) => {
-    if (slug !== 'big-two' && slug !== 'mahjong') return;
+    if (slug !== 'big-two' && slug !== 'mahjong' && slug !== 'texas-holdem') return;
     preloadRoute(slug);
-    const base = slug === 'mahjong' ? '/mahjong' : '/big-two';
+    const base =
+      slug === 'mahjong' ? '/mahjong' : slug === 'texas-holdem' ? '/texas' : '/big-two';
     const nextUrl = gameId ? `${base}?game=${encodeURIComponent(gameId)}` : base;
     try {
       window.history.pushState({}, '', nextUrl);
@@ -147,6 +155,18 @@ export function App() {
     ) : route.page === 'mahjong' ? (
       <Suspense fallback={tableFallback}>
         <MahjongPage
+          theme={theme}
+          initialGameId={route.gameId}
+          initialInviteToken={route.inviteToken}
+          onChangeTheme={setTheme}
+          onBackToHub={backToHub}
+          onOpenRecords={openRecords}
+          onOpenBigTwoGame={(id) => openGame('big-two', id)}
+        />
+      </Suspense>
+    ) : route.page === 'texas-holdem' ? (
+      <Suspense fallback={tableFallback}>
+        <TexasPage
           theme={theme}
           initialGameId={route.gameId}
           initialInviteToken={route.inviteToken}

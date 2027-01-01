@@ -1,15 +1,17 @@
 import type { MahjongGameSummary } from '../../shared/mahjong.ts';
+import type { TexasGameSummary } from '../../shared/texas.ts';
 import type { GameSummary } from '../../shared/types.ts';
 
 export type RecordScope = 'hosted' | 'saved' | 'local';
 export type RecordScopeFilter = 'all' | RecordScope;
-export type RecordGameFilter = 'all' | 'big-two' | 'mahjong';
+export type RecordGameFilter = 'all' | 'big-two' | 'mahjong' | 'texas-holdem';
 export type RecordStatusFilter = 'all' | 'active' | 'ended';
 export type RecordSort = 'newest' | 'oldest' | 'most_rounds';
 
 export type UnifiedRecord =
   | { key: string; slug: 'big-two'; scope: RecordScope; item: GameSummary }
-  | { key: string; slug: 'mahjong'; scope: RecordScope; item: MahjongGameSummary };
+  | { key: string; slug: 'mahjong'; scope: RecordScope; item: MahjongGameSummary }
+  | { key: string; slug: 'texas-holdem'; scope: RecordScope; item: TexasGameSummary };
 
 export interface RecordFilters {
   scope: RecordScopeFilter;
@@ -35,6 +37,9 @@ export interface RecordRemovalExecutors {
   deleteMahjongCloud: (id: string) => Promise<unknown>;
   unsaveMahjongCloud: (id: string) => Promise<unknown>;
   deleteMahjongLocal: (id: string) => boolean | void;
+  deleteTexasCloud?: (id: string) => Promise<unknown>;
+  unsaveTexasCloud?: (id: string) => Promise<unknown>;
+  deleteTexasLocal?: (id: string) => boolean | void;
 }
 
 export interface BuildRecordsInput {
@@ -44,6 +49,9 @@ export interface BuildRecordsInput {
   hostedMahjong: readonly MahjongGameSummary[];
   savedMahjong: readonly MahjongGameSummary[];
   localMahjong: readonly MahjongGameSummary[];
+  hostedTexas?: readonly TexasGameSummary[];
+  savedTexas?: readonly TexasGameSummary[];
+  localTexas?: readonly TexasGameSummary[];
 }
 
 export function buildUnifiedRecords(input: BuildRecordsInput): UnifiedRecord[] {
@@ -96,6 +104,30 @@ export function buildUnifiedRecords(input: BuildRecordsInput): UnifiedRecord[] {
         item,
       }),
     ),
+    ...(input.hostedTexas ?? []).map(
+      (item): UnifiedRecord => ({
+        key: `hosted:texas-holdem:${item.id}`,
+        slug: 'texas-holdem',
+        scope: 'hosted',
+        item,
+      }),
+    ),
+    ...(input.savedTexas ?? []).map(
+      (item): UnifiedRecord => ({
+        key: `saved:texas-holdem:${item.id}`,
+        slug: 'texas-holdem',
+        scope: 'saved',
+        item,
+      }),
+    ),
+    ...(input.localTexas ?? []).map(
+      (item): UnifiedRecord => ({
+        key: `local:texas-holdem:${item.id}`,
+        slug: 'texas-holdem',
+        scope: 'local',
+        item,
+      }),
+    ),
   ];
 
   return records.sort((a, b) => (b.item.updatedAt ?? '').localeCompare(a.item.updatedAt ?? ''));
@@ -124,7 +156,9 @@ export function computeRecordStats(records: readonly UnifiedRecord[]): RecordSta
 }
 
 export function getRecordActivityCount(record: UnifiedRecord): number {
-  return record.slug === 'big-two' ? record.item.roundCount : record.item.handCount;
+  if (record.slug === 'big-two') return record.item.roundCount;
+  if (record.slug === 'mahjong') return record.item.handCount;
+  return record.item.buyInCount;
 }
 
 export function filterAndSortRecords(
@@ -180,17 +214,23 @@ export async function deleteRecordsBatch(
       if (record.scope === 'local') {
         if (record.slug === 'mahjong') {
           executors.deleteMahjongLocal(record.item.id);
+        } else if (record.slug === 'texas-holdem') {
+          executors.deleteTexasLocal?.(record.item.id);
         } else {
           executors.deleteBigTwoLocal(record.item.id);
         }
       } else if (record.scope === 'saved') {
         if (record.slug === 'mahjong') {
           await executors.unsaveMahjongCloud(record.item.id);
+        } else if (record.slug === 'texas-holdem') {
+          await executors.unsaveTexasCloud?.(record.item.id);
         } else {
           await executors.unsaveBigTwoCloud(record.item.id);
         }
       } else if (record.slug === 'mahjong') {
         await executors.deleteMahjongCloud(record.item.id);
+      } else if (record.slug === 'texas-holdem') {
+        await executors.deleteTexasCloud?.(record.item.id);
       } else {
         await executors.deleteBigTwoCloud(record.item.id);
       }

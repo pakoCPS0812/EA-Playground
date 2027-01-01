@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { MahjongGameSummary, MahjongListResponse } from '../../shared/mahjong.ts';
+import type { TexasGameSummary, TexasListResponse } from '../../shared/texas.ts';
 import type {
   FriendsListResponse,
   GamesListResponse,
@@ -38,6 +39,7 @@ import type { GameSlug } from '../lib/gamesCatalog.ts';
 import { useI18n } from '../lib/i18n.tsx';
 import { deleteLocalGame, listLocalGames } from '../lib/localGames.ts';
 import { deleteLocalMahjongGame, listLocalMahjongGames } from '../lib/localMahjong.ts';
+import { deleteLocalTexasGame, listLocalTexasGames } from '../lib/localTexas.ts';
 import { preloadRoute } from '../lib/preload.ts';
 import {
   buildUnifiedRecords,
@@ -67,6 +69,9 @@ const REMOVAL_EXECUTORS = {
   deleteMahjongCloud: (id: string) => api.mahjongDelete(id),
   unsaveMahjongCloud: (id: string) => api.mahjongPatch(id, { action: 'unsave' }),
   deleteMahjongLocal: (id: string) => deleteLocalMahjongGame(id),
+  deleteTexasCloud: (id: string) => api.texasDelete(id),
+  unsaveTexasCloud: (id: string) => api.texasPatch(id, { action: 'unsave' }),
+  deleteTexasLocal: (id: string) => deleteLocalTexasGame(id),
 };
 
 export function RecordsPage({
@@ -80,10 +85,15 @@ export function RecordsPage({
 
   const initialBt = user ? getCached<GamesListResponse>('games:list') : null;
   const initialMj = user ? getCached<MahjongListResponse>('mahjong:list') : null;
+  const initialTx = user ? getCached<TexasListResponse>('texas:list') : null;
   const initialFriends = user ? getCached<FriendsListResponse>('friends:list') : null;
 
   const [backend, setBackend] = useState<StorageBackend>(
-    () => initialBt?.storageBackend ?? initialMj?.storageBackend ?? 'memory',
+    () =>
+      initialBt?.storageBackend ??
+      initialMj?.storageBackend ??
+      initialTx?.storageBackend ??
+      'memory',
   );
   const [hostedBigTwo, setHostedBigTwo] = useState<GameSummary[]>(() => initialBt?.hosted ?? []);
   const [savedBigTwo, setSavedBigTwo] = useState<GameSummary[]>(() => initialBt?.saved ?? []);
@@ -97,11 +107,16 @@ export function RecordsPage({
   const [localMahjong, setLocalMahjong] = useState<MahjongGameSummary[]>(() =>
     listLocalMahjongGames(),
   );
+  const [hostedTexas, setHostedTexas] = useState<TexasGameSummary[]>(() => initialTx?.hosted ?? []);
+  const [savedTexas, setSavedTexas] = useState<TexasGameSummary[]>(() => initialTx?.saved ?? []);
+  const [localTexas, setLocalTexas] = useState<TexasGameSummary[]>(() => listLocalTexasGames());
   const [pendingFriendsCount, setPendingFriendsCount] = useState(
     () => initialFriends?.incoming.length ?? 0,
   );
 
-  const [isLoading, setIsLoading] = useState(() => Boolean(user && !initialBt && !initialMj));
+  const [isLoading, setIsLoading] = useState(() =>
+    Boolean(user && !initialBt && !initialMj && !initialTx),
+  );
   const [isMutating, setIsMutating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -132,6 +147,7 @@ export function RecordsPage({
   const loadLocal = useCallback(() => {
     setLocalBigTwo(listLocalGames());
     setLocalMahjong(listLocalMahjongGames());
+    setLocalTexas(listLocalTexasGames());
   }, []);
 
   const loadAll = useCallback(async () => {
@@ -140,15 +156,18 @@ export function RecordsPage({
     loadLocal();
     const shouldFetchFriends = Boolean(user && !isCacheFresh('friends:list', 30_000));
     try {
-      const [btRes, mjRes, frRes] = await Promise.all([
+      const [btRes, mjRes, txRes, frRes] = await Promise.all([
         api.listGames(),
         api.mahjongList(),
+        api.texasList(),
         shouldFetchFriends ? api.listFriends().catch(() => null) : Promise.resolve(null),
       ]);
       setHostedBigTwo(btRes.hosted);
       setSavedBigTwo(btRes.saved);
       setHostedMahjong(mjRes.hosted);
       setSavedMahjong(mjRes.saved);
+      setHostedTexas(txRes.hosted);
+      setSavedTexas(txRes.saved);
       setBackend(btRes.storageBackend);
       if (!user) {
         setPendingFriendsCount(0);
@@ -176,8 +195,22 @@ export function RecordsPage({
         hostedMahjong: user ? hostedMahjong : [],
         savedMahjong: user ? savedMahjong : [],
         localMahjong,
+        hostedTexas: user ? hostedTexas : [],
+        savedTexas: user ? savedTexas : [],
+        localTexas,
       }),
-    [user, hostedBigTwo, savedBigTwo, localBigTwo, hostedMahjong, savedMahjong, localMahjong],
+    [
+      user,
+      hostedBigTwo,
+      savedBigTwo,
+      localBigTwo,
+      hostedMahjong,
+      savedMahjong,
+      localMahjong,
+      hostedTexas,
+      savedTexas,
+      localTexas,
+    ],
   );
 
   const stats = useMemo(() => computeRecordStats(allRecords), [allRecords]);
@@ -220,6 +253,15 @@ export function RecordsPage({
     setHostedMahjong((prev) => prev.filter((item) => !removedKeys.has(`hosted:mahjong:${item.id}`)));
     setSavedMahjong((prev) => prev.filter((item) => !removedKeys.has(`saved:mahjong:${item.id}`)));
     setLocalMahjong((prev) => prev.filter((item) => !removedKeys.has(`local:mahjong:${item.id}`)));
+    setHostedTexas((prev) =>
+      prev.filter((item) => !removedKeys.has(`hosted:texas-holdem:${item.id}`)),
+    );
+    setSavedTexas((prev) =>
+      prev.filter((item) => !removedKeys.has(`saved:texas-holdem:${item.id}`)),
+    );
+    setLocalTexas((prev) =>
+      prev.filter((item) => !removedKeys.has(`local:texas-holdem:${item.id}`)),
+    );
 
     patchCached<GamesListResponse>('games:list', (prev) => ({
       ...prev,
@@ -230,6 +272,11 @@ export function RecordsPage({
       ...prev,
       hosted: prev.hosted.filter((item) => !removedKeys.has(`hosted:mahjong:${item.id}`)),
       saved: prev.saved.filter((item) => !removedKeys.has(`saved:mahjong:${item.id}`)),
+    }));
+    patchCached<TexasListResponse>('texas:list', (prev) => ({
+      ...prev,
+      hosted: prev.hosted.filter((item) => !removedKeys.has(`hosted:texas-holdem:${item.id}`)),
+      saved: prev.saved.filter((item) => !removedKeys.has(`saved:texas-holdem:${item.id}`)),
     }));
   }
 
@@ -671,6 +718,7 @@ export function RecordsPage({
                 <option value="all">{t.records.gameAll}</option>
                 <option value="big-two">{t.catalog['big-two'].name}</option>
                 <option value="mahjong">{t.catalog.mahjong.name}</option>
+                <option value="texas-holdem">{t.catalog['texas-holdem'].name}</option>
               </select>
 
               <select
@@ -829,13 +877,15 @@ export function RecordsPage({
               const isDeleting = deletingSingleKey === record.key;
 
               const totalPlayers =
-                slug === 'mahjong'
-                  ? (item.totalPlayers ?? item.playerNames.length)
-                  : item.totalPlayers;
+                slug === 'big-two'
+                  ? item.totalPlayers
+                  : (item.totalPlayers ?? item.playerNames.length);
               const activityLabel =
                 slug === 'mahjong'
                   ? t.mj.handCountMeta(item.handCount)
-                  : t.roundsPlayed(item.roundCount);
+                  : slug === 'texas-holdem'
+                    ? t.tx.buyInCountMeta(item.buyInCount)
+                    : t.roundsPlayed(item.roundCount);
               const rulesSummary =
                 slug === 'mahjong'
                   ? t.mj.formatSummary(
@@ -846,7 +896,15 @@ export function RecordsPage({
                       item.rules.minFan,
                       item.rules.maxFan,
                     )
-                  : t.formatRules(item.rules);
+                  : slug === 'texas-holdem'
+                    ? t.tx.formatSummary(
+                        item.rules.smallBlind,
+                        item.rules.bigBlind,
+                        item.rules.buyInChips,
+                        item.rules.buyInCash,
+                        item.rules.currency,
+                      )
+                    : t.formatRules(item.rules);
 
               const previewNames = (item.playerNames ?? []).slice(0, 4);
               const extraNamesCount = Math.max(0, (item.playerNames?.length ?? 0) - 4);

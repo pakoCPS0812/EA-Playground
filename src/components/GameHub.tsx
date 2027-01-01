@@ -20,6 +20,7 @@ import type {
   StorageBackend,
 } from '../../shared/types.ts';
 import type { MahjongGameSummary, MahjongListResponse } from '../../shared/mahjong.ts';
+import type { TexasGameSummary, TexasListResponse } from '../../shared/texas.ts';
 import { api, prefetchGame } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
 import { getCached, isCacheFresh, patchCached } from '../lib/cache.ts';
@@ -31,6 +32,11 @@ import {
   isLocalMahjongId,
   listLocalMahjongGames,
 } from '../lib/localMahjong.ts';
+import {
+  deleteLocalTexasGame,
+  isLocalTexasId,
+  listLocalTexasGames,
+} from '../lib/localTexas.ts';
 import { preloadRoute } from '../lib/preload.ts';
 import { type ThemeId } from '../lib/themes.ts';
 import { formatDateTime, formatDuration } from '../lib/time.ts';
@@ -49,38 +55,47 @@ interface GameHubProps {
 
 type UnifiedSummary =
   | { slug: 'big-two'; item: GameSummary }
-  | { slug: 'mahjong'; item: MahjongGameSummary };
+  | { slug: 'mahjong'; item: MahjongGameSummary }
+  | { slug: 'texas-holdem'; item: TexasGameSummary };
 
 export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: GameHubProps) {
   const { user, logout } = useAuth();
   const { lang, setLang, t } = useI18n();
   const initialBt = user ? getCached<GamesListResponse>('games:list') : null;
   const initialMj = user ? getCached<MahjongListResponse>('mahjong:list') : null;
+  const initialTx = user ? getCached<TexasListResponse>('texas:list') : null;
   const initialFriends = user ? getCached<FriendsListResponse>('friends:list') : null;
 
   const [hostedTables, setHostedTables] = useState<UnifiedSummary[]>(() =>
     [
       ...(initialBt?.hosted ?? []).map((item) => ({ slug: 'big-two' as const, item })),
       ...(initialMj?.hosted ?? []).map((item) => ({ slug: 'mahjong' as const, item })),
+      ...(initialTx?.hosted ?? []).map((item) => ({ slug: 'texas-holdem' as const, item })),
     ].sort((a, b) => b.item.updatedAt.localeCompare(a.item.updatedAt)),
   );
   const [savedTables, setSavedTables] = useState<UnifiedSummary[]>(() =>
     [
       ...(initialBt?.saved ?? []).map((item) => ({ slug: 'big-two' as const, item })),
       ...(initialMj?.saved ?? []).map((item) => ({ slug: 'mahjong' as const, item })),
+      ...(initialTx?.saved ?? []).map((item) => ({ slug: 'texas-holdem' as const, item })),
     ].sort((a, b) => b.item.updatedAt.localeCompare(a.item.updatedAt)),
   );
   const [localTables, setLocalTables] = useState<UnifiedSummary[]>(() =>
     [
       ...listLocalGames().map((item) => ({ slug: 'big-two' as const, item })),
       ...listLocalMahjongGames().map((item) => ({ slug: 'mahjong' as const, item })),
+      ...listLocalTexasGames().map((item) => ({ slug: 'texas-holdem' as const, item })),
     ].sort((a, b) => b.item.updatedAt.localeCompare(a.item.updatedAt)),
   );
   const [pendingFriendsCount, setPendingFriendsCount] = useState(
     () => initialFriends?.incoming.length ?? 0,
   );
   const [backend, setBackend] = useState<StorageBackend>(
-    () => initialBt?.storageBackend ?? initialMj?.storageBackend ?? 'memory',
+    () =>
+      initialBt?.storageBackend ??
+      initialMj?.storageBackend ??
+      initialTx?.storageBackend ??
+      'memory',
   );
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showFriendsModal, setShowFriendsModal] = useState(false);
@@ -102,6 +117,7 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
     const merged: UnifiedSummary[] = [
       ...listLocalGames().map((item) => ({ slug: 'big-two' as const, item })),
       ...listLocalMahjongGames().map((item) => ({ slug: 'mahjong' as const, item })),
+      ...listLocalTexasGames().map((item) => ({ slug: 'texas-holdem' as const, item })),
     ].sort((a, b) => b.item.updatedAt.localeCompare(a.item.updatedAt));
     setLocalTables(merged);
   }, []);
@@ -110,22 +126,27 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
     loadLocalTables();
     const shouldFetchFriends = Boolean(user && !isCacheFresh('friends:list', 30_000));
     const hasCachedCloud = Boolean(
-      getCached<GamesListResponse>('games:list') || getCached<MahjongListResponse>('mahjong:list'),
+      getCached<GamesListResponse>('games:list') ||
+        getCached<MahjongListResponse>('mahjong:list') ||
+        getCached<TexasListResponse>('texas:list'),
     );
     if (user && !hasCachedCloud) setIsHubLoading(true);
     try {
-      const [btRes, mjRes, friendsRes] = await Promise.all([
+      const [btRes, mjRes, txRes, friendsRes] = await Promise.all([
         api.listGames(),
         api.mahjongList(),
+        api.texasList(),
         shouldFetchFriends ? api.listFriends().catch(() => null) : Promise.resolve(null),
       ]);
       const hosted: UnifiedSummary[] = [
         ...btRes.hosted.map((item) => ({ slug: 'big-two' as const, item })),
         ...mjRes.hosted.map((item) => ({ slug: 'mahjong' as const, item })),
+        ...txRes.hosted.map((item) => ({ slug: 'texas-holdem' as const, item })),
       ].sort((a, b) => b.item.updatedAt.localeCompare(a.item.updatedAt));
       const saved: UnifiedSummary[] = [
         ...btRes.saved.map((item) => ({ slug: 'big-two' as const, item })),
         ...mjRes.saved.map((item) => ({ slug: 'mahjong' as const, item })),
+        ...txRes.saved.map((item) => ({ slug: 'texas-holdem' as const, item })),
       ].sort((a, b) => b.item.updatedAt.localeCompare(a.item.updatedAt));
       if (user) {
         setHostedTables(hosted);
@@ -155,12 +176,17 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
   async function handleDeleteOrRemoveEntry(entry: UnifiedSummary, isSavedSection: boolean) {
     const cardKey = `${entry.slug}:${entry.item.id}`;
     const isLocal =
-      entry.slug === 'mahjong' ? isLocalMahjongId(entry.item.id) : isLocalGameId(entry.item.id);
+      entry.slug === 'mahjong'
+        ? isLocalMahjongId(entry.item.id)
+        : entry.slug === 'texas-holdem'
+          ? isLocalTexasId(entry.item.id)
+          : isLocalGameId(entry.item.id);
     setDeletingKey(cardKey);
     setHubError(null);
     try {
       if (isLocal) {
         if (entry.slug === 'mahjong') deleteLocalMahjongGame(entry.item.id);
+        else if (entry.slug === 'texas-holdem') deleteLocalTexasGame(entry.item.id);
         else deleteLocalGame(entry.item.id);
         loadLocalTables();
         showHubNotice(t.noticeTableDeleted(entry.item.title));
@@ -168,6 +194,12 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
         if (entry.slug === 'mahjong') {
           await api.mahjongPatch(entry.item.id, { action: 'unsave' });
           patchCached<MahjongListResponse>('mahjong:list', (prev) => ({
+            ...prev,
+            saved: prev.saved.filter((g) => g.id !== entry.item.id),
+          }));
+        } else if (entry.slug === 'texas-holdem') {
+          await api.texasPatch(entry.item.id, { action: 'unsave' });
+          patchCached<TexasListResponse>('texas:list', (prev) => ({
             ...prev,
             saved: prev.saved.filter((g) => g.id !== entry.item.id),
           }));
@@ -186,6 +218,12 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
         if (entry.slug === 'mahjong') {
           await api.mahjongDelete(entry.item.id);
           patchCached<MahjongListResponse>('mahjong:list', (prev) => ({
+            ...prev,
+            hosted: prev.hosted.filter((g) => g.id !== entry.item.id),
+          }));
+        } else if (entry.slug === 'texas-holdem') {
+          await api.texasDelete(entry.item.id);
+          patchCached<TexasListResponse>('texas:list', (prev) => ({
             ...prev,
             hosted: prev.hosted.filter((g) => g.id !== entry.item.id),
           }));
@@ -213,13 +251,22 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
     const { slug, item } = entry;
     const cardKey = `${slug}:${item.id}`;
     const isEnded = item.status === 'ended';
-    const isLocal = slug === 'mahjong' ? isLocalMahjongId(item.id) : isLocalGameId(item.id);
+    const isLocal =
+      slug === 'mahjong'
+        ? isLocalMahjongId(item.id)
+        : slug === 'texas-holdem'
+          ? isLocalTexasId(item.id)
+          : isLocalGameId(item.id);
     const isConfirming = confirmDeleteKey === cardKey;
     const isDeleting = deletingKey === cardKey;
     const totalPlayers =
-      slug === 'mahjong' ? (item.totalPlayers ?? item.playerNames.length) : item.totalPlayers;
+      slug === 'big-two' ? item.totalPlayers : (item.totalPlayers ?? item.playerNames.length);
     const countLabel =
-      slug === 'mahjong' ? t.mj.handCountMeta(item.handCount) : t.roundsPlayed(item.roundCount);
+      slug === 'mahjong'
+        ? t.mj.handCountMeta(item.handCount)
+        : slug === 'texas-holdem'
+          ? t.tx.buyInCountMeta(item.buyInCount)
+          : t.roundsPlayed(item.roundCount);
     const deleteAria = isSavedSection
       ? t.removeSavedTableAria
       : isLocal
@@ -609,14 +656,10 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
                   tabIndex={0}
                   onClick={() => handleSelectCatalogGame(entry.slug)}
                   onPointerEnter={() => {
-                    if (entry.slug === 'big-two' || entry.slug === 'mahjong') {
-                      preloadRoute(entry.slug);
-                    }
+                    preloadRoute(entry.slug);
                   }}
                   onFocus={() => {
-                    if (entry.slug === 'big-two' || entry.slug === 'mahjong') {
-                      preloadRoute(entry.slug);
-                    }
+                    preloadRoute(entry.slug);
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {

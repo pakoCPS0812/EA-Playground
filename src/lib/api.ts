@@ -16,6 +16,12 @@ import type {
   MahjongListResponse,
   MahjongPatchInput,
 } from '../../shared/mahjong.ts';
+import type {
+  CreateTexasInput,
+  TexasGameResponse,
+  TexasListResponse,
+  TexasPatchInput,
+} from '../../shared/texas.ts';
 import { dedupeInFlight, isCacheFresh, removeCached, setCached } from './cache.ts';
 
 export class ApiError extends Error {
@@ -316,13 +322,77 @@ export const api = {
     removeCached(`mahjong:${id}`);
     return res;
   },
+
+  // Texas Hold'em
+  texasList(): Promise<TexasListResponse> {
+    return dedupeInFlight('texas:list', async () => {
+      const res = await requestJson<TexasListResponse>('/api/texas');
+      setCached('texas:list', res);
+      return res;
+    });
+  },
+
+  texasGet(id: string, inviteToken?: string | null): Promise<TexasGameResponse> {
+    const params = new URLSearchParams({ id });
+    if (inviteToken) params.set('invite', inviteToken);
+    const dedupeKey = inviteToken ? `texas:${id}:inv:${inviteToken}` : `texas:${id}`;
+    return dedupeInFlight(dedupeKey, async () => {
+      const res = await requestJson<TexasGameResponse>(`/api/texas?${params.toString()}`);
+      setCached(`texas:${id}`, res);
+      return res;
+    });
+  },
+
+  async texasCreate(input: CreateTexasInput): Promise<TexasGameResponse> {
+    const res = await requestJson<TexasGameResponse>('/api/texas', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    setCached(`texas:${res.game.id}`, res);
+    return res;
+  },
+
+  async texasPatch(
+    id: string,
+    patch: TexasPatchInput,
+  ): Promise<TexasGameResponse | { ok: true; isSaved: false; storageBackend: string }> {
+    const res = await requestJson<
+      TexasGameResponse | { ok: true; isSaved: false; storageBackend: string }
+    >(`/api/texas?id=${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+    if ('game' in res) {
+      setCached(`texas:${id}`, res);
+    }
+    return res;
+  },
+
+  async texasDelete(id: string): Promise<{ ok: true; deletedId: string }> {
+    const res = await requestJson<{ ok: true; deletedId: string }>(
+      `/api/texas?id=${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    );
+    removeCached(`texas:${id}`);
+    return res;
+  },
 };
 
-export function prefetchGame(slug: 'big-two' | 'mahjong', id: string): void {
+export function prefetchGame(slug: 'big-two' | 'mahjong' | 'texas-holdem', id: string): void {
   if (!id || id.startsWith('local_')) return;
-  const cacheKey = slug === 'mahjong' ? `mahjong:${id}` : `game:${id}`;
+  const cacheKey =
+    slug === 'mahjong'
+      ? `mahjong:${id}`
+      : slug === 'texas-holdem'
+        ? `texas:${id}`
+        : `game:${id}`;
   if (isCacheFresh(cacheKey, 15_000)) return;
-  const promise = slug === 'mahjong' ? api.mahjongGet(id) : api.getGame(id);
+  const promise =
+    slug === 'mahjong'
+      ? api.mahjongGet(id)
+      : slug === 'texas-holdem'
+        ? api.texasGet(id)
+        : api.getGame(id);
   void promise.catch(() => {
     // Best-effort prefetch; ignore network or permission errors.
   });

@@ -1,7 +1,8 @@
-export type PreloadableRoute = 'big-two' | 'mahjong' | 'records';
+export type PreloadableRoute = 'big-two' | 'mahjong' | 'texas-holdem' | 'records';
 
 export const loadBigTwoPage = () => import('../pages/BigTwoPage.tsx');
 export const loadMahjongPage = () => import('../pages/MahjongPage.tsx');
+export const loadTexasPage = () => import('../pages/TexasPage.tsx');
 export const loadRecordsPage = () => import('../pages/RecordsPage.tsx');
 
 const preloaded = new Set<PreloadableRoute>();
@@ -14,7 +15,9 @@ export function preloadRoute(page: PreloadableRoute): void {
       ? loadBigTwoPage
       : page === 'mahjong'
         ? loadMahjongPage
-        : loadRecordsPage;
+        : page === 'texas-holdem'
+          ? loadTexasPage
+          : loadRecordsPage;
   void loader().catch(() => {
     preloaded.delete(page);
   });

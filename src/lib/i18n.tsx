@@ -368,6 +368,60 @@ export interface Translations {
     openBtn: string;
     playersPreviewMore: (n: number) => string;
   };
+  tx: {
+    title: string;
+    defaultTableName: string;
+    setupTitle: string;
+    setupSubtitle: string;
+    blindsLabel: string;
+    smallBlindLabel: string;
+    bigBlindLabel: string;
+    buyInLabel: string;
+    buyInChipsLabel: string;
+    buyInCashLabel: string;
+    currencyLabel: string;
+    chipValueHint: (chips: number, cash: number, currency: string, perChip: string) => string;
+    initialBuyInToggle: string;
+    startTable: string;
+    formatSummary: (sb: number, bb: number, chips: number, cash: number, currency: string) => string;
+    buyInCountMeta: (n: number) => string;
+    potTotalLabel: string;
+    chipsInPlayLabel: string;
+    countedChipsLabel: string;
+    balanceLabel: string;
+    balancedBadge: string;
+    uncountedBadge: (n: number) => string;
+    discrepancyBadge: (chips: number) => string;
+    statusPlaying: string;
+    statusCashedOut: string;
+    plusOneRebuy: string;
+    rebuyAddedNotice: (name: string, cash: number, currency: string) => string;
+    buyInsShort: (count: number, chips: number, cash: number, currency: string) => string;
+    finalChipsLabel: string;
+    cashOutBtn: string;
+    reenterBtn: string;
+    reenterWithBuyIn: string;
+    reenterNoBuyIn: string;
+    netLabel: string;
+    playerModalTitle: string;
+    customRebuyTitle: string;
+    rebuyChipsLabel: string;
+    rebuyCashLabel: string;
+    rebuyNotePlaceholder: string;
+    addRebuyBtn: string;
+    clearChipsBtn: string;
+    ledgerTitle: string;
+    noEntriesYet: string;
+    entryBuyIn: string;
+    entryRebuy: string;
+    deleteEntry: string;
+    transfersTitle: string;
+    transfersWarningUncounted: (n: number) => string;
+    transfersWarningMismatch: (chips: number, cash: number, currency: string) => string;
+    allEven: string;
+    noCountedPlayers: string;
+    addPlayerInitialBuyIn: string;
+  };
 }
 
 const ZH: Translations = {
@@ -395,8 +449,8 @@ const ZH: Translations = {
     },
     'texas-holdem': {
       name: '德州撲克',
-      subtitle: '籌碼買入、補碼 (Rebuy) 同埋單找數記分',
-      tags: ['籌備中'],
+      subtitle: '籌碼買入、補碼 (Rebuy)、籌碼核對同埋單自動過數',
+      tags: ['2–12 玩家', '買入 / 補碼', '自動過數'],
     },
   },
   storageUpstash: 'Upstash Redis',
@@ -788,6 +842,63 @@ const ZH: Translations = {
     openBtn: '入枱',
     playersPreviewMore: (n) => `+${n}人`,
   },
+  tx: {
+    title: '德州撲克',
+    defaultTableName: '德州撲克開枱',
+    setupTitle: '德州撲克 開新枱',
+    setupSubtitle: '先 set 好盲注、每手買入碼數同金額，自動幫你計補碼同埋單過數。',
+    blindsLabel: '盲注 (SB / BB)',
+    smallBlindLabel: '細盲 (SB)',
+    bigBlindLabel: '大盲 (BB)',
+    buyInLabel: '買入設定',
+    buyInChipsLabel: '每手碼數',
+    buyInCashLabel: '每手金額',
+    currencyLabel: '單位',
+    chipValueHint: (chips, cash, currency, perChip) =>
+      `1 手 = ${chips} 碼 / ${currency}${cash}（每 1 碼 ≈ ${currency}${perChip}）`,
+    initialBuyInToggle: '開枱時自動幫每位玩家計 1 手買入',
+    startTable: '開枱記帳',
+    formatSummary: (sb, bb, chips, cash, currency) =>
+      `盲注 ${sb}/${bb} · 1手 ${chips}碼/${currency}${cash}`,
+    buyInCountMeta: (n) => `${n} 手買入`,
+    potTotalLabel: '總彩池',
+    chipsInPlayLabel: '總發出籌碼',
+    countedChipsLabel: '已點算籌碼',
+    balanceLabel: '籌碼核對',
+    balancedBadge: '✓ 吻合',
+    uncountedBadge: (n) => `欠 ${n} 人點碼`,
+    discrepancyBadge: (chips) => `${chips > 0 ? '+' : ''}${chips} 碼誤差`,
+    statusPlaying: '打緊',
+    statusCashedOut: '已離枱',
+    plusOneRebuy: '+1 補碼',
+    rebuyAddedNotice: (name, cash, currency) => `幫 ${name} 補碼 ${currency}${cash}`,
+    buyInsShort: (count, chips, cash, currency) => `${count}手 · ${chips}碼 (${currency}${cash})`,
+    finalChipsLabel: '剩餘籌碼',
+    cashOutBtn: '離枱',
+    reenterBtn: '重入',
+    reenterWithBuyIn: '重入並 +1 買入',
+    reenterNoBuyIn: '只重返牌枱',
+    netLabel: '盈虧',
+    playerModalTitle: '玩家籌碼 / 補碼',
+    customRebuyTitle: '自訂補碼',
+    rebuyChipsLabel: '籌碼',
+    rebuyCashLabel: '金額',
+    rebuyNotePlaceholder: '備註（可留空）',
+    addRebuyBtn: '加入補碼',
+    clearChipsBtn: '清除點碼',
+    ledgerTitle: '買入 / 補碼記錄',
+    noEntriesYet: '暫時未有買入記錄。',
+    entryBuyIn: '買入',
+    entryRebuy: '補碼',
+    deleteEntry: '刪除此記錄',
+    transfersTitle: '埋單過數表',
+    transfersWarningUncounted: (n) => `仲有 ${n} 位玩家未輸入剩餘籌碼，過數表只會計已點碼玩家。`,
+    transfersWarningMismatch: (chips, cash, currency) =>
+      `注意：已點算籌碼同總發出籌碼相差 ${chips > 0 ? '+' : ''}${chips} 碼（${cash > 0 ? '+' : ''}${currency}${cash}），請先覆核點碼。`,
+    allEven: '已點碼玩家打和，唔使過數。',
+    noCountedPlayers: '輸入玩家剩餘籌碼後會自動計算過數表。',
+    addPlayerInitialBuyIn: '自動計 1 手買入',
+  },
 };
 
 const EN: Translations = {
@@ -815,8 +926,8 @@ const EN: Translations = {
     },
     'texas-holdem': {
       name: "Texas Hold'em",
-      subtitle: 'Buy-ins, rebuys, chip stacks & cash-out settlement',
-      tags: ['Planned'],
+      subtitle: 'Buy-ins, rebuys, chip reconciliation & cash-out settlement',
+      tags: ['2–12 Players', 'Buy-in / Rebuy', 'Auto Settle'],
     },
   },
   storageUpstash: 'Upstash Redis',
@@ -1208,6 +1319,64 @@ const EN: Translations = {
     resetFilters: 'Reset Filters',
     openBtn: 'Open',
     playersPreviewMore: (n) => `+${n} more`,
+  },
+  tx: {
+    title: "Texas Hold'em",
+    defaultTableName: 'Hold’em Night',
+    setupTitle: "New Texas Hold'em Table",
+    setupSubtitle: 'Set blinds, buy-in chips & cash ratio for automatic rebuy tracking and settlement.',
+    blindsLabel: 'Blinds (SB / BB)',
+    smallBlindLabel: 'Small Blind',
+    bigBlindLabel: 'Big Blind',
+    buyInLabel: 'Buy-in Setup',
+    buyInChipsLabel: 'Chips per Buy-in',
+    buyInCashLabel: 'Cash per Buy-in',
+    currencyLabel: 'Unit',
+    chipValueHint: (chips, cash, currency, perChip) =>
+      `1 buy-in = ${chips} chips / ${currency}${cash} (1 chip ≈ ${currency}${perChip})`,
+    initialBuyInToggle: 'Record 1 initial buy-in for each starting player',
+    startTable: 'Start Table',
+    formatSummary: (sb, bb, chips, cash, currency) =>
+      `Blinds ${sb}/${bb} · Buy-in ${chips}/${currency}${cash}`,
+    buyInCountMeta: (n) => `${n} buy-in${n === 1 ? '' : 's'}`,
+    potTotalLabel: 'Total Pot',
+    chipsInPlayLabel: 'Chips Issued',
+    countedChipsLabel: 'Counted Chips',
+    balanceLabel: 'Chip Check',
+    balancedBadge: '✓ Balanced',
+    uncountedBadge: (n) => `${n} uncounted`,
+    discrepancyBadge: (chips) => `${chips > 0 ? '+' : ''}${chips} chip diff`,
+    statusPlaying: 'Playing',
+    statusCashedOut: 'Cashed Out',
+    plusOneRebuy: '+1 Rebuy',
+    rebuyAddedNotice: (name, cash, currency) => `Added ${currency}${cash} rebuy for ${name}`,
+    buyInsShort: (count, chips, cash, currency) => `${count}× · ${chips} (${currency}${cash})`,
+    finalChipsLabel: 'Final Chips',
+    cashOutBtn: 'Cash Out',
+    reenterBtn: 'Re-enter',
+    reenterWithBuyIn: 'Re-enter + 1 Buy-in',
+    reenterNoBuyIn: 'Return without buy-in',
+    netLabel: 'Net',
+    playerModalTitle: 'Player Stack & Rebuy',
+    customRebuyTitle: 'Custom Rebuy',
+    rebuyChipsLabel: 'Chips',
+    rebuyCashLabel: 'Cash',
+    rebuyNotePlaceholder: 'Note (optional)',
+    addRebuyBtn: 'Add Rebuy',
+    clearChipsBtn: 'Clear Stack',
+    ledgerTitle: 'Buy-in / Rebuy Ledger',
+    noEntriesYet: 'No buy-ins recorded yet.',
+    entryBuyIn: 'Buy-in',
+    entryRebuy: 'Rebuy',
+    deleteEntry: 'Delete entry',
+    transfersTitle: 'Settlement Transfers',
+    transfersWarningUncounted: (n) =>
+      `${n} player${n === 1 ? '' : 's'} still uncounted — transfers reflect counted stacks only.`,
+    transfersWarningMismatch: (chips, cash, currency) =>
+      `Warning: counted chips differ by ${chips > 0 ? '+' : ''}${chips} (${cash > 0 ? '+' : ''}${currency}${cash}). Recount before paying out.`,
+    allEven: 'Everyone counted is even — no transfers needed.',
+    noCountedPlayers: 'Enter remaining chips to generate settlement transfers.',
+    addPlayerInitialBuyIn: 'Include 1 buy-in',
   },
 };
 
