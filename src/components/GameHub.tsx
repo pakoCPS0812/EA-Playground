@@ -451,7 +451,7 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
         <div className="mx-auto max-w-6xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <img
-              src="/favicon.svg"
+              src="/icon-192.png?v=3"
               alt="EA Playground"
               className="h-10 w-10 shrink-0 rounded-xl shadow-md select-none"
             />
