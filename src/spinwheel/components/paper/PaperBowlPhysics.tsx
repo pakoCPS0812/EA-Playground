@@ -10,6 +10,7 @@ import {
   type PaperBody,
 } from '../../lib/paperPhysics';
 import { playRustle } from '../../lib/paperSound';
+import { useI18n } from '../../../lib/i18n.tsx';
 import { FoldedPaperSlip } from './FoldedPaperSlip';
 
 interface PaperBowlPhysicsProps {
@@ -38,6 +39,7 @@ export function PaperBowlPhysics({
   pickingIndex,
   onPickSlip,
 }: PaperBowlPhysicsProps) {
+  const { t } = useI18n();
   const unpickedSlips = useMemo(
     () => slips.filter((s) => s.pickedByPlayerId === null),
     [slips]
@@ -197,7 +199,7 @@ export function PaperBowlPhysics({
       if (typeof motion?.requestPermission === 'function') {
         const res = await motion.requestPermission();
         if (res !== 'granted') {
-          setSensorNote('Motion permission denied on this device.');
+          setSensorNote(t.sw.motionDeniedNote);
           return;
         }
       }
@@ -210,7 +212,7 @@ export function PaperBowlPhysics({
       setSensorsEnabled(true);
       setSensorNote(null);
     } catch {
-      setSensorNote('Tilt/shake sensors are unavailable on this browser.');
+      setSensorNote(t.sw.sensorsUnavailableNote);
     }
   }
 
@@ -331,7 +333,7 @@ export function PaperBowlPhysics({
           background:
             'radial-gradient(circle at 38% 32%, rgba(99, 102, 241, 0.22), rgba(15, 23, 42, 0.72) 66%, rgba(2, 6, 23, 0.92) 100%)',
         }}
-        aria-label="Interactive folded paper draw bowl"
+        aria-label={t.sw.bowlAria}
       >
         {/* Subtle Glass Rim Sheen */}
         <div
@@ -341,7 +343,7 @@ export function PaperBowlPhysics({
 
         {pullHighlight && (
           <div className="pointer-events-none absolute -top-9 left-1/2 z-30 -translate-x-1/2 rounded-full bg-cyan-500 px-3 py-1 text-[11px] font-bold text-slate-950 shadow-lg">
-            Release to Pull Slip!
+            {t.sw.releaseToPullBadge}
           </div>
         )}
 
@@ -355,7 +357,7 @@ export function PaperBowlPhysics({
             }}
             role="button"
             tabIndex={disabled ? -1 : 0}
-            aria-label={`Folded paper slip ${slip.index + 1}`}
+            aria-label={t.sw.slipAria(slip.index + 1)}
             onPointerDown={(e) => handleBowlPointerDown(e, slip.index)}
             onKeyDown={(e) => {
               if (disabled || pickingIndex !== null) return;
@@ -379,7 +381,7 @@ export function PaperBowlPhysics({
 
         {unpickedSlips.length === 0 && (
           <div className="flex h-full items-center justify-center text-xs font-medium text-[var(--text-muted)]">
-            All folded slips have been pulled!
+            {t.sw.allSlipsPulled}
           </div>
         )}
       </div>
@@ -387,7 +389,7 @@ export function PaperBowlPhysics({
       {/* Tactile Hint + Mobile Physics Controls */}
       <p className="mt-4 flex items-center gap-1.5 text-center text-xs text-[var(--text-secondary)]">
         <Hand className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
-        <span>Tap a slip, drag it out of the bowl, or swipe to stir</span>
+        <span>{t.sw.bowlGestureHint}</span>
       </p>
 
       <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
@@ -398,7 +400,7 @@ export function PaperBowlPhysics({
           className="glass-subtle inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-cyan-400/50 active:scale-95 disabled:opacity-45"
         >
           <Shuffle className="h-3.5 w-3.5 text-cyan-400" />
-          <span>Shake Bowl</span>
+          <span>{t.sw.shakeBowlBtn}</span>
         </button>
 
         <button
@@ -411,7 +413,7 @@ export function PaperBowlPhysics({
           }`}
         >
           <Smartphone className="h-3.5 w-3.5" />
-          <span>{sensorsEnabled ? 'Tilt & Shake: ON' : 'Phone Tilt & Shake'}</span>
+          <span>{sensorsEnabled ? t.sw.tiltShakeOnBtn : t.sw.tiltShakeOffBtn}</span>
         </button>
       </div>
 

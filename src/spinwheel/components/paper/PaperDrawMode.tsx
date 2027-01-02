@@ -30,6 +30,7 @@ import {
   fetchPaperSession,
 } from '../../lib/paperSessionClient';
 import { generateQrSvgDataUrl } from '../../lib/qrSvg';
+import { useI18n } from '../../../lib/i18n.tsx';
 import { FoldedPaperSlip } from './FoldedPaperSlip';
 import { PaperBowlPhysics } from './PaperBowlPhysics';
 
@@ -47,6 +48,7 @@ export function PaperDrawMode({
   wheelTitle,
   onArchivePairingsToDb,
 }: PaperDrawModeProps) {
+  const { t } = useI18n();
   const session = usePaperSession();
 
   // Entry gate state
@@ -56,8 +58,8 @@ export function PaperDrawMode({
     Array<{ id: string; name: string }>
   >([]);
   const [hostTab, setHostTab] = useState<'create' | 'login'>('create');
-  const [createTitle, setCreateTitle] = useState(wheelTitle || '聖誕交換禮物');
-  const [hostName, setHostName] = useState('Host');
+  const [createTitle, setCreateTitle] = useState(wheelTitle || t.sw.defaultEventTitle);
+  const [hostName, setHostName] = useState(t.sw.defaultHostName);
   const [hostPin, setHostPin] = useState('');
   const [hostParticipates, setHostParticipates] = useState(true);
   const [importWheel, setImportWheel] = useState(wheelEntries.length >= 2);
@@ -145,8 +147,8 @@ export function PaperDrawMode({
           )
       : [];
     await session.createSession({
-      title: createTitle.trim() || '聖誕交換禮物',
-      hostName: hostName.trim() || 'Host',
+      title: createTitle.trim() || t.sw.defaultEventTitle,
+      hostName: hostName.trim() || t.sw.defaultHostName,
       hostPin: hostPin.trim(),
       hostParticipates,
       initialPlayerNames,
@@ -214,11 +216,10 @@ export function PaperDrawMode({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-lg font-extrabold text-[var(--text-primary)] sm:text-xl">
-              Live Folded Paper Draw
+              {t.sw.paperTitle}
             </h2>
             <p className="text-xs text-[var(--text-secondary)]">
-              Everyone joins on their own phone, pulls a folded slip from the physics
-              bowl, and unfolds together on 3-2-1.
+              {t.sw.paperSubtitle}
             </p>
           </div>
 
@@ -230,14 +231,14 @@ export function PaperDrawMode({
                 className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500/15 px-3 py-2 text-xs font-semibold text-cyan-300 ring-1 ring-cyan-400/35 transition hover:bg-cyan-500/25"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                <span>Resume {session.savedCredentials.code}</span>
+                <span>{t.sw.resumeCodeBtn(session.savedCredentials.code)}</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={session.toggleMuted}
-              aria-label={session.muted ? 'Unmute sound effects' : 'Mute sound effects'}
+              aria-label={session.muted ? t.sw.unmuteAria : t.sw.muteAria}
               className="glass-subtle inline-flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
             >
               {session.muted ? (
@@ -261,16 +262,16 @@ export function PaperDrawMode({
             <div>
               <div className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
                 <Smartphone className="h-4 w-4 text-cyan-400" />
-                <span>Join on Your Phone</span>
+                <span>{t.sw.joinPhoneTitle}</span>
               </div>
               <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                Enter the 6-character code from the Host&apos;s screen or scan their QR code.
+                {t.sw.joinPhoneSubtitle}
               </p>
 
               <form onSubmit={handleJoinSubmit} className="mt-4 space-y-3">
                 <div>
                   <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)] uppercase">
-                    Session Code
+                    {t.sw.sessionCodeLabel}
                   </label>
                   <input
                     type="text"
@@ -283,7 +284,7 @@ export function PaperDrawMode({
                           .slice(0, 6)
                       )
                     }
-                    placeholder="e.g. XMAS26"
+                    placeholder={t.sw.sessionCodePlaceholder}
                     className="glass-input tabular-metrics w-full rounded-xl px-3.5 py-2.5 text-base font-bold tracking-[0.22em] uppercase"
                   />
                 </div>
@@ -291,7 +292,7 @@ export function PaperDrawMode({
                 {unclaimedPreview.length > 0 && (
                   <div>
                     <div className="mb-1.5 text-[11px] font-semibold text-cyan-300">
-                      Tap your name to claim your pre-added slot:
+                      {t.sw.tapToClaimHint}
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {unclaimedPreview.map((slot) => (
@@ -311,14 +312,14 @@ export function PaperDrawMode({
 
                 <div>
                   <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)] uppercase">
-                    Your Name
+                    {t.sw.yourNameLabel}
                   </label>
                   <input
                     type="text"
                     value={joinName}
                     onChange={(e) => setJoinName(e.target.value)}
                     maxLength={24}
-                    placeholder="Enter your name..."
+                    placeholder={t.sw.yourNamePlaceholder}
                     className="glass-input w-full rounded-xl px-3.5 py-2.5 text-sm"
                   />
                 </div>
@@ -332,7 +333,7 @@ export function PaperDrawMode({
                   }
                   className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-110 disabled:opacity-45"
                 >
-                  <span>Join Session</span>
+                  <span>{t.sw.joinSessionBtn}</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </form>
@@ -344,7 +345,7 @@ export function PaperDrawMode({
             <div className="mb-4 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
                 <Crown className="h-4 w-4 text-amber-400" />
-                <span>Host Controls</span>
+                <span>{t.sw.hostControlsTitle}</span>
               </div>
 
               <div className="glass-subtle inline-flex rounded-xl p-0.5 text-[11px]">
@@ -357,7 +358,7 @@ export function PaperDrawMode({
                       : 'text-[var(--text-secondary)]'
                   }`}
                 >
-                  Create New
+                  {t.sw.createNewTab}
                 </button>
                 <button
                   type="button"
@@ -368,7 +369,7 @@ export function PaperDrawMode({
                       : 'text-[var(--text-secondary)]'
                   }`}
                 >
-                  Host Re-Login
+                  {t.sw.hostReLoginTab}
                 </button>
               </div>
             </div>
@@ -378,7 +379,7 @@ export function PaperDrawMode({
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)] uppercase">
-                      Event Title
+                      {t.sw.eventTitleLabel}
                     </label>
                     <input
                       type="text"
@@ -390,7 +391,7 @@ export function PaperDrawMode({
                   </div>
                   <div>
                     <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)] uppercase">
-                      Host Name
+                      {t.sw.hostNameLabel}
                     </label>
                     <input
                       type="text"
@@ -404,14 +405,14 @@ export function PaperDrawMode({
 
                 <div>
                   <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)] uppercase">
-                    Host PIN (4–12 chars)
+                    {t.sw.hostPinLabel}
                   </label>
                   <input
                     type="password"
                     value={hostPin}
                     onChange={(e) => setHostPin(e.target.value)}
                     maxLength={12}
-                    placeholder="e.g. 2026"
+                    placeholder={t.sw.hostPinPlaceholder}
                     className="glass-input tabular-metrics w-full rounded-xl px-3 py-2 text-sm"
                   />
                 </div>
@@ -424,7 +425,7 @@ export function PaperDrawMode({
                       onChange={(e) => setHostParticipates(e.target.checked)}
                       className="h-4 w-4 rounded accent-indigo-500"
                     />
-                    <span>I am also participating in this draw</span>
+                    <span>{t.sw.hostParticipatesLabel}</span>
                   </label>
 
                   {wheelEntries.length >= 2 && (
@@ -436,7 +437,7 @@ export function PaperDrawMode({
                         className="h-4 w-4 rounded accent-cyan-500"
                       />
                       <span>
-                        Import {wheelEntries.length} participants from current wheel
+                        {t.sw.importWheelLabel(wheelEntries.length)}
                       </span>
                     </label>
                   )}
@@ -448,14 +449,14 @@ export function PaperDrawMode({
                   className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-rose-500 via-indigo-500 to-cyan-500 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-110 disabled:opacity-45"
                 >
                   <Sparkles className="h-4 w-4" />
-                  <span>Create Folded-Paper Session</span>
+                  <span>{t.sw.createPaperSessionBtn}</span>
                 </button>
               </form>
             ) : (
               <form onSubmit={handleHostLoginSubmit} className="space-y-3">
                 <div>
                   <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)] uppercase">
-                    Session Code
+                    {t.sw.sessionCodeLabel}
                   </label>
                   <input
                     type="text"
@@ -468,19 +469,19 @@ export function PaperDrawMode({
                           .slice(0, 6)
                       )
                     }
-                    placeholder="6-char code"
+                    placeholder={t.sw.codePlaceholder6}
                     className="glass-input tabular-metrics w-full rounded-xl px-3 py-2 text-sm uppercase"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)] uppercase">
-                    Host PIN
+                    {t.sw.hostPinShortLabel}
                   </label>
                   <input
                     type="password"
                     value={loginPin}
                     onChange={(e) => setLoginPin(e.target.value)}
-                    placeholder="Enter your Host PIN"
+                    placeholder={t.sw.hostPinEnterPlaceholder}
                     className="glass-input tabular-metrics w-full rounded-xl px-3 py-2 text-sm"
                   />
                 </div>
@@ -494,7 +495,7 @@ export function PaperDrawMode({
                   className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-400 disabled:opacity-45"
                 >
                   <KeyRound className="h-4 w-4" />
-                  <span>Log In as Host</span>
+                  <span>{t.sw.logInHostBtn}</span>
                 </button>
               </form>
             )}
@@ -527,14 +528,14 @@ export function PaperDrawMode({
               {view.title}
             </div>
             <div className="flex items-center gap-2 text-[11px] text-[var(--text-secondary)]">
-              <span className="capitalize">{view.status}</span>
+              <span>{t.sw.paperStatus[view.status] ?? view.status}</span>
               <span>·</span>
               <span>
                 {view.isHost
-                  ? 'Host'
+                  ? t.sw.roleHost
                   : view.myPlayer
-                    ? `Joined as ${view.myPlayer.name}`
-                    : 'Observer'}
+                    ? t.sw.joinedAs(view.myPlayer.name)
+                    : t.sw.roleObserver}
               </span>
             </div>
           </div>
@@ -551,7 +552,7 @@ export function PaperDrawMode({
             ) : (
               <Copy className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
             )}
-            <span>{copiedCode ? 'Copied' : 'Code'}</span>
+            <span>{copiedCode ? t.copied : t.sw.codeBtn}</span>
           </button>
 
           <button
@@ -564,13 +565,13 @@ export function PaperDrawMode({
             ) : (
               <Link2 className="h-3.5 w-3.5 text-cyan-400" />
             )}
-            <span>{copiedLink ? 'Link Copied' : 'Invite Link'}</span>
+            <span>{copiedLink ? t.sw.linkCopiedBtn : t.sw.inviteLinkBtn}</span>
           </button>
 
           <button
             type="button"
             onClick={session.toggleMuted}
-            aria-label={session.muted ? 'Unmute sounds' : 'Mute sounds'}
+            aria-label={session.muted ? t.sw.unmuteAria : t.sw.muteAria}
             className="glass-subtle inline-flex h-8 w-8 items-center justify-center rounded-xl text-[var(--text-secondary)]"
           >
             {session.muted ? (
@@ -583,7 +584,7 @@ export function PaperDrawMode({
           <button
             type="button"
             onClick={() => session.refresh()}
-            aria-label="Refresh session"
+            aria-label={t.sw.refreshSessionAria}
             className="glass-subtle inline-flex h-8 w-8 items-center justify-center rounded-xl text-[var(--text-secondary)]"
           >
             <RefreshCw className="h-3.5 w-3.5" />
@@ -595,7 +596,7 @@ export function PaperDrawMode({
             className="glass-subtle inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-medium text-[var(--text-muted)] hover:text-rose-400"
           >
             <LogOut className="h-3.5 w-3.5" />
-            <span>Exit</span>
+            <span>{t.sw.exitBtn}</span>
           </button>
         </div>
       </div>
@@ -611,8 +612,8 @@ export function PaperDrawMode({
         <div className="glass-subtle rounded-2xl border-cyan-400/35 p-4">
           <div className="text-xs font-bold text-cyan-300">
             {view.status === 'lobby'
-              ? 'Join this session to participate'
-              : 'Reclaim your reset player slot'}
+              ? t.sw.claimLobbyPrompt
+              : t.sw.claimReclaimPrompt}
           </div>
           {unclaimedPlayers.length > 0 && (
             <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -624,7 +625,7 @@ export function PaperDrawMode({
                   onClick={() => void handleQuickClaim(p.id)}
                   className="rounded-full bg-cyan-500/20 px-3 py-1.5 text-xs font-semibold text-cyan-200 ring-1 ring-cyan-400/40 hover:bg-cyan-500/30"
                 >
-                  Claim: {p.name}
+                  {t.sw.claimSlotBtn(p.name)}
                 </button>
               ))}
             </div>
@@ -644,7 +645,7 @@ export function PaperDrawMode({
                 value={joinName}
                 onChange={(e) => setJoinName(e.target.value)}
                 maxLength={24}
-                placeholder="Or enter a new name..."
+                placeholder={t.sw.orNewNamePlaceholder}
                 className="glass-input flex-1 rounded-xl px-3 py-2 text-sm"
               />
               <button
@@ -652,7 +653,7 @@ export function PaperDrawMode({
                 disabled={session.busy || !joinName.trim()}
                 className="rounded-xl bg-indigo-500 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-400 disabled:opacity-45"
               >
-                Join
+                {t.sw.joinBtn}
               </button>
             </form>
           )}
@@ -668,20 +669,20 @@ export function PaperDrawMode({
           <div className="glass-subtle flex flex-col items-center justify-center rounded-2xl p-5 text-center lg:col-span-5">
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-300">
               <QrCode className="h-4 w-4" />
-              <span>Scan to Join on Phone</span>
+              <span>{t.sw.scanToJoin}</span>
             </div>
 
             {qrDataUrl ? (
               <div className="mt-3 rounded-2xl bg-white p-3 shadow-xl">
                 <img
                   src={qrDataUrl}
-                  alt={`QR code to join session ${view.code}`}
+                  alt={t.sw.qrAlt(view.code)}
                   className="h-44 w-44 sm:h-48 sm:w-48"
                 />
               </div>
             ) : (
               <div className="mt-3 rounded-2xl border border-dashed border-[var(--glass-border)] px-6 py-10 text-xs text-[var(--text-muted)]">
-                Share the code or invite link below
+                {t.sw.shareCodeFallback}
               </div>
             )}
 
@@ -689,7 +690,7 @@ export function PaperDrawMode({
               {view.code}
             </div>
             <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
-              Server-side secret derangement · Zero self-draws
+              {t.sw.paperSecuritySubtitle}
             </p>
           </div>
 
@@ -699,7 +700,7 @@ export function PaperDrawMode({
               <div className="mb-3 flex items-center justify-between">
                 <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
                   <Users className="h-4 w-4 text-indigo-400" />
-                  <span>Lobby Roster ({totalCount})</span>
+                  <span>{t.sw.lobbyRosterTitle(totalCount)}</span>
                 </div>
                 {view.myPlayer && !view.myPlayer.isHost && (
                   <button
@@ -708,7 +709,7 @@ export function PaperDrawMode({
                     onClick={() => void session.leaveSession()}
                     className="text-xs font-medium text-rose-400 hover:underline"
                   >
-                    Leave Lobby
+                    {t.sw.leaveLobbyBtn}
                   </button>
                 )}
               </div>
@@ -720,7 +721,7 @@ export function PaperDrawMode({
                     value={newPlayerName}
                     onChange={(e) => setNewPlayerName(e.target.value)}
                     maxLength={24}
-                    placeholder="Pre-add participant name..."
+                    placeholder={t.sw.preAddPlaceholder}
                     className="glass-input flex-1 rounded-xl px-3 py-2 text-sm"
                   />
                   <button
@@ -729,7 +730,7 @@ export function PaperDrawMode({
                     className="inline-flex items-center gap-1 rounded-xl bg-indigo-500 px-3.5 py-2 text-xs font-bold text-white hover:bg-indigo-400 disabled:opacity-45"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    <span>Add</span>
+                    <span>{t.sw.addBtn}</span>
                   </button>
                 </form>
               )}
@@ -749,7 +750,7 @@ export function PaperDrawMode({
                       </span>
                       {view.myPlayer?.id === p.id && (
                         <span className="rounded-full bg-indigo-500/20 px-2 py-0.5 text-[10px] font-bold text-indigo-300">
-                          You
+                          {t.sw.youBadge}
                         </span>
                       )}
                     </div>
@@ -762,7 +763,7 @@ export function PaperDrawMode({
                             : 'bg-amber-500/15 text-amber-300'
                         }`}
                       >
-                        {p.claimedDevice ? 'Phone Ready' : 'Unclaimed'}
+                        {p.claimedDevice ? t.sw.phoneReadyBadge : t.sw.unclaimedBadge}
                       </span>
 
                       {view.isHost && !p.isHost && (
@@ -772,7 +773,7 @@ export function PaperDrawMode({
                               type="button"
                               disabled={session.busy}
                               onClick={() => void session.resetPlayerDevice(p.id)}
-                              title="Reset device lock so this player can rejoin on another browser"
+                              title={t.sw.resetDeviceTitle}
                               className="rounded-lg p-1 text-[var(--text-muted)] hover:bg-cyan-500/15 hover:text-cyan-300"
                             >
                               <RotateCcw className="h-3.5 w-3.5" />
@@ -782,7 +783,7 @@ export function PaperDrawMode({
                             type="button"
                             disabled={session.busy}
                             onClick={() => void session.kickPlayer(p.id)}
-                            aria-label={`Remove ${p.name}`}
+                            aria-label={t.sw.removeAria(p.name)}
                             className="rounded-lg p-1 text-[var(--text-muted)] hover:bg-rose-500/15 hover:text-rose-400"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -806,14 +807,14 @@ export function PaperDrawMode({
                   <Sparkles className="h-4 w-4" />
                   <span>
                     {totalCount < 2
-                      ? 'Need at least 2 players to start'
-                      : `Start Folded-Paper Draw (${totalCount} slips)`}
+                      ? t.sw.needTwoPlayersBtn
+                      : t.sw.startPaperDrawBtn(totalCount)}
                   </span>
                 </button>
               </div>
             ) : (
               <p className="mt-4 text-center text-xs text-[var(--text-secondary)]">
-                Waiting for the Host to start the folded-paper draw...
+                {t.sw.waitingForHostStart}
               </p>
             )}
           </div>
@@ -843,8 +844,7 @@ export function PaperDrawMode({
                   ownerName={view.myPlayer.name}
                 />
                 <p className="mt-4 text-xs text-[var(--text-secondary)]">
-                  Your slip is sealed in your hand! Wait for the Host to trigger
-                  the synchronized reveal.
+                  {t.sw.sealedInHandHint}
                 </p>
               </div>
             ) : (
@@ -856,7 +856,7 @@ export function PaperDrawMode({
                   onPickSlip={() => undefined}
                 />
                 <p className="mt-3 text-xs text-[var(--text-muted)]">
-                  Live bowl preview — players are pulling slips on their phones.
+                  {t.sw.liveBowlPreviewHint}
                 </p>
               </div>
             )}
@@ -866,7 +866,7 @@ export function PaperDrawMode({
           <div className="glass-subtle flex flex-col justify-between rounded-2xl p-5 lg:col-span-5">
             <div>
               <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)]">
-                <span>Slips Pulled</span>
+                <span>{t.sw.slipsPulledLabel}</span>
                 <span className="tabular-metrics text-cyan-300">
                   {pickedCount} / {totalCount}
                 </span>
@@ -911,7 +911,7 @@ export function PaperDrawMode({
                     className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-500/25 transition hover:brightness-110"
                   >
                     <Sparkles className="h-4 w-4" />
-                    <span>Reveal Together! (3-2-1)</span>
+                    <span>{t.sw.revealTogetherBtn}</span>
                   </button>
                 ) : (
                   <button
@@ -922,7 +922,7 @@ export function PaperDrawMode({
                   >
                     <Sparkles className="h-4 w-4" />
                     <span>
-                      Auto-Pick Remaining ({totalCount - pickedCount}) &amp; Reveal
+                      {t.sw.autoPickRevealBtn(totalCount - pickedCount)}
                     </span>
                   </button>
                 )}
@@ -934,7 +934,7 @@ export function PaperDrawMode({
                   className="glass-subtle inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  <span>Back to Lobby</span>
+                  <span>{t.sw.backToLobbyBtn}</span>
                 </button>
               </div>
             )}
@@ -975,11 +975,10 @@ export function PaperDrawMode({
               <div className="py-4">
                 <ShieldCheck className="mx-auto h-8 w-8 text-emerald-400" />
                 <p className="mt-2 text-sm font-semibold text-[var(--text-primary)]">
-                  All players have unfolded their secret papers!
+                  {t.sw.allUnfoldedTitle}
                 </p>
                 <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                  Individual matches remain private on the server until the Host
-                  unlocks the Full Board.
+                  {t.sw.allUnfoldedSubtitle}
                 </p>
               </div>
             )}
@@ -996,7 +995,7 @@ export function PaperDrawMode({
                       className="glass-subtle inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-amber-300 ring-1 ring-amber-400/35 hover:bg-amber-500/15"
                     >
                       <Eye className="h-3.5 w-3.5" />
-                      <span>Reveal Full Board to Everyone</span>
+                      <span>{t.sw.revealFullBoardBtn}</span>
                     </button>
                   ) : (
                     <button
@@ -1009,7 +1008,7 @@ export function PaperDrawMode({
                       className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 shadow-lg hover:bg-amber-400"
                     >
                       <Check className="h-3.5 w-3.5" />
-                      <span>Confirm: Show All Pairings</span>
+                      <span>{t.sw.confirmShowAllPairingsBtn}</span>
                     </button>
                   )
                 ) : (
@@ -1027,8 +1026,8 @@ export function PaperDrawMode({
                       )}
                       <span>
                         {archivedFeedback
-                          ? 'Saved to DB Assets!'
-                          : 'Save Pairings to DB Assets'}
+                          ? t.sw.savedToDbAssetsBtn
+                          : t.sw.savePairingsToDbBtn}
                       </span>
                     </button>
                   )
@@ -1044,7 +1043,7 @@ export function PaperDrawMode({
                   className="glass-subtle inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-indigo-400/50"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  <span>New Round (Keep Players)</span>
+                  <span>{t.sw.newRoundKeepPlayersBtn}</span>
                 </button>
               </div>
             )}
@@ -1056,7 +1055,7 @@ export function PaperDrawMode({
               <div className="mb-3 flex items-center justify-between">
                 <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-emerald-400 uppercase">
                   <ShieldCheck className="h-4 w-4" />
-                  <span>Full Pairings Board ({view.pairings.length})</span>
+                  <span>{t.sw.fullPairingsBoardTitle(view.pairings.length)}</span>
                 </div>
                 <button
                   type="button"
@@ -1075,7 +1074,7 @@ export function PaperDrawMode({
                   ) : (
                     <Copy className="h-3 w-3" />
                   )}
-                  <span>{copiedBoard ? 'Copied' : 'Copy All'}</span>
+                  <span>{copiedBoard ? t.copied : t.sw.copyAllBtn}</span>
                 </button>
               </div>
 

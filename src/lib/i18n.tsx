@@ -448,6 +448,316 @@ export interface Translations {
     tapSeatHint: string;
     headsUpNote: string;
   };
+  sw: {
+    // Header & Presets
+    sharedLinkBadge: string;
+    wheelTitleAria: string;
+    wheelTitlePlaceholder: string;
+    openDbAssetsTitle: string;
+    syncing: string;
+    providerUpstash: string;
+    providerLocalNoSql: string;
+    providerLocalCache: string;
+    csprngFair: string;
+    inspectFairnessTitle: string;
+    presetsBtn: string;
+    curatedTemplates: string;
+    slicesCount: (n: number) => string;
+    presets: Record<string, { name: string; tagline: string }>;
+
+    // Main Page
+    spinModeAria: string;
+    modeFree: string;
+    modeTurnDraw: string;
+    modePaperDraw: string;
+    pressSpacePrefix: string;
+    pressSpaceSuffix: string;
+    allDrawnTitle: (n: number) => string;
+    allDrawnSubtitle: string;
+    newDrawBtn: string;
+    turnBadge: (current: number, total: number) => string;
+    whoseTurn: (name: string) => string;
+    eligiblePoolStatus: (eligible: number, inPool: number) => string;
+    selfExcluded: (name: string) => string;
+    deadlockReason: (targetName: string) => string;
+    spinningStatus: (rpm: string, remainingSec: string) => string;
+    idleOddsStatus: (count: number, pct: string) => string;
+    startNewDrawBtn: string;
+    spinningBtn: string;
+    spinForBtn: (name: string) => string;
+    spinWheelBtn: string;
+    drawerDrewLabel: (name: string) => string;
+    lastWinnerLabel: string;
+    poweredByCsprng: string;
+    srDrawerDrew: (drawer: string, winner: string) => string;
+    srWinnerSelected: (winner: string) => string;
+    dockAria: string;
+    tabDraw: string;
+    tabPool: string;
+    tabEntries: string;
+    tabDbAssets: string;
+    tabTelemetry: string;
+    foldedPaperArchiveName: (title: string) => string;
+
+    // Canvas
+    canvasAria: (n: number) => string;
+    hubSpinningAria: string;
+    hubSpinAria: string;
+    hubLive: string;
+    hubDone: string;
+    hubSpin: string;
+    wheelBadgeAlt: string;
+
+    // Entries Panel
+    poolLockedBanner: string;
+    resetDrawBtn: string;
+    wheelEntriesTitle: string;
+    slicesEachStatus: (count: number, pct: string) => string;
+    addEntryPlaceholder: string;
+    addBtn: string;
+    bulkPlaceholder: string;
+    bulkMinLinesError: string;
+    cancelBtn: string;
+    applyLinesBtn: string;
+    shuffleBtn: string;
+    shuffleTitle: string;
+    sortBtn: string;
+    listViewBtn: string;
+    bulkEditBtn: string;
+    resetBtn: string;
+    resetTitle: string;
+    pickColorTitle: string;
+    colorForAria: (label: string) => string;
+    optionAria: (n: number) => string;
+    removeAria: (label: string) => string;
+    slicePaletteTitle: string;
+    resetCustomTints: string;
+    paletteNames: Record<'jewel' | 'aurora' | 'sunset' | 'neon', string>;
+    savedLocallyTitle: string;
+    savedFeedback: string;
+    saveCurrentBtn: string;
+    savedLocallyEmpty: string;
+    savedWheelMeta: (count: number, paletteName: string) => string;
+    deleteSavedWheelAria: (title: string) => string;
+
+    // Draw Pool Panel
+    noSelfDrawTitle: string;
+    noSelfDrawDesc: string;
+    shuffleOrderBtn: string;
+    shuffleOrderLockedTitle: string;
+    shuffleOrderTitle: string;
+    editPoolLink: string;
+    turnQueueTitle: string;
+    doneCount: (done: number, total: number) => string;
+    statusDrawn: string;
+    statusUpNext: string;
+    statusWaiting: string;
+    poolStatusTitle: string;
+    remainingCount: (n: number) => string;
+    selfTag: string;
+    poolTitlePulled: string;
+    poolTitleSelf: string;
+    poolTitleLocked: string;
+    poolTitleAvailable: string;
+    drawnPairingsTitle: (n: number) => string;
+    revealTitle: string;
+    hideTitle: string;
+    revealBtn: string;
+    hideBtn: string;
+    copyBtn: string;
+    spinFirstHint: (name: string) => string;
+    defaultParticipant1: string;
+
+    // Telemetry Panel
+    liveTelemetryTitle: string;
+    statusSampling: string;
+    statusIdle: string;
+    angularVelocityLabel: string;
+    degPerSec: string;
+    rotationalSpeedLabel: string;
+    underPointerLabel: string;
+    metricRemaining: string;
+    metricPegHits: string;
+    metricSliceOdds: string;
+    metricArcWidth: string;
+    physicsControlsTitle: string;
+    spinDurationLabel: string;
+    launchRevolutionsLabel: string;
+    turnsCount: (n: number) => string;
+    frictionCurveLabel: string;
+    frictionNames: Record<'cubic' | 'quartic' | 'quintic', string>;
+    fairnessProofTitle: string;
+    zeroModuloBias: string;
+    fairnessEmptyPrefix: string;
+    fairnessEmptySuffix: string;
+    proofEntropy: string;
+    proofNormalizedU: string;
+    proofSliceMapping: string;
+    proofSliceMappingVal: (idx: number, total: number) => string;
+    proofDeltaRotation: string;
+    recentSpinsTitle: (n: number) => string;
+    clearBtn: string;
+    noSpinsYet: string;
+    spinHistoryTitle: (hex: string, time: string) => string;
+
+    // DB Assets Panel
+    dbConnectedUpstash: string;
+    dbConnectedLocalNoSql: string;
+    dbOfflineCache: string;
+    lastSynced: (time: string) => string;
+    readyToSync: string;
+    syncBtn: string;
+    toastSynced: string;
+    roomLabel: string;
+    roomAria: string;
+    switchBtn: string;
+    saveAssetsTitle: string;
+    assetNamePlaceholder: string;
+    saveWheelBtn: string;
+    saveDrawPoolBtn: string;
+    savePaletteBtn: string;
+    saveHistoryBtn: (n: number) => string;
+    toastSavedWheel: (name: string) => string;
+    toastSavedDraw: (name: string) => string;
+    toastSavedPalette: (name: string) => string;
+    toastSavedHistory: (name: string) => string;
+    toastSavedMedia: (name: string) => string;
+    toastLoadedAsset: (name: string) => string;
+    defaultWheelAssetName: string;
+    defaultPaletteAssetName: string;
+    defaultHistoryAssetName: (n: number) => string;
+    brandImageTitle: string;
+    headerLogoBtn: string;
+    hubBadgeBtn: string;
+    uploadSaveBtn: string;
+    resetLogoBtn: string;
+    resetBadgeBtn: string;
+    resetPaletteBtn: string;
+    uploadImageError: string;
+    savedInDbTitle: (n: number) => string;
+    filterAll: string;
+    filterWheels: string;
+    filterDraws: string;
+    filterMedia: string;
+    filterPalettes: string;
+    filterHistory: string;
+    kindLabels: Record<'wheel' | 'draw-session' | 'palette' | 'media' | 'history', string>;
+    emptyAssetsCategory: string;
+    assetMetaSlices: (n: number) => string;
+    assetMetaDraws: (done: number, total: number) => string;
+    assetMetaColors: (n: number) => string;
+    assetMetaSpins: (n: number) => string;
+    mediaRoleLabels: Record<'header-logo' | 'wheel-badge', string>;
+    activeBtn: string;
+    loadBtn: string;
+    deleteAssetAria: (name: string) => string;
+
+    // Winner Modal
+    closeModalAria: string;
+    turnWinnerBadge: (turn: number, total: number, drawer: string) => string;
+    selectedOutcomeBadge: string;
+    pulledFromPool: (label: string, remaining: number) => string;
+    nextTurnBtn: (name: string) => string;
+    viewAllPairingsBtn: string;
+    spinAgainBtn: string;
+
+    // Folded Paper Draw
+    paperTitle: string;
+    paperSubtitle: string;
+    resumeCodeBtn: (code: string) => string;
+    unmuteAria: string;
+    muteAria: string;
+    joinPhoneTitle: string;
+    joinPhoneSubtitle: string;
+    sessionCodeLabel: string;
+    sessionCodePlaceholder: string;
+    tapToClaimHint: string;
+    yourNameLabel: string;
+    yourNamePlaceholder: string;
+    joinSessionBtn: string;
+    hostControlsTitle: string;
+    createNewTab: string;
+    hostReLoginTab: string;
+    eventTitleLabel: string;
+    hostNameLabel: string;
+    hostPinLabel: string;
+    hostPinPlaceholder: string;
+    hostParticipatesLabel: string;
+    importWheelLabel: (n: number) => string;
+    createPaperSessionBtn: string;
+    codePlaceholder6: string;
+    hostPinShortLabel: string;
+    hostPinEnterPlaceholder: string;
+    logInHostBtn: string;
+    defaultEventTitle: string;
+    defaultHostName: string;
+    paperStatus: Record<'lobby' | 'drawing' | 'revealed', string>;
+    roleHost: string;
+    joinedAs: (name: string) => string;
+    roleObserver: string;
+    codeBtn: string;
+    linkCopiedBtn: string;
+    inviteLinkBtn: string;
+    refreshSessionAria: string;
+    exitBtn: string;
+    claimLobbyPrompt: string;
+    claimReclaimPrompt: string;
+    claimSlotBtn: (name: string) => string;
+    orNewNamePlaceholder: string;
+    joinBtn: string;
+    scanToJoin: string;
+    qrAlt: (code: string) => string;
+    shareCodeFallback: string;
+    paperSecuritySubtitle: string;
+    lobbyRosterTitle: (n: number) => string;
+    leaveLobbyBtn: string;
+    preAddPlaceholder: string;
+    youBadge: string;
+    phoneReadyBadge: string;
+    unclaimedBadge: string;
+    resetDeviceTitle: string;
+    needTwoPlayersBtn: string;
+    startPaperDrawBtn: (n: number) => string;
+    waitingForHostStart: string;
+    sealedInHandHint: string;
+    liveBowlPreviewHint: string;
+    slipsPulledLabel: string;
+    revealTogetherBtn: string;
+    autoPickRevealBtn: (n: number) => string;
+    backToLobbyBtn: string;
+    allUnfoldedTitle: string;
+    allUnfoldedSubtitle: string;
+    revealFullBoardBtn: string;
+    confirmShowAllPairingsBtn: string;
+    savedToDbAssetsBtn: string;
+    savePairingsToDbBtn: string;
+    newRoundKeepPlayersBtn: string;
+    fullPairingsBoardTitle: (n: number) => string;
+    copyAllBtn: string;
+    bowlAria: string;
+    releaseToPullBadge: string;
+    slipAria: (n: number) => string;
+    allSlipsPulled: string;
+    bowlGestureHint: string;
+    shakeBowlBtn: string;
+    tiltShakeOnBtn: string;
+    tiltShakeOffBtn: string;
+    motionDeniedNote: string;
+    sensorsUnavailableNote: string;
+    sealLine1: string;
+    sealLine2: string;
+    ownerSealedPaper: (name: string) => string;
+    sealedPaperDefault: string;
+    unfoldingSyncHint: string;
+    tiltWaitingHint: string;
+    youDrewHeader: (name: string) => string;
+    yourSecretMatch: string;
+    keepSecretHint: string;
+    hiddenPrivacyLabel: string;
+    unfoldingLabel: string;
+    peekAgainBtn: string;
+    hidePaperBtn: string;
+  };
 }
 
 const ZH: Translations = {
@@ -955,6 +1265,365 @@ const ZH: Translations = {
     dealerMovedNotice: (name) => `莊家 (D) 轉去 ${name}`,
     tapSeatHint: '點擊任何座位可快速補碼、設莊家或管理籌碼',
     headsUpNote: '單挑規則：莊家 = 細盲 (D·SB)',
+  },
+  sw: {
+    // Header & Presets
+    sharedLinkBadge: '分享連結',
+    wheelTitleAria: '輪盤名稱',
+    wheelTitlePlaceholder: '幫你個輪盤改名...',
+    openDbAssetsTitle: '打開雲端資料庫資源管理',
+    syncing: '同步中...',
+    providerUpstash: 'Upstash DB',
+    providerLocalNoSql: 'NoSQL DB',
+    providerLocalCache: '本地快取',
+    csprngFair: 'CSPRNG 公平',
+    inspectFairnessTitle: '查看 CSPRNG 公平證明及即時數據',
+    presetsBtn: '範本',
+    curatedTemplates: '精選範本',
+    slicesCount: (n) => `${n} 格`,
+    presets: {
+      'christmas-draw': {
+        name: '聖誕交換禮物',
+        tagline: '聖誕 Secret Santa 同幸運抽籤',
+      },
+      'lunch-picker': {
+        name: 'Lunch 揀邊間',
+        tagline: '5 秒搞掂今晚/晏晝食咩',
+      },
+      'giveaway-raffle': {
+        name: '幸運大抽獎',
+        tagline: '可驗證公平 CSPRNG 抽獎',
+      },
+      'team-standup': {
+        name: '隊員輪流',
+        tagline: '抽下一個主持或 demo 嘅人',
+      },
+      'decision-maker': {
+        name: '快速決定',
+        tagline: '唔使再諗，一轉決定',
+      },
+      'recharge-break': {
+        name: '叉電小休',
+        tagline: '健康 10 分鐘休息靈感',
+      },
+    },
+
+    // Main Page
+    spinModeAria: '轉盤模式',
+    modeFree: '自由轉盤',
+    modeTurnDraw: '輪流抽籤',
+    modePaperDraw: '摺紙抽籤',
+    pressSpacePrefix: '按',
+    pressSpaceSuffix: '開始轉',
+    allDrawnTitle: (n) => `全部 ${n} 位參加者已抽籤！`,
+    allDrawnSubtitle: '零自抽 · 每位名字都已乾淨抽出。',
+    newDrawBtn: '開新一輪',
+    turnBadge: (current, total) => `第 ${current} / ${total} 轉`,
+    whoseTurn: (name) => `輪到 ${name}`,
+    eligiblePoolStatus: (eligible, inPool) => `${eligible} 個可抽 · 剩餘 ${inPool} 人`,
+    selfExcluded: (name) => `已排除自己：${name}`,
+    deadlockReason: (targetName) =>
+      `已鎖定為「${targetName}」，避免最後一人只剩返自己抽自己。`,
+    spinningStatus: (rpm, remainingSec) => `${rpm} RPM · 仲有 ${remainingSec} 秒`,
+    idleOddsStatus: (count, pct) => `${count} 格 · 每格 ${pct}% 平均機率`,
+    startNewDrawBtn: '開始新一輪抽籤',
+    spinningBtn: '轉動中...',
+    spinForBtn: (name) => `幫 ${name} 轉`,
+    spinWheelBtn: '開始轉盤',
+    drawerDrewLabel: (name) => `${name} 抽中：`,
+    lastWinnerLabel: '上次結果：',
+    poweredByCsprng: '採用 Web Crypto CSPRNG 公平隨機',
+    srDrawerDrew: (drawer, winner) => `${drawer} 抽中咗 ${winner}`,
+    srWinnerSelected: (winner) => `抽中結果：${winner}`,
+    dockAria: '輪盤設定、資料庫資源及即時數據',
+    tabDraw: '抽籤',
+    tabPool: '籤池',
+    tabEntries: '選項',
+    tabDbAssets: '資料庫',
+    tabTelemetry: '數據',
+    foldedPaperArchiveName: (title) => `${title}（摺紙抽籤）`,
+
+    // Canvas
+    canvasAria: (n) => `包含 ${n} 個選項嘅抽獎輪盤`,
+    hubSpinningAria: '輪盤轉動中',
+    hubSpinAria: '轉動輪盤',
+    hubLive: '轉緊',
+    hubDone: '完成',
+    hubSpin: 'SPIN',
+    wheelBadgeAlt: '輪盤中心徽章',
+
+    // Entries Panel
+    poolLockedBanner: '輪流抽籤進行緊，暫時鎖定唔可以改名單。',
+    resetDrawBtn: '重設抽籤',
+    wheelEntriesTitle: '輪盤選項',
+    slicesEachStatus: (count, pct) => `${count} 格 · 每格 ${pct}%`,
+    addEntryPlaceholder: '輸入參加者或選項...',
+    addBtn: '加入',
+    bulkPlaceholder: '每行輸入一個選項...',
+    bulkMinLinesError: '請最少輸入 2 行非空白選項。',
+    cancelBtn: '取消',
+    applyLinesBtn: '套用選項',
+    shuffleBtn: '洗牌',
+    shuffleTitle: '使用 Web Crypto CSPRNG 隨機洗亂次序',
+    sortBtn: '排序',
+    listViewBtn: '列表檢視',
+    bulkEditBtn: '批次編輯',
+    resetBtn: '重設',
+    resetTitle: '還原預設輪盤',
+    pickColorTitle: '自訂呢一格嘅顏色',
+    colorForAria: (label) => `${label} 嘅顏色`,
+    optionAria: (n) => `選項 ${n}`,
+    removeAria: (label) => `移除 ${label}`,
+    slicePaletteTitle: '扇形配色',
+    resetCustomTints: '重設自訂顏色',
+    paletteNames: {
+      jewel: '寶石稜鏡',
+      aurora: '極光幻彩',
+      sunset: '日落奢華',
+      neon: '暗夜霓虹',
+    },
+    savedLocallyTitle: '本地已儲存',
+    savedFeedback: '已儲存！',
+    saveCurrentBtn: '儲存目前',
+    savedLocallyEmpty: '將自訂輪盤儲存在呢部瀏覽器，方便下次一鍵重用。',
+    savedWheelMeta: (count, paletteName) => `${count} 格 · ${paletteName}`,
+    deleteSavedWheelAria: (title) => `刪除已儲存輪盤 ${title}`,
+
+    // Draw Pool Panel
+    noSelfDrawTitle: '防自抽籤池規則',
+    noSelfDrawDesc:
+      '每位參加者輪流轉盤抽籤：輪到自己時會自動排除自己個名，抽過嘅名會從籤池移除，仲有防死結保護確保最後一人唔會抽返自己。',
+    shuffleOrderBtn: '洗亂次序',
+    shuffleOrderLockedTitle: '請先重設抽籤先可以洗亂次序',
+    shuffleOrderTitle: '用 CSPRNG 隨機洗亂抽籤次序',
+    editPoolLink: '編輯名單 →',
+    turnQueueTitle: '抽籤次序',
+    doneCount: (done, total) => `已完成 ${done} / ${total}`,
+    statusDrawn: '已抽',
+    statusUpNext: '輪到你',
+    statusWaiting: '等候中',
+    poolStatusTitle: '籤池狀態',
+    remainingCount: (n) => `剩餘 ${n} 人`,
+    selfTag: '（自己）',
+    poolTitlePulled: '已抽出籤池',
+    poolTitleSelf: '輪到自己時已排除',
+    poolTitleLocked: '防死結保護鎖定目標',
+    poolTitleAvailable: '仍然喺籤池入面',
+    drawnPairingsTitle: (n) => `配對結果 (${n})`,
+    revealTitle: '顯示抽籤結果',
+    hideTitle: '隱藏抽籤結果（Secret Santa 模式）',
+    revealBtn: '顯示',
+    hideBtn: '隱藏',
+    copyBtn: '複製',
+    spinFirstHint: (name) => `幫 ${name} 轉動輪盤，記錄第一個抽籤結果。`,
+    defaultParticipant1: '參加者 1',
+
+    // Telemetry Panel
+    liveTelemetryTitle: '即時轉動數據',
+    statusSampling: '採樣中',
+    statusIdle: '待機',
+    angularVelocityLabel: '角速度',
+    degPerSec: '度/秒',
+    rotationalSpeedLabel: '轉速',
+    underPointerLabel: '指針目前指向：',
+    metricRemaining: '剩餘時間',
+    metricPegHits: '撞釘次數',
+    metricSliceOdds: '單格機率',
+    metricArcWidth: '扇形角度',
+    physicsControlsTitle: '物理參數設定',
+    spinDurationLabel: '轉動時間',
+    launchRevolutionsLabel: '起步圈數',
+    turnsCount: (n) => `${n} 圈`,
+    frictionCurveLabel: '減速摩擦曲線',
+    frictionNames: {
+      cubic: '平滑 (Cubic)',
+      quartic: '自然 (Quartic)',
+      quintic: '戲劇 (Quintic)',
+    },
+    fairnessProofTitle: 'CSPRNG 公平證明',
+    zeroModuloBias: '零取模偏差',
+    fairnessEmptyPrefix: '每次轉動都會使用',
+    fairnessEmptySuffix: '配合拒絕採樣。轉動輪盤後可查看呢次嘅可驗證隨機熵值證明。',
+    proofEntropy: '熵值 (uint32)',
+    proofNormalizedU: '標準化數值 u',
+    proofSliceMapping: '扇形對應',
+    proofSliceMappingVal: (idx, total) => `第 ${idx} 格 / 共 ${total} 格`,
+    proofDeltaRotation: '總轉動角度',
+    recentSpinsTitle: (n) => `最近結果 (${n})`,
+    clearBtn: '清除',
+    noSpinsYet: '今次未有轉動記錄。',
+    spinHistoryTitle: (hex, time) => `熵值 ${hex} · ${time}`,
+
+    // DB Assets Panel
+    dbConnectedUpstash: '已連接 Upstash Redis (Vercel)',
+    dbConnectedLocalNoSql: '使用本地 NoSQL 開發資料庫',
+    dbOfflineCache: '離線瀏覽器快取',
+    lastSynced: (time) => `上次同步：${time}`,
+    readyToSync: '準備好同步',
+    syncBtn: '同步',
+    toastSynced: '已同步至 NoSQL 資料庫',
+    roomLabel: '房間：',
+    roomAria: '資料庫工作空間房間 ID',
+    switchBtn: '切換',
+    saveAssetsTitle: '儲存資源至資料庫',
+    assetNamePlaceholder: '資源名稱（可留空自動命名）...',
+    saveWheelBtn: '儲存輪盤',
+    saveDrawPoolBtn: '儲存籤池',
+    savePaletteBtn: '儲存配色',
+    saveHistoryBtn: (n) => `儲存記錄 (${n})`,
+    toastSavedWheel: (name) => `已將輪盤「${name}」存入資料庫`,
+    toastSavedDraw: (name) => `已將抽籤記錄「${name}」存入資料庫`,
+    toastSavedPalette: (name) => `已將配色「${name}」存入資料庫`,
+    toastSavedHistory: (name) => `已將記錄「${name}」存入資料庫`,
+    toastSavedMedia: (name) => `已儲存並套用圖片「${name}」`,
+    toastLoadedAsset: (name) => `已載入「${name}」`,
+    defaultWheelAssetName: '輪盤',
+    defaultPaletteAssetName: '自訂',
+    defaultHistoryAssetName: (n) => `轉盤記錄 (${n} 次)`,
+    brandImageTitle: '上傳品牌圖片資源',
+    headerLogoBtn: '頁首標誌',
+    hubBadgeBtn: '中心徽章',
+    uploadSaveBtn: '上傳並存入資料庫',
+    resetLogoBtn: '重設標誌',
+    resetBadgeBtn: '重設徽章',
+    resetPaletteBtn: '重設配色',
+    uploadImageError: '處理圖片失敗。',
+    savedInDbTitle: (n) => `資料庫已存資源 (${n})`,
+    filterAll: '全部',
+    filterWheels: '輪盤',
+    filterDraws: '抽籤',
+    filterMedia: '圖片',
+    filterPalettes: '配色',
+    filterHistory: '記錄',
+    kindLabels: {
+      wheel: '輪盤',
+      'draw-session': '抽籤',
+      palette: '配色',
+      media: '圖片',
+      history: '記錄',
+    },
+    emptyAssetsCategory: '呢個分類暫時未有儲存任何資源。用上面嘅掣就可以將輪盤、籤池、配色、記錄或圖片存入 NoSQL 資料庫。',
+    assetMetaSlices: (n) => `${n} 格`,
+    assetMetaDraws: (done, total) => `${done}/${total} 已抽`,
+    assetMetaColors: (n) => `${n} 色`,
+    assetMetaSpins: (n) => `${n} 次`,
+    mediaRoleLabels: {
+      'header-logo': '頁首標誌',
+      'wheel-badge': '中心徽章',
+    },
+    activeBtn: '使用中',
+    loadBtn: '載入',
+    deleteAssetAria: (name) => `刪除資源 ${name}`,
+
+    // Winner Modal
+    closeModalAria: '關閉結果視窗',
+    turnWinnerBadge: (turn, total, drawer) => `第 ${turn}/${total} 轉 · ${drawer} 抽中`,
+    selectedOutcomeBadge: '抽中結果',
+    pulledFromPool: (label, remaining) => `「${label}」已從籤池抽出（剩餘 ${remaining} 人）。`,
+    nextTurnBtn: (name) => `下一位：${name}`,
+    viewAllPairingsBtn: '查看全部配對',
+    spinAgainBtn: '再轉一次',
+
+    // Folded Paper Draw
+    paperTitle: '多人摺紙抽籤',
+    paperSubtitle: '每人用自己手機入房，喺物理碗入面掹一張摺紙，最後 3-2-1 一齊打開揭曉！',
+    resumeCodeBtn: (code) => `繼續 ${code}`,
+    unmuteAria: '開啟音效',
+    muteAria: '靜音',
+    joinPhoneTitle: '用手機加入抽籤',
+    joinPhoneSubtitle: '輸入主持人畫面上嘅 6 位房間碼，或者掃描 QR code 入房。',
+    sessionCodeLabel: '房間碼',
+    sessionCodePlaceholder: '例如：XMAS26',
+    tapToClaimHint: '點擊你嘅名字認領預先加入嘅位：',
+    yourNameLabel: '你嘅名字',
+    yourNamePlaceholder: '輸入你嘅名字...',
+    joinSessionBtn: '加入房間',
+    hostControlsTitle: '主持人控制台',
+    createNewTab: '開新房',
+    hostReLoginTab: '主持重登',
+    eventTitleLabel: '活動名稱',
+    hostNameLabel: '主持名字',
+    hostPinLabel: '主持 PIN 碼（4–12 位）',
+    hostPinPlaceholder: '例如：2026',
+    hostParticipatesLabel: '我都要一齊參加抽籤',
+    importWheelLabel: (n) => `匯入目前輪盤嘅 ${n} 位參加者`,
+    createPaperSessionBtn: '建立摺紙抽籤房間',
+    codePlaceholder6: '6 位房間碼',
+    hostPinShortLabel: '主持 PIN 碼',
+    hostPinEnterPlaceholder: '輸入主持 PIN 碼',
+    logInHostBtn: '以主持身份登入',
+    defaultEventTitle: '聖誕交換禮物',
+    defaultHostName: '主持人',
+    paperStatus: {
+      lobby: '等候入房',
+      drawing: '抽紙中',
+      revealed: '已揭曉',
+    },
+    roleHost: '主持人',
+    joinedAs: (name) => `已以「${name}」身份入房`,
+    roleObserver: '旁觀者',
+    codeBtn: '房間碼',
+    linkCopiedBtn: '已複製連結',
+    inviteLinkBtn: '邀請連結',
+    refreshSessionAria: '重新整理房間',
+    exitBtn: '離開',
+    claimLobbyPrompt: '加入呢間房一齊參加抽籤',
+    claimReclaimPrompt: '重新認領你嘅玩家位置',
+    claimSlotBtn: (name) => `認領：${name}`,
+    orNewNamePlaceholder: '或者輸入新名字...',
+    joinBtn: '加入',
+    scanToJoin: '手機掃描 QR code 入房',
+    qrAlt: (code) => `加入房間 ${code} 嘅 QR code`,
+    shareCodeFallback: '將下面嘅房間碼或邀請連結分享畀朋友',
+    paperSecuritySubtitle: '伺服器端加密錯排 · 絕對零自抽',
+    lobbyRosterTitle: (n) => `房間名單 (${n})`,
+    leaveLobbyBtn: '離開大堂',
+    preAddPlaceholder: '預先加入參加者名字...',
+    youBadge: '你',
+    phoneReadyBadge: '已就緒',
+    unclaimedBadge: '未認領',
+    resetDeviceTitle: '解除裝置鎖定，畀呢位玩家可以用另一部瀏覽器重入',
+    needTwoPlayersBtn: '最少需要 2 位玩家先可以開始',
+    startPaperDrawBtn: (n) => `開始摺紙抽籤（${n} 張紙）`,
+    waitingForHostStart: '等待主持人開始摺紙抽籤...',
+    sealedInHandHint: '你嘅摺紙已經封好喺手！等主持人一齊開估啦。',
+    liveBowlPreviewHint: '即時碗內預覽 —— 參加者正喺各自手機上掹紙。',
+    slipsPulledLabel: '已掹紙進度',
+    revealTogetherBtn: '一齊打開！（3-2-1）',
+    autoPickRevealBtn: (n) => `幫淨低 ${n} 人代抽並揭曉`,
+    backToLobbyBtn: '返回大堂',
+    allUnfoldedTitle: '所有玩家已經打開自己嘅神秘摺紙！',
+    allUnfoldedSubtitle: '個別配對結果會保持私密，直到主持人解鎖完整名單。',
+    revealFullBoardBtn: '向所有人公開完整名單',
+    confirmShowAllPairingsBtn: '確定公開全部配對',
+    savedToDbAssetsBtn: '已存入資料庫！',
+    savePairingsToDbBtn: '將配對結果存入資料庫',
+    newRoundKeepPlayersBtn: '開新一輪（保留名單）',
+    fullPairingsBoardTitle: (n) => `完整配對名單 (${n})`,
+    copyAllBtn: '全部複製',
+    bowlAria: '互動摺紙抽籤碗',
+    releaseToPullBadge: '放手抽出摺紙！',
+    slipAria: (n) => `第 ${n} 張摺紙`,
+    allSlipsPulled: '全部摺紙已經被抽晒啦！',
+    bowlGestureHint: '輕點一張摺紙、拖出碗外抽出，或者滑動攪勻',
+    shakeBowlBtn: '搖勻個碗',
+    tiltShakeOnBtn: '傾斜／搖晃：開',
+    tiltShakeOffBtn: '手機傾斜／搖晃',
+    motionDeniedNote: '此裝置拒絕咗動態感應器權限。',
+    sensorsUnavailableNote: '呢個瀏覽器唔支援傾斜／搖晃感應器。',
+    sealLine1: '聖誕',
+    sealLine2: '封印',
+    ownerSealedPaper: (name) => `${name} 嘅密封摺紙`,
+    sealedPaperDefault: '密封摺紙',
+    unfoldingSyncHint: '同步打開中...',
+    tiltWaitingHint: '用手指傾斜睇睇 · 等緊揭曉',
+    youDrewHeader: (name) => `${name}，你抽中咗`,
+    yourSecretMatch: '你嘅神秘配對',
+    keepSecretHint: '交換禮物前記住保密呀！',
+    hiddenPrivacyLabel: '已隱藏保護私隱',
+    unfoldingLabel: '打開中...',
+    peekAgainBtn: '再偷睇一次',
+    hidePaperBtn: '遮住摺紙（防偷睇）',
   },
 };
 
@@ -1465,6 +2134,370 @@ const EN: Translations = {
     dealerMovedNotice: (name) => `Dealer (D) moved to ${name}`,
     tapSeatHint: 'Tap any seat to quick-rebuy, move Dealer, or manage stack',
     headsUpNote: 'Heads-up: Dealer posts SB (D·SB)',
+  },
+  sw: {
+    // Header & Presets
+    sharedLinkBadge: 'Shared Link',
+    wheelTitleAria: 'Wheel title',
+    wheelTitlePlaceholder: 'Name your wheel...',
+    openDbAssetsTitle: 'Open Cloud NoSQL DB Assets Manager',
+    syncing: 'Syncing...',
+    providerUpstash: 'Upstash DB',
+    providerLocalNoSql: 'NoSQL DB',
+    providerLocalCache: 'Local Cache',
+    csprngFair: 'CSPRNG Fair',
+    inspectFairnessTitle: 'Inspect CSPRNG fairness proof & live telemetry',
+    presetsBtn: 'Presets',
+    curatedTemplates: 'Curated Templates',
+    slicesCount: (n) => `${n} slices`,
+    presets: {
+      'christmas-draw': {
+        name: 'Christmas Exchange',
+        tagline: 'Christmas Secret Santa & Lucky Draw',
+      },
+      'lunch-picker': {
+        name: 'Lunch Picker',
+        tagline: 'End team lunch debates in 5 seconds',
+      },
+      'giveaway-raffle': {
+        name: 'Giveaway Raffle',
+        tagline: 'Provably fair CSPRNG prize draw',
+      },
+      'team-standup': {
+        name: 'Team Standup',
+        tagline: 'Pick who leads or demos next',
+      },
+      'decision-maker': {
+        name: 'Quick Decision',
+        tagline: 'Break analysis paralysis fast',
+      },
+      'recharge-break': {
+        name: 'Recharge Break',
+        tagline: 'Healthy 10-minute focus reset',
+      },
+    },
+
+    // Main Page
+    spinModeAria: 'Spin mode',
+    modeFree: 'Free Spin',
+    modeTurnDraw: 'Turn-by-Turn Draw',
+    modePaperDraw: 'Folded Paper',
+    pressSpacePrefix: 'Press',
+    pressSpaceSuffix: 'to spin',
+    allDrawnTitle: (n) => `All ${n} Participants Have Drawn!`,
+    allDrawnSubtitle: 'Zero self-draws · Every name was pulled cleanly from the pool.',
+    newDrawBtn: 'New Draw',
+    turnBadge: (current, total) => `Turn ${current} / ${total}`,
+    whoseTurn: (name) => `${name}'s Turn`,
+    eligiblePoolStatus: (eligible, inPool) => `${eligible} eligible · ${inPool} in pool`,
+    selfExcluded: (name) => `Self excluded: ${name}`,
+    deadlockReason: (targetName) =>
+      `Locked to ${targetName} so they cannot be stuck drawing themselves on the final turn.`,
+    spinningStatus: (rpm, remainingSec) => `${rpm} RPM · ${remainingSec}s left`,
+    idleOddsStatus: (count, pct) => `${count} slices · ${pct}% equal odds`,
+    startNewDrawBtn: 'Start New Draw',
+    spinningBtn: 'Spinning...',
+    spinForBtn: (name) => `Spin for ${name}`,
+    spinWheelBtn: 'Spin Wheel',
+    drawerDrewLabel: (name) => `${name} drew:`,
+    lastWinnerLabel: 'Last Winner:',
+    poweredByCsprng: 'Powered by Web Crypto CSPRNG',
+    srDrawerDrew: (drawer, winner) => `${drawer} drew ${winner}`,
+    srWinnerSelected: (winner) => `Winner selected: ${winner}`,
+    dockAria: 'Wheel configuration, database assets, and telemetry',
+    tabDraw: 'Draw',
+    tabPool: 'Pool',
+    tabEntries: 'Entries',
+    tabDbAssets: 'DB Assets',
+    tabTelemetry: 'Telemetry',
+    foldedPaperArchiveName: (title) => `${title} (Folded Paper)`,
+
+    // Canvas
+    canvasAria: (n) => `Spin wheel with ${n} options`,
+    hubSpinningAria: 'Wheel is spinning',
+    hubSpinAria: 'Spin the wheel',
+    hubLive: 'LIVE',
+    hubDone: 'DONE',
+    hubSpin: 'SPIN',
+    wheelBadgeAlt: 'Wheel badge',
+
+    // Entries Panel
+    poolLockedBanner: 'Pool editing is locked while a turn-by-turn draw is in progress.',
+    resetDrawBtn: 'Reset Draw',
+    wheelEntriesTitle: 'Wheel Entries',
+    slicesEachStatus: (count, pct) => `${count} slices · ${pct}% each`,
+    addEntryPlaceholder: 'Add a participant or option...',
+    addBtn: 'Add',
+    bulkPlaceholder: 'One option per line...',
+    bulkMinLinesError: 'Please enter at least 2 non-empty lines.',
+    cancelBtn: 'Cancel',
+    applyLinesBtn: 'Apply Lines',
+    shuffleBtn: 'Shuffle',
+    shuffleTitle: 'Shuffle order using Web Crypto CSPRNG',
+    sortBtn: 'Sort',
+    listViewBtn: 'List View',
+    bulkEditBtn: 'Bulk Edit',
+    resetBtn: 'Reset',
+    resetTitle: 'Reset to default wheel',
+    pickColorTitle: 'Pick custom slice color',
+    colorForAria: (label) => `Color for ${label}`,
+    optionAria: (n) => `Option ${n}`,
+    removeAria: (label) => `Remove ${label}`,
+    slicePaletteTitle: 'Slice Palette',
+    resetCustomTints: 'Reset custom tints',
+    paletteNames: {
+      jewel: 'Jewel Prism',
+      aurora: 'Aurora Borealis',
+      sunset: 'Sunset Luxe',
+      neon: 'Slate & Neon',
+    },
+    savedLocallyTitle: 'Saved Locally',
+    savedFeedback: 'Saved!',
+    saveCurrentBtn: 'Save Current',
+    savedLocallyEmpty: 'Save custom wheels here for instant one-click reuse in this browser.',
+    savedWheelMeta: (count, paletteName) => `${count} slices · ${paletteName}`,
+    deleteSavedWheelAria: (title) => `Delete saved wheel ${title}`,
+
+    // Draw Pool Panel
+    noSelfDrawTitle: 'No Self-Draw Pool Rules',
+    noSelfDrawDesc:
+      'Each participant draws in turn. Their own name is excluded from the wheel, drawn names are pulled from the pool, and deadlock protection prevents the last person from drawing themselves.',
+    shuffleOrderBtn: 'Shuffle Order',
+    shuffleOrderLockedTitle: 'Reset the draw to reshuffle turn order',
+    shuffleOrderTitle: 'Shuffle participant turn order with CSPRNG',
+    editPoolLink: 'Edit pool →',
+    turnQueueTitle: 'Turn Queue',
+    doneCount: (done, total) => `${done} / ${total} done`,
+    statusDrawn: 'Drawn',
+    statusUpNext: 'Up Next',
+    statusWaiting: 'Waiting',
+    poolStatusTitle: 'Pool Status',
+    remainingCount: (n) => `${n} remaining`,
+    selfTag: '(self)',
+    poolTitlePulled: 'Pulled out of the pool',
+    poolTitleSelf: 'Excluded during their own turn',
+    poolTitleLocked: 'Deadlock-guarded target for this turn',
+    poolTitleAvailable: 'Available in pool',
+    drawnPairingsTitle: (n) => `Drawn Pairings (${n})`,
+    revealTitle: 'Reveal drawn names',
+    hideTitle: 'Hide drawn names (Secret Santa mode)',
+    revealBtn: 'Reveal',
+    hideBtn: 'Hide',
+    copyBtn: 'Copy',
+    spinFirstHint: (name) => `Spin the wheel for ${name} to record the first draw.`,
+    defaultParticipant1: 'Participant 1',
+
+    // Telemetry Panel
+    liveTelemetryTitle: 'Live Spin Telemetry',
+    statusSampling: 'Sampling',
+    statusIdle: 'Idle',
+    angularVelocityLabel: 'Angular Velocity',
+    degPerSec: 'deg/s',
+    rotationalSpeedLabel: 'Rotational Speed',
+    underPointerLabel: 'Under Pointer:',
+    metricRemaining: 'Remaining',
+    metricPegHits: 'Peg Hits',
+    metricSliceOdds: 'Slice Odds',
+    metricArcWidth: 'Arc Width',
+    physicsControlsTitle: 'Physics Controls',
+    spinDurationLabel: 'Spin Duration',
+    launchRevolutionsLabel: 'Launch Revolutions',
+    turnsCount: (n) => `${n} turns`,
+    frictionCurveLabel: 'Friction Deceleration Curve',
+    frictionNames: {
+      cubic: 'Cubic',
+      quartic: 'Quartic',
+      quintic: 'Quintic',
+    },
+    fairnessProofTitle: 'CSPRNG Fairness Proof',
+    zeroModuloBias: 'Zero Modulo Bias',
+    fairnessEmptyPrefix: 'Every spin uses',
+    fairnessEmptySuffix: 'with rejection sampling. Spin the wheel to inspect its auditable entropy proof.',
+    proofEntropy: 'Entropy (uint32)',
+    proofNormalizedU: 'Normalized u',
+    proofSliceMapping: 'Slice Mapping',
+    proofSliceMappingVal: (idx, total) => `#${idx} of ${total}`,
+    proofDeltaRotation: 'Delta Rotation',
+    recentSpinsTitle: (n) => `Recent Spins (${n})`,
+    clearBtn: 'Clear',
+    noSpinsYet: 'No spins recorded in this session yet.',
+    spinHistoryTitle: (hex, time) => `Entropy ${hex} at ${time}`,
+
+    // DB Assets Panel
+    dbConnectedUpstash: 'Upstash Redis Connected (Vercel)',
+    dbConnectedLocalNoSql: 'Local NoSQL Dev Store Active',
+    dbOfflineCache: 'Offline Browser Cache',
+    lastSynced: (time) => `Last synced ${time}`,
+    readyToSync: 'Ready to sync',
+    syncBtn: 'Sync',
+    toastSynced: 'Workspace synced to NoSQL DB',
+    roomLabel: 'Room:',
+    roomAria: 'Database workspace room ID',
+    switchBtn: 'Switch',
+    saveAssetsTitle: 'Save Assets to DB',
+    assetNamePlaceholder: 'Optional asset name (auto-named if blank)...',
+    saveWheelBtn: 'Save Wheel',
+    saveDrawPoolBtn: 'Save Draw Pool',
+    savePaletteBtn: 'Save Palette',
+    saveHistoryBtn: (n) => `Save History (${n})`,
+    toastSavedWheel: (name) => `Saved wheel "${name}" to DB`,
+    toastSavedDraw: (name) => `Saved draw session "${name}" to DB`,
+    toastSavedPalette: (name) => `Saved palette "${name}" to DB`,
+    toastSavedHistory: (name) => `Saved history "${name}" to DB`,
+    toastSavedMedia: (name) => `Saved & applied media "${name}" in DB`,
+    toastLoadedAsset: (name) => `Loaded "${name}"`,
+    defaultWheelAssetName: 'Wheel',
+    defaultPaletteAssetName: 'Custom',
+    defaultHistoryAssetName: (n) => `Spin Log (${n} spins)`,
+    brandImageTitle: 'Save Brand Image Asset',
+    headerLogoBtn: 'Header Logo',
+    hubBadgeBtn: 'Hub Badge',
+    uploadSaveBtn: 'Upload & Save to DB',
+    resetLogoBtn: 'Reset Logo',
+    resetBadgeBtn: 'Reset Badge',
+    resetPaletteBtn: 'Reset Palette',
+    uploadImageError: 'Failed to process image.',
+    savedInDbTitle: (n) => `Saved in DB (${n})`,
+    filterAll: 'All',
+    filterWheels: 'Wheels',
+    filterDraws: 'Draws',
+    filterMedia: 'Media',
+    filterPalettes: 'Palettes',
+    filterHistory: 'History',
+    kindLabels: {
+      wheel: 'Wheel',
+      'draw-session': 'Draw Session',
+      palette: 'Palette',
+      media: 'Media',
+      history: 'History',
+    },
+    emptyAssetsCategory:
+      'No saved assets in this category yet. Use the buttons above to save wheels, draw pools, palettes, history, or logo images to the NoSQL DB.',
+    assetMetaSlices: (n) => `${n} slices`,
+    assetMetaDraws: (done, total) => `${done}/${total} draws`,
+    assetMetaColors: (n) => `${n} colors`,
+    assetMetaSpins: (n) => `${n} spins`,
+    mediaRoleLabels: {
+      'header-logo': 'Header Logo',
+      'wheel-badge': 'Hub Badge',
+    },
+    activeBtn: 'Active',
+    loadBtn: 'Load',
+    deleteAssetAria: (name) => `Delete asset ${name}`,
+
+    // Winner Modal
+    closeModalAria: 'Close winner modal',
+    turnWinnerBadge: (turn, total, drawer) => `Turn ${turn} of ${total} · ${drawer} Drew`,
+    selectedOutcomeBadge: 'Selected Outcome',
+    pulledFromPool: (label, remaining) => `${label} has been pulled out of the pool (${remaining} left).`,
+    nextTurnBtn: (name) => `Next Turn: ${name}`,
+    viewAllPairingsBtn: 'View All Pairings',
+    spinAgainBtn: 'Spin Again',
+
+    // Folded Paper Draw
+    paperTitle: 'Live Folded Paper Draw',
+    paperSubtitle:
+      'Everyone joins on their own phone, pulls a folded slip from the physics bowl, and unfolds together on 3-2-1.',
+    resumeCodeBtn: (code) => `Resume ${code}`,
+    unmuteAria: 'Unmute sound effects',
+    muteAria: 'Mute sound effects',
+    joinPhoneTitle: 'Join on Your Phone',
+    joinPhoneSubtitle:
+      "Enter the 6-character code from the Host's screen or scan their QR code.",
+    sessionCodeLabel: 'Session Code',
+    sessionCodePlaceholder: 'e.g. XMAS26',
+    tapToClaimHint: 'Tap your name to claim your pre-added slot:',
+    yourNameLabel: 'Your Name',
+    yourNamePlaceholder: 'Enter your name...',
+    joinSessionBtn: 'Join Session',
+    hostControlsTitle: 'Host Controls',
+    createNewTab: 'Create New',
+    hostReLoginTab: 'Host Re-Login',
+    eventTitleLabel: 'Event Title',
+    hostNameLabel: 'Host Name',
+    hostPinLabel: 'Host PIN (4–12 chars)',
+    hostPinPlaceholder: 'e.g. 2026',
+    hostParticipatesLabel: 'I am also participating in this draw',
+    importWheelLabel: (n) => `Import ${n} participants from current wheel`,
+    createPaperSessionBtn: 'Create Folded-Paper Session',
+    codePlaceholder6: '6-char code',
+    hostPinShortLabel: 'Host PIN',
+    hostPinEnterPlaceholder: 'Enter your Host PIN',
+    logInHostBtn: 'Log In as Host',
+    defaultEventTitle: 'Christmas Gift Exchange',
+    defaultHostName: 'Host',
+    paperStatus: {
+      lobby: 'Lobby',
+      drawing: 'Drawing',
+      revealed: 'Revealed',
+    },
+    roleHost: 'Host',
+    joinedAs: (name) => `Joined as ${name}`,
+    roleObserver: 'Observer',
+    codeBtn: 'Code',
+    linkCopiedBtn: 'Link Copied',
+    inviteLinkBtn: 'Invite Link',
+    refreshSessionAria: 'Refresh session',
+    exitBtn: 'Exit',
+    claimLobbyPrompt: 'Join this session to participate',
+    claimReclaimPrompt: 'Reclaim your reset player slot',
+    claimSlotBtn: (name) => `Claim: ${name}`,
+    orNewNamePlaceholder: 'Or enter a new name...',
+    joinBtn: 'Join',
+    scanToJoin: 'Scan to Join on Phone',
+    qrAlt: (code) => `QR code to join session ${code}`,
+    shareCodeFallback: 'Share the code or invite link below',
+    paperSecuritySubtitle: 'Server-side secret derangement · Zero self-draws',
+    lobbyRosterTitle: (n) => `Lobby Roster (${n})`,
+    leaveLobbyBtn: 'Leave Lobby',
+    preAddPlaceholder: 'Pre-add participant name...',
+    youBadge: 'You',
+    phoneReadyBadge: 'Phone Ready',
+    unclaimedBadge: 'Unclaimed',
+    resetDeviceTitle: 'Reset device lock so this player can rejoin on another browser',
+    needTwoPlayersBtn: 'Need at least 2 players to start',
+    startPaperDrawBtn: (n) => `Start Folded-Paper Draw (${n} slips)`,
+    waitingForHostStart: 'Waiting for the Host to start the folded-paper draw...',
+    sealedInHandHint:
+      'Your slip is sealed in your hand! Wait for the Host to trigger the synchronized reveal.',
+    liveBowlPreviewHint: 'Live bowl preview — players are pulling slips on their phones.',
+    slipsPulledLabel: 'Slips Pulled',
+    revealTogetherBtn: 'Reveal Together! (3-2-1)',
+    autoPickRevealBtn: (n) => `Auto-Pick Remaining (${n}) & Reveal`,
+    backToLobbyBtn: 'Back to Lobby',
+    allUnfoldedTitle: 'All players have unfolded their secret papers!',
+    allUnfoldedSubtitle:
+      'Individual matches remain private on the server until the Host unlocks the Full Board.',
+    revealFullBoardBtn: 'Reveal Full Board to Everyone',
+    confirmShowAllPairingsBtn: 'Confirm: Show All Pairings',
+    savedToDbAssetsBtn: 'Saved to DB Assets!',
+    savePairingsToDbBtn: 'Save Pairings to DB Assets',
+    newRoundKeepPlayersBtn: 'New Round (Keep Players)',
+    fullPairingsBoardTitle: (n) => `Full Pairings Board (${n})`,
+    copyAllBtn: 'Copy All',
+    bowlAria: 'Interactive folded paper draw bowl',
+    releaseToPullBadge: 'Release to Pull Slip!',
+    slipAria: (n) => `Folded paper slip ${n}`,
+    allSlipsPulled: 'All folded slips have been pulled!',
+    bowlGestureHint: 'Tap a slip, drag it out of the bowl, or swipe to stir',
+    shakeBowlBtn: 'Shake Bowl',
+    tiltShakeOnBtn: 'Tilt & Shake: ON',
+    tiltShakeOffBtn: 'Phone Tilt & Shake',
+    motionDeniedNote: 'Motion permission denied on this device.',
+    sensorsUnavailableNote: 'Tilt/shake sensors are unavailable on this browser.',
+    sealLine1: 'GIFT',
+    sealLine2: 'SEAL',
+    ownerSealedPaper: (name) => `${name}'s Sealed Paper`,
+    sealedPaperDefault: 'Sealed Folded Paper',
+    unfoldingSyncHint: 'Unfolding in sync...',
+    tiltWaitingHint: 'Tilt with your finger · Waiting for reveal',
+    youDrewHeader: (name) => `${name}, You Drew`,
+    yourSecretMatch: 'Your Secret Match',
+    keepSecretHint: 'Keep it secret until gift exchange!',
+    hiddenPrivacyLabel: 'Hidden for privacy',
+    unfoldingLabel: 'Unfolding...',
+    peekAgainBtn: 'Peek Again',
+    hidePaperBtn: 'Hide Paper (Anti-Peek)',
   },
 };
 

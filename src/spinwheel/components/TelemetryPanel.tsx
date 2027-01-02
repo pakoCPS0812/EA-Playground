@@ -14,6 +14,7 @@ import type {
   WheelEntry,
 } from '../../../shared/spinwheel/wheel';
 import { FRICTION_CURVE_LIST } from '../lib/physics';
+import { useI18n } from '../../lib/i18n.tsx';
 
 interface TelemetryPanelProps {
   entries: WheelEntry[];
@@ -36,6 +37,7 @@ export function TelemetryPanel({
   onUpdatePhysics,
   onClearHistory,
 }: TelemetryPanelProps) {
+  const { t } = useI18n();
   const entryCount = Math.max(1, entries.length);
   const probabilityPct = (100 / entryCount).toFixed(2);
   const sliceArcDeg = (360 / entryCount).toFixed(1);
@@ -52,7 +54,7 @@ export function TelemetryPanel({
         <div className="mb-2.5 flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
             <Activity className="h-3.5 w-3.5 text-cyan-400" />
-            <span>Live Spin Telemetry</span>
+            <span>{t.sw.liveTelemetryTitle}</span>
           </div>
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
@@ -66,7 +68,7 @@ export function TelemetryPanel({
                 telemetry.isSpinning ? 'animate-pulse bg-cyan-400' : 'bg-slate-400'
               }`}
             />
-            {telemetry.isSpinning ? 'Sampling' : 'Idle'}
+            {telemetry.isSpinning ? t.sw.statusSampling : t.sw.statusIdle}
           </span>
         </div>
 
@@ -75,19 +77,19 @@ export function TelemetryPanel({
           <div className="flex items-end justify-between gap-3">
             <div>
               <div className="text-[11px] font-medium text-[var(--text-secondary)]">
-                Angular Velocity
+                {t.sw.angularVelocityLabel}
               </div>
               <div className="tabular-metrics mt-0.5 flex items-baseline gap-1.5">
                 <span className="text-2xl font-bold text-[var(--text-primary)]">
                   {telemetry.angularVelocityDegPerSec.toFixed(1)}
                 </span>
-                <span className="text-xs text-[var(--text-muted)]">deg/s</span>
+                <span className="text-xs text-[var(--text-muted)]">{t.sw.degPerSec}</span>
               </div>
             </div>
 
             <div className="text-right">
               <div className="text-[11px] font-medium text-[var(--text-secondary)]">
-                Rotational Speed
+                {t.sw.rotationalSpeedLabel}
               </div>
               <div className="tabular-metrics mt-0.5 text-lg font-semibold text-cyan-400">
                 {telemetry.rpm.toFixed(1)} <span className="text-xs">RPM</span>
@@ -106,7 +108,7 @@ export function TelemetryPanel({
           {/* Active Pointer Slice */}
           <div className="mt-2.5 flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
             <span className="truncate">
-              Under Pointer:{' '}
+              {t.sw.underPointerLabel}{' '}
               <strong className="text-[var(--text-primary)]">
                 {activeEntry?.label ?? '—'}
               </strong>
@@ -121,7 +123,7 @@ export function TelemetryPanel({
         <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
           <div className="glass-subtle rounded-xl p-2.5">
             <div className="text-[10px] font-medium text-[var(--text-muted)] uppercase">
-              Remaining
+              {t.sw.metricRemaining}
             </div>
             <div className="tabular-metrics mt-0.5 text-sm font-semibold text-[var(--text-primary)]">
               {telemetry.remainingSec.toFixed(2)}s
@@ -130,7 +132,7 @@ export function TelemetryPanel({
 
           <div className="glass-subtle rounded-xl p-2.5">
             <div className="text-[10px] font-medium text-[var(--text-muted)] uppercase">
-              Peg Hits
+              {t.sw.metricPegHits}
             </div>
             <div className="tabular-metrics mt-0.5 text-sm font-semibold text-[var(--text-primary)]">
               {telemetry.pegCrossings}
@@ -139,7 +141,7 @@ export function TelemetryPanel({
 
           <div className="glass-subtle rounded-xl p-2.5">
             <div className="text-[10px] font-medium text-[var(--text-muted)] uppercase">
-              Slice Odds
+              {t.sw.metricSliceOdds}
             </div>
             <div className="tabular-metrics mt-0.5 text-sm font-semibold text-emerald-400">
               {probabilityPct}%
@@ -148,7 +150,7 @@ export function TelemetryPanel({
 
           <div className="glass-subtle rounded-xl p-2.5">
             <div className="text-[10px] font-medium text-[var(--text-muted)] uppercase">
-              Arc Width
+              {t.sw.metricArcWidth}
             </div>
             <div className="tabular-metrics mt-0.5 text-sm font-semibold text-[var(--text-primary)]">
               {sliceArcDeg}°
@@ -161,7 +163,7 @@ export function TelemetryPanel({
       <div className="border-t border-[var(--glass-border)] pt-4">
         <div className="mb-3 flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
           <Sliders className="h-3.5 w-3.5 text-indigo-400" />
-          <span>Physics Controls</span>
+          <span>{t.sw.physicsControlsTitle}</span>
         </div>
 
         <div className="space-y-3.5">
@@ -169,7 +171,7 @@ export function TelemetryPanel({
           <div>
             <div className="mb-1.5 flex items-center justify-between text-xs">
               <label htmlFor="duration-slider" className="text-[var(--text-secondary)]">
-                Spin Duration
+                {t.sw.spinDurationLabel}
               </label>
               <span className="tabular-metrics font-semibold text-[var(--text-primary)]">
                 {physics.durationSec.toFixed(1)}s
@@ -194,10 +196,10 @@ export function TelemetryPanel({
           <div>
             <div className="mb-1.5 flex items-center justify-between text-xs">
               <label htmlFor="revolutions-slider" className="text-[var(--text-secondary)]">
-                Launch Revolutions
+                {t.sw.launchRevolutionsLabel}
               </label>
               <span className="tabular-metrics font-semibold text-[var(--text-primary)]">
-                {physics.launchSpins} turns
+                {t.sw.turnsCount(physics.launchSpins)}
               </span>
             </div>
             <input
@@ -219,7 +221,7 @@ export function TelemetryPanel({
           <div>
             <div className="mb-1.5 flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
               <Gauge className="h-3.5 w-3.5" />
-              <span>Friction Deceleration Curve</span>
+              <span>{t.sw.frictionCurveLabel}</span>
             </div>
             <div className="grid grid-cols-3 gap-1.5">
               {FRICTION_CURVE_LIST.map((curve) => {
@@ -237,7 +239,7 @@ export function TelemetryPanel({
                     }`}
                   >
                     <div className="text-[11px] font-semibold">
-                      {curve.label.split(' ')[1]}
+                      {t.sw.frictionNames[curve.id] ?? curve.label}
                     </div>
                     <div className="tabular-metrics text-[10px] text-[var(--text-muted)]">
                       k = {curve.exponent}
@@ -255,28 +257,27 @@ export function TelemetryPanel({
         <div className="mb-2.5 flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-emerald-400 uppercase">
             <ShieldCheck className="h-3.5 w-3.5" />
-            <span>CSPRNG Fairness Proof</span>
+            <span>{t.sw.fairnessProofTitle}</span>
           </div>
           <span className="tabular-metrics text-[10px] text-[var(--text-muted)]">
-            Zero Modulo Bias
+            {t.sw.zeroModuloBias}
           </span>
         </div>
 
         <div className="glass-subtle rounded-2xl p-3">
           {!lastProof ? (
             <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-              Every spin uses{' '}
+              {t.sw.fairnessEmptyPrefix}{' '}
               <code className="tabular-metrics rounded bg-indigo-500/15 px-1.5 py-0.5 text-[11px] text-indigo-300">
                 crypto.getRandomValues
               </code>{' '}
-              with rejection sampling. Spin the wheel to inspect its auditable
-              entropy proof.
+              {t.sw.fairnessEmptySuffix}
             </p>
           ) : (
             <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
               <div>
                 <dt className="text-[10px] text-[var(--text-muted)] uppercase">
-                  Entropy (uint32)
+                  {t.sw.proofEntropy}
                 </dt>
                 <dd className="tabular-metrics font-semibold text-cyan-400">
                   {lastProof.rawHex}
@@ -284,7 +285,7 @@ export function TelemetryPanel({
               </div>
               <div>
                 <dt className="text-[10px] text-[var(--text-muted)] uppercase">
-                  Normalized u
+                  {t.sw.proofNormalizedU}
                 </dt>
                 <dd className="tabular-metrics font-semibold text-[var(--text-primary)]">
                   {lastProof.normalizedU.toFixed(8)}
@@ -292,15 +293,15 @@ export function TelemetryPanel({
               </div>
               <div>
                 <dt className="text-[10px] text-[var(--text-muted)] uppercase">
-                  Slice Mapping
+                  {t.sw.proofSliceMapping}
                 </dt>
                 <dd className="tabular-metrics text-[var(--text-primary)]">
-                  #{lastProof.targetIndex + 1} of {lastProof.entryCount}
+                  {t.sw.proofSliceMappingVal(lastProof.targetIndex + 1, lastProof.entryCount)}
                 </dd>
               </div>
               <div>
                 <dt className="text-[10px] text-[var(--text-muted)] uppercase">
-                  Delta Rotation
+                  {t.sw.proofDeltaRotation}
                 </dt>
                 <dd className="tabular-metrics text-[var(--text-primary)]">
                   +{lastProof.targetDeltaDeg.toFixed(1)}°
@@ -316,7 +317,7 @@ export function TelemetryPanel({
         <div className="mb-2 flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
             <History className="h-3.5 w-3.5 text-indigo-400" />
-            <span>Recent Spins ({history.length})</span>
+            <span>{t.sw.recentSpinsTitle(history.length)}</span>
           </div>
           {history.length > 0 && (
             <button
@@ -325,14 +326,14 @@ export function TelemetryPanel({
               className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)] transition hover:text-rose-400"
             >
               <Trash2 className="h-3 w-3" />
-              <span>Clear</span>
+              <span>{t.sw.clearBtn}</span>
             </button>
           )}
         </div>
 
         {history.length === 0 ? (
           <p className="text-xs text-[var(--text-muted)]">
-            No spins recorded in this session yet.
+            {t.sw.noSpinsYet}
           </p>
         ) : (
           <div className="flex flex-wrap gap-1.5">
@@ -340,9 +341,10 @@ export function TelemetryPanel({
               <span
                 key={item.id}
                 className="glass-subtle inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs text-[var(--text-primary)]"
-                title={`Entropy ${item.proof.rawHex} at ${new Date(
-                  item.timestamp
-                ).toLocaleTimeString()}`}
+                title={t.sw.spinHistoryTitle(
+                  item.proof.rawHex,
+                  new Date(item.timestamp).toLocaleTimeString(),
+                )}
               >
                 <span
                   className="h-2 w-2 rounded-full"

@@ -20,6 +20,7 @@ import type {
 } from '../../../shared/spinwheel/wheel';
 import { getCurrentDrawer, isDrawComplete } from '../lib/drawSession';
 import { getSliceColor } from '../lib/palettes';
+import { useI18n } from '../../lib/i18n.tsx';
 
 interface DrawPoolPanelProps {
   session: DrawSessionState;
@@ -42,6 +43,7 @@ export function DrawPoolPanel({
   onResetSession,
   onGoToEntries,
 }: DrawPoolPanelProps) {
+  const { t } = useI18n();
   const [hideMatches, setHideMatches] = useState(false);
   const [copiedAll, setCopiedAll] = useState(false);
 
@@ -83,12 +85,10 @@ export function DrawPoolPanel({
           <div>
             <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-              <span>No Self-Draw Pool Rules</span>
+              <span>{t.sw.noSelfDrawTitle}</span>
             </div>
             <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-secondary)]">
-              Each participant draws in turn. Their own name is excluded from the
-              wheel, drawn names are pulled from the pool, and deadlock protection
-              prevents the last person from drawing themselves.
+              {t.sw.noSelfDrawDesc}
             </p>
           </div>
         </div>
@@ -101,12 +101,12 @@ export function DrawPoolPanel({
             className="glass-subtle inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--glass-border-strong)] disabled:opacity-45"
             title={
               hasStarted
-                ? 'Reset the draw to reshuffle turn order'
-                : 'Shuffle participant turn order with CSPRNG'
+                ? t.sw.shuffleOrderLockedTitle
+                : t.sw.shuffleOrderTitle
             }
           >
             <Shuffle className="h-3.5 w-3.5 text-indigo-400" />
-            <span>Shuffle Order</span>
+            <span>{t.sw.shuffleOrderBtn}</span>
           </button>
 
           <button
@@ -116,7 +116,7 @@ export function DrawPoolPanel({
             className="glass-subtle inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] disabled:opacity-45"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            <span>Reset Draw</span>
+            <span>{t.sw.resetDrawBtn}</span>
           </button>
 
           {!hasStarted && (
@@ -125,7 +125,7 @@ export function DrawPoolPanel({
               onClick={onGoToEntries}
               className="ml-auto text-[11px] font-medium text-cyan-400 hover:underline"
             >
-              Edit pool →
+              {t.sw.editPoolLink}
             </button>
           )}
         </div>
@@ -136,10 +136,10 @@ export function DrawPoolPanel({
         <div className="mb-2 flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
             <Users className="h-3.5 w-3.5 text-indigo-400" />
-            <span>Turn Queue</span>
+            <span>{t.sw.turnQueueTitle}</span>
           </div>
           <span className="tabular-metrics text-xs text-[var(--text-muted)]">
-            {session.pairings.length} / {session.turnOrder.length} done
+            {t.sw.doneCount(session.pairings.length, session.turnOrder.length)}
           </span>
         </div>
 
@@ -180,15 +180,15 @@ export function DrawPoolPanel({
                 {done ? (
                   <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-emerald-400">
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    <span>Drawn</span>
+                    <span>{t.sw.statusDrawn}</span>
                   </span>
                 ) : isCurrent ? (
                   <span className="shrink-0 rounded-full bg-cyan-500/20 px-2 py-0.5 text-[10px] font-bold tracking-wide text-cyan-300 uppercase">
-                    Up Next
+                    {t.sw.statusUpNext}
                   </span>
                 ) : (
                   <span className="shrink-0 text-[10px] text-[var(--text-muted)]">
-                    Waiting
+                    {t.sw.statusWaiting}
                   </span>
                 )}
               </div>
@@ -201,10 +201,10 @@ export function DrawPoolPanel({
       <div className="border-t border-[var(--glass-border)] pt-4">
         <div className="mb-2 flex items-center justify-between">
           <span className="text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
-            Pool Status
+            {t.sw.poolStatusTitle}
           </span>
           <span className="tabular-metrics text-xs text-[var(--text-muted)]">
-            {session.remainingPoolIds.length} remaining
+            {t.sw.remainingCount(session.remainingPoolIds.length)}
           </span>
         </div>
 
@@ -234,12 +234,12 @@ export function DrawPoolPanel({
                 }`}
                 title={
                   !inPool
-                    ? 'Pulled out of the pool'
+                    ? t.sw.poolTitlePulled
                     : isSelfExcluded
-                      ? 'Excluded during their own turn'
+                      ? t.sw.poolTitleSelf
                       : isLockedTarget
-                        ? 'Deadlock-guarded target for this turn'
-                        : 'Available in pool'
+                        ? t.sw.poolTitleLocked
+                        : t.sw.poolTitleAvailable
                 }
               >
                 <span
@@ -248,7 +248,7 @@ export function DrawPoolPanel({
                 />
                 <span className="max-w-[120px] truncate">{participant.label}</span>
                 {isSelfExcluded && (
-                  <span className="text-[10px] opacity-80">(self)</span>
+                  <span className="text-[10px] opacity-80">{t.sw.selfTag}</span>
                 )}
                 {isLockedTarget && <Lock className="h-3 w-3" />}
               </span>
@@ -261,7 +261,7 @@ export function DrawPoolPanel({
       <div className="border-t border-[var(--glass-border)] pt-4">
         <div className="mb-2.5 flex items-center justify-between gap-2">
           <span className="text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
-            Drawn Pairings ({session.pairings.length})
+            {t.sw.drawnPairingsTitle(session.pairings.length)}
           </span>
 
           <div className="flex items-center gap-1.5">
@@ -269,17 +269,17 @@ export function DrawPoolPanel({
               type="button"
               onClick={() => setHideMatches((h) => !h)}
               className="glass-subtle inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
-              title={hideMatches ? 'Reveal drawn names' : 'Hide drawn names (Secret Santa mode)'}
+              title={hideMatches ? t.sw.revealTitle : t.sw.hideTitle}
             >
               {hideMatches ? (
                 <>
                   <Eye className="h-3 w-3" />
-                  <span>Reveal</span>
+                  <span>{t.sw.revealBtn}</span>
                 </>
               ) : (
                 <>
                   <EyeOff className="h-3 w-3" />
-                  <span>Hide</span>
+                  <span>{t.sw.hideBtn}</span>
                 </>
               )}
             </button>
@@ -293,12 +293,12 @@ export function DrawPoolPanel({
                 {copiedAll ? (
                   <>
                     <Check className="h-3 w-3 text-emerald-400" />
-                    <span className="text-emerald-400">Copied</span>
+                    <span className="text-emerald-400">{t.copied}</span>
                   </>
                 ) : (
                   <>
                     <Copy className="h-3 w-3" />
-                    <span>Copy</span>
+                    <span>{t.sw.copyBtn}</span>
                   </>
                 )}
               </button>
@@ -308,8 +308,7 @@ export function DrawPoolPanel({
 
         {session.pairings.length === 0 ? (
           <p className="rounded-xl border border-dashed border-[var(--glass-border)] px-3 py-3 text-center text-xs text-[var(--text-muted)]">
-            Spin the wheel for <strong>{currentDrawer?.label ?? 'Participant 1'}</strong> to
-            record the first draw.
+            {t.sw.spinFirstHint(currentDrawer?.label ?? t.sw.defaultParticipant1)}
           </p>
         ) : (
           <div className="custom-scrollbar max-h-48 space-y-1.5 overflow-y-auto pr-1">

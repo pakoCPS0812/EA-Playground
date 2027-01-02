@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Check, Copy, RotateCw, ShieldCheck, UserCheck, X } from 'lucide-react';
 import type { SpinHistoryItem } from '../../../shared/spinwheel/wheel';
+import { useI18n } from '../../lib/i18n.tsx';
 
 interface TurnDrawModalContext {
   drawerName: string;
@@ -27,6 +28,7 @@ export function WinnerModal({
   onSpinAgain,
   onInspectProof,
 }: WinnerModalProps) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -75,7 +77,7 @@ export function WinnerModal({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close winner modal"
+          aria-label={t.sw.closeModalAria}
           className="glass-subtle absolute top-4 right-4 z-20 inline-flex h-8 w-8 items-center justify-center rounded-xl text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
         >
           <X className="h-4 w-4" />
@@ -89,8 +91,12 @@ export function WinnerModal({
             />
             <span>
               {turnContext
-                ? `Turn ${turnContext.turnNumber} of ${turnContext.totalTurns} · ${turnContext.drawerName} Drew`
-                : 'Selected Outcome'}
+                ? t.sw.turnWinnerBadge(
+                    turnContext.turnNumber,
+                    turnContext.totalTurns,
+                    turnContext.drawerName,
+                  )
+                : t.sw.selectedOutcomeBadge}
             </span>
           </div>
 
@@ -105,8 +111,7 @@ export function WinnerModal({
             <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
               <UserCheck className="h-3.5 w-3.5 text-cyan-400" />
               <span>
-                <strong>{winner.label}</strong> has been pulled out of the pool (
-                {turnContext.remainingInPool} left).
+                {t.sw.pulledFromPool(winner.label, turnContext.remainingInPool)}
               </span>
             </p>
           )}
@@ -140,8 +145,8 @@ export function WinnerModal({
               >
                 <span>
                   {turnContext.nextDrawerName
-                    ? `Next Turn: ${turnContext.nextDrawerName}`
-                    : 'View All Pairings'}
+                    ? t.sw.nextTurnBtn(turnContext.nextDrawerName)
+                    : t.sw.viewAllPairingsBtn}
                 </span>
                 <ArrowRight className="h-4 w-4" />
               </button>
@@ -155,7 +160,7 @@ export function WinnerModal({
                 className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-110"
               >
                 <RotateCw className="h-4 w-4" />
-                <span>Spin Again</span>
+                <span>{t.sw.spinAgainBtn}</span>
               </button>
             )}
 
@@ -167,12 +172,12 @@ export function WinnerModal({
               {copied ? (
                 <>
                   <Check className="h-4 w-4 text-emerald-400" />
-                  <span>Copied</span>
+                  <span>{t.copied}</span>
                 </>
               ) : (
                 <>
                   <Copy className="h-4 w-4 text-[var(--text-secondary)]" />
-                  <span>Copy</span>
+                  <span>{t.sw.copyBtn}</span>
                 </>
               )}
             </button>

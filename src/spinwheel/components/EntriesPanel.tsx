@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { PaletteId, SavedWheel, WheelConfig, WheelEntry } from '../../../shared/spinwheel/wheel';
 import { PALETTE_LIST, getSliceColor } from '../lib/palettes';
+import { useI18n } from '../../lib/i18n.tsx';
 
 interface EntriesPanelProps {
   config: WheelConfig;
@@ -55,6 +56,7 @@ export function EntriesPanel({
   onDeleteSavedWheel,
   onResetDefault,
 }: EntriesPanelProps) {
+  const { t } = useI18n();
   const [newLabel, setNewLabel] = useState('');
   const [bulkMode, setBulkMode] = useState(false);
   const [bulkText, setBulkText] = useState('');
@@ -81,7 +83,7 @@ export function EntriesPanel({
   function applyBulkEdit() {
     const ok = onBulkReplace(bulkText);
     if (!ok) {
-      setBulkError('Please enter at least 2 non-empty lines.');
+      setBulkError(t.sw.bulkMinLinesError);
       return;
     }
     setBulkError(null);
@@ -98,14 +100,14 @@ export function EntriesPanel({
     <div className="flex flex-col gap-5">
       {editingLocked && (
         <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-400/35 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
-          <span>Pool editing is locked while a turn-by-turn draw is in progress.</span>
+          <span>{t.sw.poolLockedBanner}</span>
           {onUnlockByResettingDraw && (
             <button
               type="button"
               onClick={onUnlockByResettingDraw}
               className="shrink-0 rounded-lg bg-amber-400/20 px-2.5 py-1 font-semibold text-amber-100 hover:bg-amber-400/30"
             >
-              Reset Draw
+              {t.sw.resetDrawBtn}
             </button>
           )}
         </div>
@@ -115,10 +117,10 @@ export function EntriesPanel({
       <div>
         <div className="mb-2 flex items-center justify-between">
           <span className="text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
-            Wheel Entries
+            {t.sw.wheelEntriesTitle}
           </span>
           <span className="tabular-metrics text-xs text-[var(--text-muted)]">
-            {config.entries.length} slices · {perSlicePercent}% each
+            {t.sw.slicesEachStatus(config.entries.length, perSlicePercent)}
           </span>
         </div>
 
@@ -130,7 +132,7 @@ export function EntriesPanel({
               onChange={(e) => setNewLabel(e.target.value)}
               disabled={isLocked || config.entries.length >= 60}
               maxLength={60}
-              placeholder="Add a participant or option..."
+              placeholder={t.sw.addEntryPlaceholder}
               className="glass-input flex-1 rounded-xl px-3.5 py-2 text-sm placeholder:text-[var(--text-muted)]"
             />
             <button
@@ -139,7 +141,7 @@ export function EntriesPanel({
               className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-3.5 py-2 text-sm font-semibold text-white shadow-md shadow-indigo-500/20 transition hover:bg-indigo-400 disabled:opacity-45"
             >
               <Plus className="h-4 w-4" />
-              <span>Add</span>
+              <span>{t.sw.addBtn}</span>
             </button>
           </form>
         ) : (
@@ -148,7 +150,7 @@ export function EntriesPanel({
               rows={6}
               value={bulkText}
               onChange={(e) => setBulkText(e.target.value)}
-              placeholder="One option per line..."
+              placeholder={t.sw.bulkPlaceholder}
               className="glass-input custom-scrollbar w-full rounded-xl p-3 text-sm"
             />
             {bulkError && (
@@ -160,14 +162,14 @@ export function EntriesPanel({
                 onClick={() => setBulkMode(false)}
                 className="glass-subtle rounded-xl px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)]"
               >
-                Cancel
+                {t.sw.cancelBtn}
               </button>
               <button
                 type="button"
                 onClick={applyBulkEdit}
                 className="rounded-xl bg-indigo-500 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-400"
               >
-                Apply Lines
+                {t.sw.applyLinesBtn}
               </button>
             </div>
           </div>
@@ -180,10 +182,10 @@ export function EntriesPanel({
             disabled={isLocked}
             onClick={onShuffle}
             className="glass-subtle inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] disabled:opacity-45"
-            title="Shuffle order using Web Crypto CSPRNG"
+            title={t.sw.shuffleTitle}
           >
             <Shuffle className="h-3.5 w-3.5" />
-            <span>Shuffle</span>
+            <span>{t.sw.shuffleBtn}</span>
           </button>
 
           <button
@@ -193,7 +195,7 @@ export function EntriesPanel({
             className="glass-subtle inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] disabled:opacity-45"
           >
             <ArrowDownAZ className="h-3.5 w-3.5" />
-            <span>Sort</span>
+            <span>{t.sw.sortBtn}</span>
           </button>
 
           <button
@@ -203,7 +205,7 @@ export function EntriesPanel({
             className="glass-subtle inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] disabled:opacity-45"
           >
             <FileText className="h-3.5 w-3.5" />
-            <span>{bulkMode ? 'List View' : 'Bulk Edit'}</span>
+            <span>{bulkMode ? t.sw.listViewBtn : t.sw.bulkEditBtn}</span>
           </button>
 
           <button
@@ -211,10 +213,10 @@ export function EntriesPanel({
             disabled={isLocked}
             onClick={onResetDefault}
             className="glass-subtle ml-auto inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--text-muted)] transition hover:text-[var(--text-primary)] disabled:opacity-45"
-            title="Reset to default wheel"
+            title={t.sw.resetTitle}
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            <span>Reset</span>
+            <span>{t.sw.resetBtn}</span>
           </button>
         </div>
       </div>
@@ -232,7 +234,7 @@ export function EntriesPanel({
                 <label
                   className="relative flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full ring-1 ring-white/25"
                   style={{ backgroundColor: resolvedColor }}
-                  title="Pick custom slice color"
+                  title={t.sw.pickColorTitle}
                 >
                   <input
                     type="color"
@@ -242,7 +244,7 @@ export function EntriesPanel({
                       onUpdateEntry(entry.id, { color: e.target.value })
                     }
                     className="sr-only"
-                    aria-label={`Color for ${entry.label}`}
+                    aria-label={t.sw.colorForAria(entry.label)}
                   />
                 </label>
 
@@ -254,7 +256,7 @@ export function EntriesPanel({
                   onChange={(e) =>
                     onUpdateEntry(entry.id, { label: e.target.value })
                   }
-                  aria-label={`Option ${idx + 1}`}
+                  aria-label={t.sw.optionAria(idx + 1)}
                   className="min-w-0 flex-1 bg-transparent text-sm text-[var(--text-primary)] focus:outline-none"
                 />
 
@@ -262,7 +264,7 @@ export function EntriesPanel({
                   type="button"
                   disabled={isLocked || config.entries.length <= 2}
                   onClick={() => onRemoveEntry(entry.id)}
-                  aria-label={`Remove ${entry.label}`}
+                  aria-label={t.sw.removeAria(entry.label)}
                   className="rounded-lg p-1 text-[var(--text-muted)] transition hover:bg-rose-500/15 hover:text-rose-400 disabled:opacity-30"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -278,7 +280,7 @@ export function EntriesPanel({
         <div className="mb-2.5 flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
             <Palette className="h-3.5 w-3.5 text-indigo-400" />
-            <span>Slice Palette</span>
+            <span>{t.sw.slicePaletteTitle}</span>
           </div>
           {hasCustomColors && (
             <button
@@ -286,7 +288,7 @@ export function EntriesPanel({
               onClick={onClearCustomColors}
               className="text-[11px] font-medium text-cyan-400 hover:underline"
             >
-              Reset custom tints
+              {t.sw.resetCustomTints}
             </button>
           )}
         </div>
@@ -307,7 +309,7 @@ export function EntriesPanel({
                 }`}
               >
                 <span className="text-xs font-semibold text-[var(--text-primary)]">
-                  {palette.name}
+                  {t.sw.paletteNames[palette.id] ?? palette.name}
                 </span>
                 <div className="flex items-center gap-1">
                   {palette.colors.slice(0, 6).map((hex) => (
@@ -329,7 +331,7 @@ export function EntriesPanel({
         <div className="mb-2.5 flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
             <FolderOpen className="h-3.5 w-3.5 text-cyan-400" />
-            <span>Saved Locally</span>
+            <span>{t.sw.savedLocallyTitle}</span>
           </div>
           <button
             type="button"
@@ -338,13 +340,13 @@ export function EntriesPanel({
             className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/15 px-2.5 py-1 text-xs font-semibold text-indigo-400 ring-1 ring-indigo-500/30 transition hover:bg-indigo-500/25 disabled:opacity-45"
           >
             <BookmarkPlus className="h-3.5 w-3.5" />
-            <span>{savedFeedback ? 'Saved!' : 'Save Current'}</span>
+            <span>{savedFeedback ? t.sw.savedFeedback : t.sw.saveCurrentBtn}</span>
           </button>
         </div>
 
         {savedWheels.length === 0 ? (
           <p className="rounded-xl border border-dashed border-[var(--glass-border)] px-3 py-3 text-center text-xs text-[var(--text-muted)]">
-            Save custom wheels here for instant one-click reuse in this browser.
+            {t.sw.savedLocallyEmpty}
           </p>
         ) : (
           <div className="custom-scrollbar max-h-36 space-y-1.5 overflow-y-auto pr-1">
@@ -363,14 +365,17 @@ export function EntriesPanel({
                     {wheel.config.title}
                   </div>
                   <div className="tabular-metrics text-[10px] text-[var(--text-muted)]">
-                    {wheel.config.entries.length} slices · {wheel.config.paletteId}
+                    {t.sw.savedWheelMeta(
+                      wheel.config.entries.length,
+                      t.sw.paletteNames[wheel.config.paletteId] ?? wheel.config.paletteId,
+                    )}
                   </div>
                 </button>
                 <button
                   type="button"
                   disabled={isSpinning}
                   onClick={() => onDeleteSavedWheel(wheel.id)}
-                  aria-label={`Delete saved wheel ${wheel.config.title}`}
+                  aria-label={t.sw.deleteSavedWheelAria(wheel.config.title)}
                   className="rounded-lg p-1 text-[var(--text-muted)] transition hover:bg-rose-500/15 hover:text-rose-400"
                 >
                   <Trash2 className="h-3.5 w-3.5" />

@@ -28,6 +28,7 @@ import type {
 } from '../../../shared/spinwheel/wheel';
 import { compressImageToMediaPayload } from '../lib/dbClient';
 import { getSliceColor } from '../lib/palettes';
+import { useI18n } from '../../lib/i18n.tsx';
 
 interface DbAssetsPanelProps {
   workspaceId: string;
@@ -110,6 +111,7 @@ export function DbAssetsPanel({
   onClearMediaRole,
   onClearCustomPalette,
 }: DbAssetsPanelProps) {
+  const { t } = useI18n();
   const [roomInput, setRoomInput] = useState(workspaceId);
   const [filter, setFilter] = useState<FilterKind>('all');
   const [assetName, setAssetName] = useState('');
@@ -125,10 +127,10 @@ export function DbAssetsPanel({
   }
 
   async function handleSaveWheel() {
-    const label = assetName.trim() || `${config.title || 'Wheel'} (${config.entries.length})`;
+    const label = assetName.trim() || `${config.title || t.sw.defaultWheelAssetName} (${config.entries.length})`;
     await onSaveWheelAsset(label);
     setAssetName('');
-    showToast(`Saved wheel "${label}" to DB`);
+    showToast(t.sw.toastSavedWheel(label));
   }
 
   async function handleSaveDraw() {
@@ -137,7 +139,7 @@ export function DbAssetsPanel({
       `Draw ${drawSession.pairings.length}/${drawSession.turnOrder.length} (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`;
     await onSaveDrawSessionAsset(label);
     setAssetName('');
-    showToast(`Saved draw session "${label}" to DB`);
+    showToast(t.sw.toastSavedDraw(label));
   }
 
   async function handleSavePalette() {
@@ -145,19 +147,19 @@ export function DbAssetsPanel({
       getSliceColor(entry, idx, config.paletteId, activeCustomPaletteColors)
     );
     const unique = Array.from(new Set(colors)).slice(0, 12);
-    const label = assetName.trim() || `${config.title || 'Custom'} Palette`;
+    const label = assetName.trim() || `${config.title || t.sw.defaultPaletteAssetName}`;
     await onSavePaletteAsset(label, unique);
     setAssetName('');
-    showToast(`Saved palette "${label}" to DB`);
+    showToast(t.sw.toastSavedPalette(label));
   }
 
   async function handleSaveHistory() {
     if (history.length === 0) return;
     const label =
-      assetName.trim() || `Spin Log (${history.length} spins)`;
+      assetName.trim() || t.sw.defaultHistoryAssetName(history.length);
     await onSaveHistoryAsset(label);
     setAssetName('');
-    showToast(`Saved history "${label}" to DB`);
+    showToast(t.sw.toastSavedHistory(label));
   }
 
   async function handleMediaUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -171,13 +173,13 @@ export function DbAssetsPanel({
       const baseName = file.name.replace(/\.[^.]+$/, '').slice(0, 40);
       const label =
         assetName.trim() ||
-        `${mediaRole === 'header-logo' ? 'Logo' : 'Badge'}: ${baseName}`;
+        `${t.sw.mediaRoleLabels[mediaRole]}: ${baseName}`;
       await onSaveMediaAsset(label, payload);
       setAssetName('');
-      showToast(`Saved & applied media "${label}" in DB`);
+      showToast(t.sw.toastSavedMedia(label));
     } catch (err) {
       setUploadError(
-        err instanceof Error ? err.message : 'Failed to process image.'
+        err instanceof Error ? err.message : t.sw.uploadImageError
       );
     }
   }
@@ -208,15 +210,15 @@ export function DbAssetsPanel({
             <div>
               <div className="text-xs font-semibold text-[var(--text-primary)]">
                 {provider === 'upstash-redis'
-                  ? 'Upstash Redis Connected (Vercel)'
+                  ? t.sw.dbConnectedUpstash
                   : provider === 'local-nosql-dev'
-                    ? 'Local NoSQL Dev Store Active'
-                    : 'Offline Browser Cache'}
+                    ? t.sw.dbConnectedLocalNoSql
+                    : t.sw.dbOfflineCache}
               </div>
               <div className="tabular-metrics text-[10px] text-[var(--text-muted)]">
                 {lastSyncedAt
-                  ? `Last synced ${new Date(lastSyncedAt).toLocaleTimeString()}`
-                  : 'Ready to sync'}
+                  ? t.sw.lastSynced(new Date(lastSyncedAt).toLocaleTimeString())
+                  : t.sw.readyToSync}
               </div>
             </div>
           </div>
@@ -226,7 +228,7 @@ export function DbAssetsPanel({
             disabled={syncStatus === 'syncing'}
             onClick={async () => {
               const ok = await onSyncNow();
-              if (ok) showToast('Workspace synced to NoSQL DB');
+              if (ok) showToast(t.sw.toastSynced);
             }}
             className="glass-subtle inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:border-cyan-400/45 disabled:opacity-50"
           >
@@ -235,7 +237,7 @@ export function DbAssetsPanel({
                 syncStatus === 'syncing' ? 'animate-spin text-cyan-400' : ''
               }`}
             />
-            <span>Sync</span>
+            <span>{t.sw.syncBtn}</span>
           </button>
         </div>
 
@@ -243,13 +245,13 @@ export function DbAssetsPanel({
         <form onSubmit={handleRoomSubmit} className="mt-3 flex items-center gap-2">
           <div className="flex flex-1 items-center gap-1.5 rounded-xl bg-[var(--input-bg)] px-2.5 py-1.5 ring-1 ring-[var(--glass-border)]">
             <Cloud className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
-            <span className="text-[11px] text-[var(--text-muted)]">Room:</span>
+            <span className="text-[11px] text-[var(--text-muted)]">{t.sw.roomLabel}</span>
             <input
               type="text"
               value={roomInput}
               onChange={(e) => setRoomInput(e.target.value)}
               maxLength={40}
-              aria-label="Database workspace room ID"
+              aria-label={t.sw.roomAria}
               className="tabular-metrics min-w-0 flex-1 bg-transparent text-xs text-[var(--text-primary)] focus:outline-none"
               placeholder="default"
             />
@@ -259,7 +261,7 @@ export function DbAssetsPanel({
             disabled={isSpinning}
             className="glass-subtle rounded-xl px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-indigo-400/45 disabled:opacity-45"
           >
-            Switch
+            {t.sw.switchBtn}
           </button>
         </form>
 
@@ -274,7 +276,7 @@ export function DbAssetsPanel({
       <div>
         <div className="mb-2 flex items-center justify-between">
           <span className="text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
-            Save Assets to DB
+            {t.sw.saveAssetsTitle}
           </span>
           {toast && (
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-400">
@@ -289,7 +291,7 @@ export function DbAssetsPanel({
           value={assetName}
           onChange={(e) => setAssetName(e.target.value)}
           maxLength={80}
-          placeholder="Optional asset name (auto-named if blank)..."
+          placeholder={t.sw.assetNamePlaceholder}
           className="glass-input mb-2.5 w-full rounded-xl px-3 py-2 text-xs placeholder:text-[var(--text-muted)]"
         />
 
@@ -301,7 +303,7 @@ export function DbAssetsPanel({
             className="glass-subtle flex items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-[var(--text-primary)] transition hover:border-indigo-400/50 disabled:opacity-45"
           >
             <Layers className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
-            <span>Save Wheel</span>
+            <span>{t.sw.saveWheelBtn}</span>
           </button>
 
           <button
@@ -311,7 +313,7 @@ export function DbAssetsPanel({
             className="glass-subtle flex items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-[var(--text-primary)] transition hover:border-cyan-400/50 disabled:opacity-45"
           >
             <Users className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
-            <span>Save Draw Pool</span>
+            <span>{t.sw.saveDrawPoolBtn}</span>
           </button>
 
           <button
@@ -321,7 +323,7 @@ export function DbAssetsPanel({
             className="glass-subtle flex items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-[var(--text-primary)] transition hover:border-violet-400/50 disabled:opacity-45"
           >
             <Palette className="h-3.5 w-3.5 shrink-0 text-violet-400" />
-            <span>Save Palette</span>
+            <span>{t.sw.savePaletteBtn}</span>
           </button>
 
           <button
@@ -331,7 +333,7 @@ export function DbAssetsPanel({
             className="glass-subtle flex items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-[var(--text-primary)] transition hover:border-emerald-400/50 disabled:opacity-45"
           >
             <History className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-            <span>Save History ({history.length})</span>
+            <span>{t.sw.saveHistoryBtn(history.length)}</span>
           </button>
         </div>
 
@@ -340,7 +342,7 @@ export function DbAssetsPanel({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)]">
               <ImageIcon className="h-3.5 w-3.5 text-rose-400" />
-              <span>Save Brand Image Asset</span>
+              <span>{t.sw.brandImageTitle}</span>
             </div>
 
             <div className="flex items-center gap-1 rounded-lg bg-[var(--input-bg)] p-0.5 text-[10px]">
@@ -353,7 +355,7 @@ export function DbAssetsPanel({
                     : 'text-[var(--text-secondary)]'
                 }`}
               >
-                Header Logo
+                {t.sw.headerLogoBtn}
               </button>
               <button
                 type="button"
@@ -364,7 +366,7 @@ export function DbAssetsPanel({
                     : 'text-[var(--text-secondary)]'
                 }`}
               >
-                Hub Badge
+                {t.sw.hubBadgeBtn}
               </button>
             </div>
           </div>
@@ -384,7 +386,7 @@ export function DbAssetsPanel({
               className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-rose-500 to-indigo-500 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:brightness-110 disabled:opacity-45"
             >
               <Upload className="h-3.5 w-3.5" />
-              <span>Upload & Save to DB</span>
+              <span>{t.sw.uploadSaveBtn}</span>
             </button>
 
             {activeHeaderLogoAssetId && (
@@ -394,7 +396,7 @@ export function DbAssetsPanel({
                 className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-[var(--text-muted)] hover:text-rose-400"
               >
                 <X className="h-3 w-3" />
-                <span>Reset Logo</span>
+                <span>{t.sw.resetLogoBtn}</span>
               </button>
             )}
 
@@ -405,7 +407,7 @@ export function DbAssetsPanel({
                 className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-[var(--text-muted)] hover:text-rose-400"
               >
                 <X className="h-3 w-3" />
-                <span>Reset Badge</span>
+                <span>{t.sw.resetBadgeBtn}</span>
               </button>
             )}
 
@@ -416,7 +418,7 @@ export function DbAssetsPanel({
                 className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-[var(--text-muted)] hover:text-violet-400"
               >
                 <X className="h-3 w-3" />
-                <span>Reset Palette</span>
+                <span>{t.sw.resetPaletteBtn}</span>
               </button>
             )}
           </div>
@@ -432,7 +434,7 @@ export function DbAssetsPanel({
         <div className="mb-2.5 flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
             <Save className="h-3.5 w-3.5 text-cyan-400" />
-            <span>Saved in DB ({assets.length})</span>
+            <span>{t.sw.savedInDbTitle(assets.length)}</span>
           </div>
         </div>
 
@@ -440,12 +442,12 @@ export function DbAssetsPanel({
         <div className="mb-3 flex flex-wrap gap-1">
           {(
             [
-              ['all', 'All'],
-              ['wheel', 'Wheels'],
-              ['draw-session', 'Draws'],
-              ['media', 'Media'],
-              ['palette', 'Palettes'],
-              ['history', 'History'],
+              ['all', t.sw.filterAll],
+              ['wheel', t.sw.filterWheels],
+              ['draw-session', t.sw.filterDraws],
+              ['media', t.sw.filterMedia],
+              ['palette', t.sw.filterPalettes],
+              ['history', t.sw.filterHistory],
             ] as Array<[FilterKind, string]>
           ).map(([key, label]) => (
             <button
@@ -465,8 +467,7 @@ export function DbAssetsPanel({
 
         {filteredAssets.length === 0 ? (
           <p className="rounded-xl border border-dashed border-[var(--glass-border)] px-3 py-4 text-center text-xs text-[var(--text-muted)]">
-            No saved assets in this category yet. Use the buttons above to save
-            wheels, draw pools, palettes, history, or logo images to the NoSQL DB.
+            {t.sw.emptyAssetsCategory}
           </p>
         ) : (
           <div className="custom-scrollbar max-h-60 space-y-2 overflow-y-auto pr-1">
@@ -511,22 +512,31 @@ export function DbAssetsPanel({
                         <span
                           className={`shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-semibold uppercase ring-1 ${meta.badgeClass}`}
                         >
-                          {meta.label}
+                          {t.sw.kindLabels[asset.kind] ?? meta.label}
                         </span>
                       </div>
                       <div className="tabular-metrics mt-0.5 text-[10px] text-[var(--text-muted)]">
                         {asset.kind === 'wheel' &&
-                          `${(asset as AssetDocument<'wheel'>).payload.entries.length} slices`}
+                          t.sw.assetMetaSlices(
+                            (asset as AssetDocument<'wheel'>).payload.entries.length,
+                          )}
                         {asset.kind === 'draw-session' &&
-                          `${(asset as AssetDocument<'draw-session'>).payload.pairings.length}/${(asset as AssetDocument<'draw-session'>).payload.turnOrder.length} draws`}
+                          t.sw.assetMetaDraws(
+                            (asset as AssetDocument<'draw-session'>).payload.pairings.length,
+                            (asset as AssetDocument<'draw-session'>).payload.turnOrder.length,
+                          )}
                         {asset.kind === 'palette' &&
-                          `${(asset as AssetDocument<'palette'>).payload.colors.length} colors`}
+                          t.sw.assetMetaColors(
+                            (asset as AssetDocument<'palette'>).payload.colors.length,
+                          )}
                         {asset.kind === 'media' &&
-                          `${(asset as AssetDocument<'media'>).payload.role} · ${Math.round(
+                          `${t.sw.mediaRoleLabels[(asset as AssetDocument<'media'>).payload.role]} · ${Math.round(
                             (asset as AssetDocument<'media'>).payload.sizeBytes / 1024
                           )} KB`}
                         {asset.kind === 'history' &&
-                          `${(asset as AssetDocument<'history'>).payload.items.length} spins`}
+                          t.sw.assetMetaSpins(
+                            (asset as AssetDocument<'history'>).payload.items.length,
+                          )}
                         {' · '}
                         {new Date(asset.updatedAt).toLocaleTimeString([], {
                           hour: '2-digit',
@@ -542,7 +552,7 @@ export function DbAssetsPanel({
                       disabled={isSpinning}
                       onClick={() => {
                         onLoadAsset(asset);
-                        showToast(`Loaded "${asset.name}"`);
+                        showToast(t.sw.toastLoadedAsset(asset.name));
                       }}
                       className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition disabled:opacity-45 ${
                         isAppliedMedia
@@ -551,14 +561,14 @@ export function DbAssetsPanel({
                       }`}
                     >
                       <Download className="h-3 w-3" />
-                      <span>{isAppliedMedia ? 'Active' : 'Load'}</span>
+                      <span>{isAppliedMedia ? t.sw.activeBtn : t.sw.loadBtn}</span>
                     </button>
 
                     <button
                       type="button"
                       disabled={isSpinning}
                       onClick={() => void onDeleteAsset(asset.id)}
-                      aria-label={`Delete asset ${asset.name}`}
+                      aria-label={t.sw.deleteAssetAria(asset.name)}
                       className="rounded-lg p-1 text-[var(--text-muted)] transition hover:bg-rose-500/15 hover:text-rose-400"
                     >
                       <Trash2 className="h-3.5 w-3.5" />

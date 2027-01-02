@@ -19,6 +19,7 @@ import {
   degPerSecToRpm,
   easeOut,
 } from '../lib/physics';
+import { useI18n } from '../../lib/i18n.tsx';
 
 export interface SpinWheelHandle {
   spin: () => void;
@@ -80,6 +81,7 @@ export function SpinWheelCanvas({
   onSpinComplete,
   onTelemetryUpdate,
 }: SpinWheelCanvasProps) {
+  const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [canvasSize, setCanvasSize] = useState<number>(460);
@@ -513,7 +515,7 @@ export function SpinWheelCanvas({
         style={{ width: `${canvasSize}px`, height: `${canvasSize}px` }}
         className="relative z-10 block cursor-pointer"
         onClick={triggerSpin}
-        aria-label={`Spin wheel with ${entries.length} options`}
+        aria-label={t.sw.canvasAria(entries.length)}
       />
 
       {/* Interactive Center Glass Hub Button */}
@@ -521,7 +523,7 @@ export function SpinWheelCanvas({
         type="button"
         onClick={triggerSpin}
         disabled={isSpinning || entries.length < (allowSingleSlice ? 1 : 2)}
-        aria-label={isSpinning ? 'Wheel is spinning' : 'Spin the wheel'}
+        aria-label={isSpinning ? t.sw.hubSpinningAria : t.sw.hubSpinAria}
         className="group absolute z-20 flex h-20 w-20 items-center justify-center rounded-full border border-white/25 bg-slate-950/85 text-white shadow-[0_12px_35px_rgba(0,0,0,0.55)] backdrop-blur-md transition duration-200 hover:scale-105 hover:border-cyan-300/60 active:scale-95 disabled:cursor-not-allowed disabled:hover:scale-100 sm:h-22 sm:w-22"
       >
         {/* Spin Progress Ring */}
@@ -562,12 +564,12 @@ export function SpinWheelCanvas({
         {centerBadgeUrl && !isSpinning && entries.length > 0 ? (
           <img
             src={centerBadgeUrl}
-            alt="Wheel badge"
+            alt={t.sw.wheelBadgeAlt}
             className="relative z-10 h-14 w-14 rounded-full object-cover ring-1 ring-white/30"
           />
         ) : (
           <span className="font-display relative z-10 text-xs font-extrabold tracking-[0.18em] uppercase transition-colors group-hover:text-cyan-300 sm:text-sm">
-            {isSpinning ? 'LIVE' : entries.length === 0 ? 'DONE' : 'SPIN'}
+            {isSpinning ? t.sw.hubLive : entries.length === 0 ? t.sw.hubDone : t.sw.hubSpin}
           </span>
         )}
       </button>

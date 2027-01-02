@@ -135,7 +135,7 @@ export function SpinWheelHeader({
               </h1>
               {loadedFromShare && (
                 <span className="rounded-full bg-cyan-500/15 px-2 py-0.5 text-[10px] font-medium text-cyan-400 ring-1 ring-cyan-500/30">
-                  Shared Link
+                  {t.sw.sharedLinkBadge}
                 </span>
               )}
             </div>
@@ -145,10 +145,10 @@ export function SpinWheelHeader({
               onChange={(e) => onTitleChange(e.target.value)}
               disabled={isSpinning}
               maxLength={64}
-              aria-label="Wheel title"
+              aria-label={t.sw.wheelTitleAria}
               className="w-full max-w-xs truncate bg-transparent text-xs font-medium focus:outline-none"
               style={{ color: 'var(--text-secondary)' }}
-              placeholder="Name your wheel..."
+              placeholder={t.sw.wheelTitlePlaceholder}
             />
           </div>
         </div>
@@ -215,7 +215,7 @@ export function SpinWheelHeader({
             type="button"
             onClick={onOpenDbAssets}
             className="theme-btn-secondary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium cursor-pointer"
-            title="Open Cloud NoSQL DB Assets Manager"
+            title={t.sw.openDbAssetsTitle}
           >
             {dbSyncStatus === 'syncing' ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin text-cyan-400" />
@@ -232,12 +232,12 @@ export function SpinWheelHeader({
             )}
             <span className="hidden sm:inline">
               {dbSyncStatus === 'syncing'
-                ? 'Syncing...'
+                ? t.sw.syncing
                 : dbProvider === 'upstash-redis'
-                  ? 'Upstash DB'
+                  ? t.sw.providerUpstash
                   : dbProvider === 'local-nosql-dev'
-                    ? 'NoSQL DB'
-                    : 'Local Cache'}
+                    ? t.sw.providerLocalNoSql
+                    : t.sw.providerLocalCache}
             </span>
           </button>
 
@@ -246,10 +246,10 @@ export function SpinWheelHeader({
             type="button"
             onClick={onInspectFairness}
             className="theme-btn-secondary hidden items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-emerald-500 xl:inline-flex cursor-pointer"
-            title="Inspect CSPRNG fairness proof & live telemetry"
+            title={t.sw.inspectFairnessTitle}
           >
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-            <span>CSPRNG Fair</span>
+            <span>{t.sw.csprngFair}</span>
           </button>
 
           {/* Presets Dropdown */}
@@ -263,7 +263,7 @@ export function SpinWheelHeader({
               aria-haspopup="menu"
             >
               <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
-              <span className="hidden sm:inline">Presets</span>
+              <span className="hidden sm:inline">{t.sw.presetsBtn}</span>
               <ChevronDown
                 className={`h-3.5 w-3.5 opacity-70 transition-transform ${
                   presetsOpen ? 'rotate-180' : ''
@@ -280,41 +280,44 @@ export function SpinWheelHeader({
                   className="px-2.5 py-1.5 text-[11px] font-semibold tracking-wider uppercase"
                   style={{ color: 'var(--text-muted)' }}
                 >
-                  Curated Templates
+                  {t.sw.curatedTemplates}
                 </div>
-                {WHEEL_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      onSelectPreset(preset.id);
-                      setPresetsOpen(false);
-                    }}
-                    className="flex w-full flex-col rounded-xl px-2.5 py-2 text-left transition hover:bg-indigo-500/12 cursor-pointer"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span
-                        className="text-xs font-semibold"
-                        style={{ color: 'var(--text-primary)' }}
-                      >
-                        {preset.name}
-                      </span>
-                      <span
-                        className="tabular-metrics text-[10px]"
-                        style={{ color: 'var(--text-muted)' }}
-                      >
-                        {preset.entries.length} slices
-                      </span>
-                    </div>
-                    <span
-                      className="mt-0.5 text-[11px]"
-                      style={{ color: 'var(--text-secondary)' }}
+                {WHEEL_PRESETS.map((preset) => {
+                  const localized = t.sw.presets[preset.id];
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onSelectPreset(preset.id);
+                        setPresetsOpen(false);
+                      }}
+                      className="flex w-full flex-col rounded-xl px-2.5 py-2 text-left transition hover:bg-indigo-500/12 cursor-pointer"
                     >
-                      {preset.tagline}
-                    </span>
-                  </button>
-                ))}
+                      <div className="flex items-center justify-between">
+                        <span
+                          className="text-xs font-semibold"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          {localized?.name ?? preset.name}
+                        </span>
+                        <span
+                          className="tabular-metrics text-[10px]"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          {t.sw.slicesCount(preset.entries.length)}
+                        </span>
+                      </div>
+                      <span
+                        className="mt-0.5 text-[11px]"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        {localized?.tagline ?? preset.tagline}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -332,12 +335,12 @@ export function SpinWheelHeader({
             {copied ? (
               <>
                 <Check className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Copied</span>
+                <span className="hidden sm:inline">{t.copied}</span>
               </>
             ) : (
               <>
                 <Link2 className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Share</span>
+                <span className="hidden sm:inline">{t.share}</span>
               </>
             )}
           </button>

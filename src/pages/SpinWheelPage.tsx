@@ -28,6 +28,7 @@ import type {
   ThemeMode,
   WheelEntry,
 } from '../../shared/spinwheel/wheel';
+import { useI18n } from '../lib/i18n.tsx';
 import type { ThemeId } from '../lib/themes.ts';
 import { useWheelState } from '../spinwheel/hooks/useWheelState';
 import { useCloudDb } from '../spinwheel/hooks/useCloudDb';
@@ -97,6 +98,7 @@ export function SpinWheelPage({
   onBackToHub,
   onOpenRecords,
 }: SpinWheelPageProps) {
+  const { t } = useI18n();
   const spinTheme: ThemeMode = toSpinWheelCanvasTheme(theme);
   const wheel = useWheelState();
   const wheelRef = useRef<SpinWheelHandle>(null);
@@ -532,11 +534,11 @@ export function SpinWheelPage({
       };
       await cloudDb.saveAssetToDb({
         kind: 'draw-session',
-        name: `${title} (Folded Paper)`,
+        name: t.sw.foldedPaperArchiveName(title),
         payload: archived,
       });
     },
-    [cloudDb, wheel.config.paletteId, activeCustomPaletteColors],
+    [cloudDb, wheel.config.paletteId, activeCustomPaletteColors, t.sw],
   );
 
   useEffect(() => {
@@ -571,8 +573,8 @@ export function SpinWheelPage({
       <div className="sr-only" aria-live="polite">
         {latestWinner && !isSpinning
           ? lastTurnSummary
-            ? `${lastTurnSummary.drawerName} drew ${latestWinner.label}`
-            : `Winner selected: ${latestWinner.label}`
+            ? t.sw.srDrawerDrew(lastTurnSummary.drawerName, latestWinner.label)
+            : t.sw.srWinnerSelected(latestWinner.label)
           : ''}
       </div>
 
@@ -605,7 +607,7 @@ export function SpinWheelPage({
             <div className="mb-5 flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--glass-border)] pb-4">
               <div
                 role="group"
-                aria-label="Spin mode"
+                aria-label={t.sw.spinModeAria}
                 className="glass-subtle inline-flex flex-wrap rounded-xl p-1"
               >
                 <button
@@ -614,7 +616,7 @@ export function SpinWheelPage({
                   className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] cursor-pointer"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
-                  <span>Free Spin</span>
+                  <span>{t.sw.modeFree}</span>
                 </button>
                 <button
                   type="button"
@@ -622,7 +624,7 @@ export function SpinWheelPage({
                   className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] cursor-pointer"
                 >
                   <Users className="h-3.5 w-3.5" />
-                  <span>Turn-by-Turn Draw</span>
+                  <span>{t.sw.modeTurnDraw}</span>
                 </button>
                 <button
                   type="button"
@@ -630,7 +632,7 @@ export function SpinWheelPage({
                   className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-rose-500 via-indigo-500 to-cyan-500 px-3 py-1.5 text-xs font-semibold text-white shadow-sm cursor-pointer"
                 >
                   <ScrollText className="h-3.5 w-3.5" />
-                  <span>Folded Paper</span>
+                  <span>{t.sw.modePaperDraw}</span>
                 </button>
               </div>
             </div>
@@ -649,7 +651,7 @@ export function SpinWheelPage({
               <div className="mb-4 flex w-full flex-wrap items-center justify-between gap-2.5">
                 <div
                   role="group"
-                  aria-label="Spin mode"
+                  aria-label={t.sw.spinModeAria}
                   className="glass-subtle inline-flex flex-wrap rounded-xl p-1"
                 >
                   <button
@@ -663,7 +665,7 @@ export function SpinWheelPage({
                     }`}
                   >
                     <Sparkles className="h-3.5 w-3.5" />
-                    <span>Free Spin</span>
+                    <span>{t.sw.modeFree}</span>
                   </button>
                   <button
                     type="button"
@@ -676,7 +678,7 @@ export function SpinWheelPage({
                     }`}
                   >
                     <Users className="h-3.5 w-3.5" />
-                    <span>Turn-by-Turn Draw</span>
+                    <span>{t.sw.modeTurnDraw}</span>
                   </button>
                   <button
                     type="button"
@@ -685,16 +687,16 @@ export function SpinWheelPage({
                     className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] cursor-pointer"
                   >
                     <ScrollText className="h-3.5 w-3.5" />
-                    <span>Folded Paper</span>
+                    <span>{t.sw.modePaperDraw}</span>
                   </button>
                 </div>
 
                 <span className="hidden text-[11px] text-[var(--text-muted)] sm:inline">
-                  Press{' '}
+                  {t.sw.pressSpacePrefix}{' '}
                   <kbd className="glass-subtle rounded px-1.5 py-0.5 font-mono text-[10px]">
                     Space
                   </kbd>{' '}
-                  to spin
+                  {t.sw.pressSpaceSuffix}
                 </span>
               </div>
 
@@ -706,10 +708,10 @@ export function SpinWheelPage({
                         <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-400" />
                         <div>
                           <div className="font-display text-sm font-bold text-[var(--text-primary)]">
-                            All {drawSession.turnOrder.length} Participants Have Drawn!
+                            {t.sw.allDrawnTitle(drawSession.turnOrder.length)}
                           </div>
                           <div className="text-xs text-[var(--text-secondary)]">
-                            Zero self-draws · Every name was pulled cleanly from the pool.
+                            {t.sw.allDrawnSubtitle}
                           </div>
                         </div>
                       </div>
@@ -719,7 +721,7 @@ export function SpinWheelPage({
                         className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-400 cursor-pointer"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
-                        <span>New Draw</span>
+                        <span>{t.sw.newDrawBtn}</span>
                       </button>
                     </div>
                   ) : (
@@ -727,30 +729,36 @@ export function SpinWheelPage({
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <span className="tabular-metrics rounded-lg bg-cyan-500/20 px-2 py-0.5 text-[11px] font-bold text-cyan-400">
-                            Turn {drawSession.currentTurnIndex + 1} /{' '}
-                            {drawSession.turnOrder.length}
+                            {t.sw.turnBadge(
+                              drawSession.currentTurnIndex + 1,
+                              drawSession.turnOrder.length,
+                            )}
                           </span>
                           <span className="font-display text-sm font-bold text-[var(--text-primary)] sm:text-base">
-                            {currentDrawer?.label}&apos;s Turn
+                            {t.sw.whoseTurn(currentDrawer?.label ?? '')}
                           </span>
                         </div>
 
                         <span className="tabular-metrics text-xs text-[var(--text-secondary)]">
-                          {activeWheelEntries.length} eligible ·{' '}
-                          {drawSession.remainingPoolIds.length} in pool
+                          {t.sw.eligiblePoolStatus(
+                            activeWheelEntries.length,
+                            drawSession.remainingPoolIds.length,
+                          )}
                         </span>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 text-[11px]">
                         {eligibleResult.excludedSelf && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2.5 py-0.5 text-amber-500 ring-1 ring-amber-400/30">
-                            Self excluded: {eligibleResult.excludedSelf.label}
+                            {t.sw.selfExcluded(eligibleResult.excludedSelf.label)}
                           </span>
                         )}
-                        {eligibleResult.deadlockGuarded && eligibleResult.reason && (
+                        {eligibleResult.deadlockGuarded && eligibleResult.eligible[0] && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-cyan-500/15 px-2.5 py-0.5 text-cyan-400 ring-1 ring-cyan-400/35">
                             <Lock className="h-3 w-3 shrink-0" />
-                            <span>{eligibleResult.reason}</span>
+                            <span>
+                              {t.sw.deadlockReason(eligibleResult.eligible[0].label)}
+                            </span>
                           </span>
                         )}
                       </div>
@@ -767,10 +775,14 @@ export function SpinWheelPage({
                     />
                     <span className="tabular-metrics text-[var(--text-secondary)]">
                       {isSpinning
-                        ? `${telemetry.rpm.toFixed(0)} RPM · ${telemetry.remainingSec.toFixed(1)}s left`
-                        : `${activeWheelEntries.length} slices · ${(
-                            100 / Math.max(1, activeWheelEntries.length)
-                          ).toFixed(1)}% equal odds`}
+                        ? t.sw.spinningStatus(
+                            telemetry.rpm.toFixed(0),
+                            telemetry.remainingSec.toFixed(1),
+                          )
+                        : t.sw.idleOddsStatus(
+                            activeWheelEntries.length,
+                            (100 / Math.max(1, activeWheelEntries.length)).toFixed(1),
+                          )}
                     </span>
                   </div>
                 </div>
@@ -800,7 +812,7 @@ export function SpinWheelPage({
                     className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-500/25 transition hover:brightness-110 sm:w-auto cursor-pointer"
                   >
                     <RotateCcw className="h-4 w-4" />
-                    <span>Start New Draw</span>
+                    <span>{t.sw.startNewDrawBtn}</span>
                   </button>
                 ) : (
                   <button
@@ -812,10 +824,10 @@ export function SpinWheelPage({
                     <Play className="h-4 w-4 fill-current" />
                     <span>
                       {isSpinning
-                        ? 'Spinning...'
+                        ? t.sw.spinningBtn
                         : mode === 'turn-draw' && currentDrawer
-                          ? `Spin for ${currentDrawer.label}`
-                          : 'Spin Wheel'}
+                          ? t.sw.spinForBtn(currentDrawer.label)
+                          : t.sw.spinWheelBtn}
                     </span>
                   </button>
                 )}
@@ -832,8 +844,8 @@ export function SpinWheelPage({
                     />
                     <span className="text-[var(--text-muted)]">
                       {lastTurnSummary
-                        ? `${lastTurnSummary.drawerName} drew:`
-                        : 'Last Winner:'}
+                        ? t.sw.drawerDrewLabel(lastTurnSummary.drawerName)
+                        : t.sw.lastWinnerLabel}
                     </span>
                     <span className="max-w-[180px] truncate font-semibold text-[var(--text-primary)]">
                       {latestWinner.label}
@@ -842,7 +854,7 @@ export function SpinWheelPage({
                 ) : (
                   <div className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
                     <ShieldCheck className="h-4 w-4 text-emerald-400" />
-                    <span>Powered by Web Crypto CSPRNG</span>
+                    <span>{t.sw.poweredByCsprng}</span>
                   </div>
                 )}
               </div>
@@ -852,7 +864,7 @@ export function SpinWheelPage({
           <aside className="glass-panel rounded-3xl p-4 sm:p-5 lg:col-span-5">
             <div
               role="tablist"
-              aria-label="Wheel configuration, database assets, and telemetry"
+              aria-label={t.sw.dockAria}
               className={`glass-subtle mb-5 grid gap-1 rounded-2xl p-1 ${
                 mode === 'turn-draw' ? 'grid-cols-4' : 'grid-cols-3'
               }`}
@@ -870,7 +882,7 @@ export function SpinWheelPage({
                   }`}
                 >
                   <Users className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">Draw</span>
+                  <span className="truncate">{t.sw.tabDraw}</span>
                 </button>
               )}
 
@@ -887,7 +899,7 @@ export function SpinWheelPage({
               >
                 <ListChecks className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">
-                  {mode === 'turn-draw' ? 'Pool' : 'Entries'}
+                  {mode === 'turn-draw' ? t.sw.tabPool : t.sw.tabEntries}
                 </span>
               </button>
 
@@ -903,7 +915,7 @@ export function SpinWheelPage({
                 }`}
               >
                 <Database className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">DB Assets</span>
+                <span className="truncate">{t.sw.tabDbAssets}</span>
               </button>
 
               <button
@@ -918,7 +930,7 @@ export function SpinWheelPage({
                 }`}
               >
                 <Activity className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Telemetry</span>
+                <span className="truncate">{t.sw.tabTelemetry}</span>
               </button>
             </div>
 

@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { Eye, EyeOff, Sparkles } from 'lucide-react';
 import type { PaperFoldStyle, PaperTone } from '../../../../shared/spinwheel/paperSession';
+import { useI18n } from '../../../lib/i18n.tsx';
 
 interface FoldedPaperSlipProps {
   mode: 'bowl' | 'sealed' | 'unfold';
@@ -48,6 +49,7 @@ export function FoldedPaperSlip({
   trembling = false,
   unfolded = false,
 }: FoldedPaperSlipProps) {
+  const { t } = useI18n();
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
   const [privacyHidden, setPrivacyHidden] = useState(false);
 
@@ -127,19 +129,19 @@ export function FoldedPaperSlip({
               style={{ backgroundColor: 'var(--paper-seal)' }}
             >
               <span className="font-display text-center text-[10px] leading-tight font-extrabold tracking-wide text-white">
-                聖誕
+                {t.sw.sealLine1}
                 <br />
-                封印
+                {t.sw.sealLine2}
               </span>
             </div>
 
             <div className={`relative z-10 mt-3 text-xs font-semibold ${sealTextColor}`}>
-              {ownerName ? `${ownerName}'s Sealed Paper` : 'Sealed Folded Paper'}
+              {ownerName ? t.sw.ownerSealedPaper(ownerName) : t.sw.sealedPaperDefault}
             </div>
             <div className={`relative z-10 mt-0.5 text-[10px] opacity-80 ${sealTextColor}`}>
               {trembling
-                ? 'Unfolding in sync...'
-                : 'Tilt with your finger · Waiting for reveal'}
+                ? t.sw.unfoldingSyncHint
+                : t.sw.tiltWaitingHint}
             </div>
           </div>
         </div>
@@ -192,7 +194,7 @@ export function FoldedPaperSlip({
 
           <div className="relative z-10 inline-flex items-center gap-1.5 rounded-full bg-rose-500/10 px-3 py-1 text-[11px] font-bold tracking-wider text-rose-700 uppercase">
             <Sparkles className="h-3.5 w-3.5" />
-            <span>{drawerName ? `${drawerName}, You Drew` : 'Your Secret Match'}</span>
+            <span>{drawerName ? t.sw.youDrewHeader(drawerName) : t.sw.yourSecretMatch}</span>
           </div>
 
           <div className="font-display relative z-10 mt-3 max-w-full break-words text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
@@ -200,7 +202,7 @@ export function FoldedPaperSlip({
           </div>
 
           <p className="relative z-10 mt-2 text-xs text-slate-600">
-            Keep it secret until gift exchange!
+            {t.sw.keepSecretHint}
           </p>
         </div>
 
@@ -219,7 +221,7 @@ export function FoldedPaperSlip({
           className={`paper-flap-bottom paper-packet ${toneClass} ${showOpen ? 'is-open pointer-events-none' : ''} absolute inset-x-0 bottom-0 z-10 flex h-1/2 items-center justify-center rounded-b-3xl`}
         >
           <span className={`text-xs font-semibold ${sealTextColor}`}>
-            {privacyHidden ? 'Hidden for privacy' : 'Unfolding...'}
+            {privacyHidden ? t.sw.hiddenPrivacyLabel : t.sw.unfoldingLabel}
           </span>
         </div>
       </div>
@@ -234,12 +236,12 @@ export function FoldedPaperSlip({
           {privacyHidden ? (
             <>
               <Eye className="h-3.5 w-3.5 text-cyan-400" />
-              <span>Peek Again</span>
+              <span>{t.sw.peekAgainBtn}</span>
             </>
           ) : (
             <>
               <EyeOff className="h-3.5 w-3.5 text-amber-400" />
-              <span>Hide Paper (Anti-Peek)</span>
+              <span>{t.sw.hidePaperBtn}</span>
             </>
           )}
         </button>
