@@ -6,6 +6,7 @@ import {
   loadBigTwoPage,
   loadMahjongPage,
   loadRecordsPage,
+  loadSpinWheelPage,
   loadTexasPage,
   preloadRoute,
 } from './lib/preload.ts';
@@ -14,11 +15,13 @@ import { applyTheme, getInitialTheme, type ThemeId } from './lib/themes.ts';
 const BigTwoPage = lazy(() => loadBigTwoPage().then((m) => ({ default: m.BigTwoPage })));
 const MahjongPage = lazy(() => loadMahjongPage().then((m) => ({ default: m.MahjongPage })));
 const TexasPage = lazy(() => loadTexasPage().then((m) => ({ default: m.TexasPage })));
+const SpinWheelPage = lazy(() => loadSpinWheelPage().then((m) => ({ default: m.SpinWheelPage })));
 const RecordsPage = lazy(() => loadRecordsPage().then((m) => ({ default: m.RecordsPage })));
 
 type RouteState =
   | { page: 'hub' }
   | { page: 'records' }
+  | { page: 'spin-wheel' }
   | { page: 'big-two'; gameId: string | null; inviteToken: string | null }
   | { page: 'mahjong'; gameId: string | null; inviteToken: string | null }
   | { page: 'texas-holdem'; gameId: string | null; inviteToken: string | null };
@@ -32,6 +35,9 @@ function parseRoute(): RouteState {
     if (pathname.startsWith('/records')) {
       return { page: 'records' };
     }
+    if (pathname.startsWith('/spin-wheel')) {
+      return { page: 'spin-wheel' };
+    }
     if (pathname.startsWith('/mahjong')) {
       return { page: 'mahjong', gameId, inviteToken };
     }
@@ -40,6 +46,9 @@ function parseRoute(): RouteState {
     }
     if (pathname.startsWith('/big-two') || gameId) {
       return { page: 'big-two', gameId, inviteToken };
+    }
+    if (params.get('paper') || params.get('w')) {
+      return { page: 'spin-wheel' };
     }
   } catch {
     // Default to hub on parse errors.
@@ -68,6 +77,7 @@ export function App() {
       preloadRoute('big-two');
       preloadRoute('mahjong');
       preloadRoute('texas-holdem');
+      preloadRoute('spin-wheel');
       preloadRoute('records');
     };
     const win = window as typeof window & {
@@ -83,6 +93,16 @@ export function App() {
   }, []);
 
   const openGame = useCallback((slug: GameSlug, gameId?: string) => {
+    if (slug === 'spin-wheel') {
+      preloadRoute('spin-wheel');
+      try {
+        window.history.pushState({}, '', '/spin-wheel');
+      } catch {
+        // Ignore history API restrictions.
+      }
+      setRoute({ page: 'spin-wheel' });
+      return;
+    }
     if (slug !== 'big-two' && slug !== 'mahjong' && slug !== 'texas-holdem') return;
     preloadRoute(slug);
     const base =
@@ -139,6 +159,15 @@ export function App() {
           onChangeTheme={setTheme}
           onBackToHub={backToHub}
           onOpenGame={openGame}
+        />
+      </Suspense>
+    ) : route.page === 'spin-wheel' ? (
+      <Suspense fallback={tableFallback}>
+        <SpinWheelPage
+          theme={theme}
+          onChangeTheme={setTheme}
+          onBackToHub={backToHub}
+          onOpenRecords={openRecords}
         />
       </Suspense>
     ) : route.page === 'big-two' ? (

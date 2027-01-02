@@ -16,6 +16,7 @@ export interface Translations {
   playableBadge: string;
   comingSoonBadge: string;
   openTable: string;
+  openSpinWheel: string;
   recentTablesTitle: string;
   resumeTable: string;
   catalog: Record<GameSlug, { name: string; subtitle: string; tags: string[] }>;
@@ -459,6 +460,7 @@ const ZH: Translations = {
   playableBadge: '可開枱',
   comingSoonBadge: '即將推出',
   openTable: '入枱記分',
+  openSpinWheel: '開啟輪盤',
   recentTablesTitle: '最近開過嘅枱',
   resumeTable: '繼續',
   catalog: {
@@ -476,6 +478,11 @@ const ZH: Translations = {
       name: '德州撲克',
       subtitle: '籌碼買入、補碼 (Rebuy)、籌碼核對同埋單自動過數',
       tags: ['2–12 玩家', '買入 / 補碼', '自動過數'],
+    },
+    'spin-wheel': {
+      name: '抽獎輪盤',
+      subtitle: 'CSPRNG 公平轉盤 · 輪流抽籤防自抽 · 多人摺紙抽籤模式',
+      tags: ['自由轉盤', '輪流抽籤', '摺紙派對'],
     },
   },
   storageUpstash: 'Upstash Redis',
@@ -961,6 +968,7 @@ const EN: Translations = {
   playableBadge: 'Playable',
   comingSoonBadge: 'Coming Soon',
   openTable: 'Open Table',
+  openSpinWheel: 'Open Wheel',
   recentTablesTitle: 'Recent Tables',
   resumeTable: 'Resume',
   catalog: {
@@ -978,6 +986,11 @@ const EN: Translations = {
       name: "Texas Hold'em",
       subtitle: 'Buy-ins, rebuys, chip reconciliation & cash-out settlement',
       tags: ['2–12 Players', 'Buy-in / Rebuy', 'Auto Settle'],
+    },
+    'spin-wheel': {
+      name: 'Spin Wheel',
+      subtitle: 'CSPRNG fair wheel · Turn-by-turn anti-self-draw · Multiplayer folded paper draw',
+      tags: ['Free Spin', 'Turn Draw', 'Folded Paper'],
     },
   },
   storageUpstash: 'Upstash Redis',

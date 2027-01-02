@@ -644,7 +644,7 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
         </section>
 
         {/* Game Catalog Grid */}
-        <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <section className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {GAME_CATALOG.map((entry, idx) => {
             const copy = t.catalog[entry.slug];
 
@@ -672,7 +672,21 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
                 >
                   <div className="space-y-4">
                     <div className="flex items-start justify-between gap-3">
-                      {entry.iconType === 'mahjong-tile' ? (
+                      {entry.iconType === 'spin-wheel' ? (
+                        <div className="relative h-14 w-14 shrink-0 select-none flex items-center justify-center" aria-hidden="true">
+                          <svg viewBox="0 0 64 64" className="h-14 w-14 drop-shadow-md">
+                            <circle cx="32" cy="34" r="26" fill="#0f172a" stroke="rgba(255,255,255,0.22)" strokeWidth="2.5" />
+                            <path d="M32 34 L32 8 A26 26 0 0 1 54.5 21 Z" fill="#6366f1" />
+                            <path d="M32 34 L54.5 21 A26 26 0 0 1 54.5 47 Z" fill="#06b6d4" />
+                            <path d="M32 34 L54.5 47 A26 26 0 0 1 32 60 Z" fill="#10b981" />
+                            <path d="M32 34 L32 60 A26 26 0 0 1 9.5 47 Z" fill="#f59e0b" />
+                            <path d="M32 34 L9.5 47 A26 26 0 0 1 9.5 21 Z" fill="#f43f5e" />
+                            <path d="M32 34 L9.5 21 A26 26 0 0 1 32 8 Z" fill="#a855f7" />
+                            <circle cx="32" cy="34" r="7" fill="#f8fafc" stroke="#0f172a" strokeWidth="2" />
+                            <polygon points="32,12 27,2 37,2" fill="#facc15" stroke="#0f172a" strokeWidth="1.2" />
+                          </svg>
+                        </div>
+                      ) : entry.iconType === 'mahjong-tile' ? (
                         <div className="relative h-14 w-11 shrink-0 select-none" aria-hidden="true">
                           {/* Jade 3D tile back/depth rim */}
                           <div
@@ -774,7 +788,7 @@ export function GameHub({ theme, onChangeTheme, onOpenGame, onOpenRecords }: Gam
 
                   <div className="pt-1">
                     <span className="theme-btn-primary w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold">
-                      {t.openTable}
+                      {entry.slug === 'spin-wheel' ? t.openSpinWheel : t.openTable}
                       <ArrowRight className="w-4 h-4" />
                     </span>
                   </div>

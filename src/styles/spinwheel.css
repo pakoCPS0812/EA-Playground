@@ -1,0 +1,262 @@
+/* Scoped Spin Wheel styles harmonized with EA Playground's 8-theme CSS variables */
+
+.spinwheel-scope {
+  --glass-bg: var(--surface-panel);
+  --glass-bg-elevated: var(--surface-popover);
+  --glass-bg-subtle: var(--surface-subtle);
+  --glass-border: var(--border-panel);
+  --glass-border-strong: var(--border-accent);
+  --input-bg: var(--surface-input);
+  --shadow-glass: var(--panel-shadow);
+  --accent-primary: var(--accent);
+  --accent-secondary: #22d3ee;
+}
+
+.spinwheel-scope .tabular-metrics {
+  font-family: "Space Grotesk", "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.spinwheel-scope .glass-panel {
+  background: var(--glass-bg);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-glass);
+}
+
+.spinwheel-scope .glass-panel-elevated {
+  background: var(--glass-bg-elevated);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid var(--glass-border-strong);
+  box-shadow: var(--shadow-glass);
+}
+
+.spinwheel-scope .glass-subtle {
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border);
+}
+
+.spinwheel-scope .glass-input {
+  background: var(--input-bg);
+  border: 1px solid var(--glass-border);
+  color: var(--text-primary);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.spinwheel-scope .glass-input:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 22%, transparent);
+}
+
+.spinwheel-scope .custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.spinwheel-scope .custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.spinwheel-scope .custom-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--glass-border-strong);
+  border-radius: 9999px;
+}
+
+.spinwheel-scope .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* Custom Range Input */
+.spinwheel-scope input[type="range"].telemetry-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--glass-border-strong);
+  outline: none;
+}
+
+.spinwheel-scope input[type="range"].telemetry-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #6366f1, #22d3ee);
+  border: 2px solid #ffffff;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.45);
+  transition: transform 120ms ease;
+}
+
+.spinwheel-scope input[type="range"].telemetry-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+@keyframes spinwheelModalPop {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.spinwheel-scope .animate-modal-pop {
+  animation: spinwheelModalPop 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Folded Paper 3D Origami & Mobile Physics Helpers */
+.spinwheel-scope .paper-bowl-touch {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.spinwheel-scope .paper-perspective {
+  perspective: 1100px;
+}
+
+.spinwheel-scope .paper-card-3d {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.spinwheel-scope .paper-tone-crimson {
+  --paper-bg-1: #9f1239;
+  --paper-bg-2: #e11d48;
+  --paper-crease: rgba(255, 255, 255, 0.18);
+  --paper-edge: rgba(255, 228, 230, 0.38);
+  --paper-seal: #f59e0b;
+}
+
+.spinwheel-scope .paper-tone-emerald {
+  --paper-bg-1: #065f46;
+  --paper-bg-2: #10b981;
+  --paper-crease: rgba(255, 255, 255, 0.18);
+  --paper-edge: rgba(209, 250, 229, 0.38);
+  --paper-seal: #f43f5e;
+}
+
+.spinwheel-scope .paper-tone-gold {
+  --paper-bg-1: #b45309;
+  --paper-bg-2: #f59e0b;
+  --paper-crease: rgba(255, 255, 255, 0.24);
+  --paper-edge: rgba(254, 243, 199, 0.48);
+  --paper-seal: #be123c;
+}
+
+.spinwheel-scope .paper-tone-sapphire {
+  --paper-bg-1: #1d4ed8;
+  --paper-bg-2: #3b82f6;
+  --paper-crease: rgba(255, 255, 255, 0.2);
+  --paper-edge: rgba(219, 234, 254, 0.4);
+  --paper-seal: #fbbf24;
+}
+
+.spinwheel-scope .paper-tone-ivory {
+  --paper-bg-1: #e7dcc8;
+  --paper-bg-2: #faf4e8;
+  --paper-crease: rgba(120, 90, 50, 0.16);
+  --paper-edge: rgba(146, 64, 14, 0.24);
+  --paper-seal: #dc2626;
+}
+
+.spinwheel-scope .paper-tone-plum {
+  --paper-bg-1: #6b21a8;
+  --paper-bg-2: #a855f7;
+  --paper-crease: rgba(255, 255, 255, 0.2);
+  --paper-edge: rgba(243, 232, 255, 0.4);
+  --paper-seal: #fbbf24;
+}
+
+.spinwheel-scope .paper-packet {
+  background:
+    linear-gradient(135deg, var(--paper-crease) 0%, transparent 48%, rgba(0, 0, 0, 0.14) 100%),
+    linear-gradient(160deg, var(--paper-bg-2), var(--paper-bg-1));
+  border: 1px solid var(--paper-edge);
+  box-shadow:
+    0 12px 24px -10px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.spinwheel-scope .paper-flap-top,
+.spinwheel-scope .paper-flap-bottom {
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  transition: transform 760ms cubic-bezier(0.22, 1, 0.36, 1), opacity 500ms ease;
+}
+
+.spinwheel-scope .paper-flap-top {
+  transform-origin: top center;
+}
+
+.spinwheel-scope .paper-flap-bottom {
+  transform-origin: bottom center;
+}
+
+.spinwheel-scope .paper-flap-top.is-open {
+  transform: rotateX(170deg);
+  opacity: 0.12;
+}
+
+.spinwheel-scope .paper-flap-bottom.is-open {
+  transform: rotateX(-170deg);
+  opacity: 0.12;
+}
+
+@keyframes spinwheelPaperTremble {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  20% {
+    transform: translate3d(-3px, 1px, 0) rotate(-2deg);
+  }
+  40% {
+    transform: translate3d(3px, -1px, 0) rotate(2deg);
+  }
+  60% {
+    transform: translate3d(-2px, -1px, 0) rotate(-1.5deg);
+  }
+  80% {
+    transform: translate3d(2px, 1px, 0) rotate(1.5deg);
+  }
+}
+
+.spinwheel-scope .animate-paper-tremble {
+  animation: spinwheelPaperTremble 180ms ease-in-out infinite;
+}
+
+@keyframes spinwheelPaperConfettiFall {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--cf-x, 0px), var(--cf-y, 90px), 0) rotate(var(--cf-r, 260deg)) scale(0.5);
+  }
+}
+
+.spinwheel-scope .paper-confetti {
+  animation: spinwheelPaperConfettiFall 1200ms cubic-bezier(0.12, 0.8, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinwheel-scope .animate-modal-pop,
+  .spinwheel-scope .animate-paper-tremble,
+  .spinwheel-scope .paper-confetti {
+    animation: none;
+  }
+  .spinwheel-scope .paper-flap-top,
+  .spinwheel-scope .paper-flap-bottom {
+    transition: opacity 150ms ease;
+  }
+}

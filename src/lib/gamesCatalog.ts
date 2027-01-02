@@ -1,9 +1,9 @@
-export type GameSlug = 'big-two' | 'mahjong' | 'texas-holdem';
+export type GameSlug = 'big-two' | 'mahjong' | 'texas-holdem' | 'spin-wheel';
 
 export interface GameCatalogEntry {
   slug: GameSlug;
   available: boolean;
-  iconType?: 'card' | 'mahjong-tile';
+  iconType?: 'card' | 'mahjong-tile' | 'spin-wheel';
   cardRank: string;
   cardSuit: '♠' | '♥' | '♣' | '♦' | '';
   isRed: boolean;
@@ -33,5 +33,13 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     cardRank: 'A',
     cardSuit: '♥',
     isRed: true,
+  },
+  {
+    slug: 'spin-wheel',
+    available: true,
+    iconType: 'spin-wheel',
+    cardRank: '',
+    cardSuit: '',
+    isRed: false,
   },
 ] as const;
